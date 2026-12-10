@@ -186,10 +186,21 @@ impl LinkTransportRuntime {
         );
 
         loop {
-            let (mut stream, peer_addr) = listener
-                .accept()
-                .await
-                .map_err(|error| format!("tcp link accept failed: {error}"))?;
+            // A transient accept error (e.g. EMFILE under load) must not
+            // kill the listener: log, back off briefly, and keep accepting.
+            let (mut stream, peer_addr) = match listener.accept().await {
+                Ok(pair) => pair,
+                Err(error) => {
+                    warn!(
+                        target: "sdkwork.im",
+                        event = "im.link.tcp.accept_error",
+                        %error,
+                        "tcp link accept failed; backing off and continuing"
+                    );
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    continue;
+                }
+            };
             let permit = match self.connection_semaphore.clone().try_acquire_owned() {
                 Ok(permit) => permit,
                 Err(_) => {
@@ -234,10 +245,21 @@ impl LinkTransportRuntime {
         let socket = Arc::new(socket);
         let mut buffer = vec![0_u8; CCP_UDP_MAX_DATAGRAM_BYTES];
         loop {
-            let (length, peer_addr) = socket
-                .recv_from(&mut buffer)
-                .await
-                .map_err(|error| format!("udp link recv failed: {error}"))?;
+            // Same policy as TCP: a transient recv error logs, backs off
+            // briefly, and keeps serving instead of dropping the listener.
+            let (length, peer_addr) = match socket.recv_from(&mut buffer).await {
+                Ok(pair) => pair,
+                Err(error) => {
+                    warn!(
+                        target: "sdkwork.im",
+                        event = "im.link.udp.recv_error",
+                        %error,
+                        "udp link recv failed; backing off and continuing"
+                    );
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    continue;
+                }
+            };
             // Bound concurrent in-flight datagram tasks with the same
             // connection semaphore used by TCP/QUIC; an unbounded spawn
             // per datagram would let a UDP flood exhaust task memory and

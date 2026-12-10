@@ -36,6 +36,37 @@ use crate::{
 };
 
 pub const CCP_WEBSOCKET_SUBPROTOCOL: &str = LINK_WEBSOCKET_SUBPROTOCOL;
+
+/// Bounds every WebSocket write. Without a deadline a slow consumer pins
+/// its connection task (and heartbeat/idle logic) indefinitely inside
+/// `send().await`. Overridable via `SDKWORK_IM_WS_WRITE_TIMEOUT_SECS`
+/// (clamped to 1..=120 seconds, default 10).
+const WEBSOCKET_WRITE_TIMEOUT_SECS_ENV: &str = "SDKWORK_IM_WS_WRITE_TIMEOUT_SECS";
+
+fn websocket_write_timeout() -> Duration {
+    static TIMEOUT: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
+    *TIMEOUT.get_or_init(|| {
+        std::env::var(WEBSOCKET_WRITE_TIMEOUT_SECS_ENV)
+            .ok()
+            .and_then(|value| value.trim().parse::<u64>().ok())
+            .filter(|secs| (1..=120).contains(secs))
+            .map(Duration::from_secs)
+            .unwrap_or(Duration::from_secs(10))
+    })
+}
+
+async fn send_with_timeout(
+    socket: &mut WebSocket,
+    message: Message,
+) -> Result<(), axum::Error> {
+    match timeout(websocket_write_timeout(), socket.send(message)).await {
+        Ok(result) => result,
+        Err(_) => Err(axum::Error::new(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "websocket write timed out",
+        ))),
+    }
+}
 pub const SESSION_DISCONNECT_CLOSE_CODE: u16 = RUNTIME_LINK_SESSION_DISCONNECT_CLOSE_CODE;
 pub const SESSION_DISCONNECT_CLOSE_REASON: &str = RUNTIME_LINK_SESSION_DISCONNECT_CLOSE_REASON;
 pub const REALTIME_OVERLOAD_CLOSE_CODE: u16 = RUNTIME_LINK_REALTIME_OVERLOAD_CLOSE_CODE;
@@ -279,15 +310,19 @@ impl CcpWebsocketRuntime {
             .map_err(axum::Error::new)?;
         match message.opcode {
             WsOpcode::Text => {
-                socket
-                    .send(Message::Text(
+                send_with_timeout(
+                    socket,
+                    Message::Text(
                         String::from_utf8(message.payload)
                             .expect("json ccp payload should remain utf8")
                             .into(),
-                    ))
-                    .await
+                    ),
+                )
+                .await
             }
-            WsOpcode::Binary => socket.send(Message::Binary(message.payload.into())).await,
+            WsOpcode::Binary => {
+                send_with_timeout(socket, Message::Binary(message.payload.into())).await
+            }
         }
     }
 
@@ -741,7 +776,10 @@ pub async fn serve_realtime_websocket<R: RealtimeRouteOwner>(
                     }
                 } else {
                     // In Legacy JSON mode, use WebSocket Ping/Pong for heartbeat
-                    if socket.send(Message::Ping(Bytes::new())).await.is_err() {
+                    if send_with_timeout(&mut socket, Message::Ping(Bytes::new()))
+                        .await
+                        .is_err()
+                    {
                         tracing::debug!(
                             tenant_id = %tenant_id,
                             principal_id = %principal_id,
@@ -760,12 +798,14 @@ pub async fn serve_realtime_websocket<R: RealtimeRouteOwner>(
                         idle_timeout_secs = idle_timeout.as_secs(),
                         "WebSocket connection idle timeout, closing"
                     );
-                    let _ = socket
-                        .send(Message::Close(Some(CloseFrame {
+                    let _ = send_with_timeout(
+                        &mut socket,
+                        Message::Close(Some(CloseFrame {
                             code: close_code::NORMAL,
                             reason: Utf8Bytes::from_static("idle_timeout"),
-                        })))
-                        .await;
+                        })),
+                    )
+                    .await;
                     break;
                 }
             }
@@ -1221,12 +1261,14 @@ async fn complete_ccp_handshake(
             "auth_bind does not match authenticated context",
         )
         .await;
-        let _ = socket
-            .send(Message::Close(Some(CloseFrame {
+        let _ = send_with_timeout(
+            socket,
+            Message::Close(Some(CloseFrame {
                 code: close_code::POLICY,
                 reason: Utf8Bytes::from_static("ccp.auth_failed"),
-            })))
-            .await;
+            })),
+        )
+        .await;
         return None;
     }
 
@@ -1365,13 +1407,13 @@ async fn receive_next_control_frame(
                 }
                 match message {
                     Message::Ping(payload) => {
-                        if socket.send(Message::Pong(payload)).await.is_err() {
+                        if send_with_timeout(socket, Message::Pong(payload)).await.is_err() {
                             return Err(());
                         }
                     }
                     Message::Pong(_) => {}
                     Message::Close(frame) => {
-                        let _ = socket.send(Message::Close(frame)).await;
+                        let _ = send_with_timeout(socket, Message::Close(frame)).await;
                         return Err(());
                     }
                     Message::Text(_) | Message::Binary(_) => {
@@ -1471,9 +1513,11 @@ async fn send_link_goaway_and_close(
             return;
         }
     }
-    let _ = socket
-        .send(session_disconnect_close_message(directive))
-        .await;
+    let _ = send_with_timeout(
+        socket,
+        session_disconnect_close_message(directive),
+    )
+    .await;
 }
 
 fn session_disconnect_close_message(directive: &LinkGoAwayDirective) -> Message {
@@ -2224,7 +2268,7 @@ async fn handle_client_message(
             })
             .await;
             match rate_result {
-                Ok(Ok(())) => socket.send(Message::Pong(payload)).await.is_ok(),
+                Ok(Ok(())) => send_with_timeout(socket, Message::Pong(payload)).await.is_ok(),
                 Ok(Err(_)) => false,
                 Err(join_error) => {
                     tracing::error!(
@@ -2241,7 +2285,7 @@ async fn handle_client_message(
         }
         Message::Pong(_) => true,
         Message::Close(frame) => {
-            let _ = socket.send(Message::Close(frame)).await;
+            let _ = send_with_timeout(socket, Message::Close(frame)).await;
             false
         }
     }
@@ -2412,12 +2456,14 @@ async fn send_control_error_and_close(
     message: impl Into<String>,
 ) -> Result<(), axum::Error> {
     let send_result = send_control_error(socket, ccp_runtime, route, code, message).await;
-    let close_result = socket
-        .send(Message::Close(Some(CloseFrame {
+    let close_result = send_with_timeout(
+        socket,
+        Message::Close(Some(CloseFrame {
             code: close_code::POLICY,
             reason: Utf8Bytes::from_static(CCP_PROTOCOL_ERROR_CLOSE_REASON),
-        })))
-        .await;
+        })),
+    )
+    .await;
     send_result?;
     close_result
 }
@@ -2515,12 +2561,14 @@ async fn ensure_current_route_session_for_request_or_close(
 }
 
 async fn close_policy_with_reason(socket: &mut WebSocket, reason: &'static str) {
-    let _ = socket
-        .send(Message::Close(Some(CloseFrame {
+    let _ = send_with_timeout(
+        socket,
+        Message::Close(Some(CloseFrame {
             code: close_code::POLICY,
             reason: Utf8Bytes::from_static(reason),
-        })))
-        .await;
+        })),
+    )
+    .await;
 }
 
 async fn send_business_error(
@@ -2632,7 +2680,7 @@ fn activate_link_session(session: &mut LinkSession, checkpoint: &RealtimeWindowC
 }
 
 async fn send_json(socket: &mut WebSocket, value: Value) -> Result<(), axum::Error> {
-    socket.send(Message::Text(value.to_string().into())).await
+    send_with_timeout(socket, Message::Text(value.to_string().into())).await
 }
 
 #[cfg(test)]

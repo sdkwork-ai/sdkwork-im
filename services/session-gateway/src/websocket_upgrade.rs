@@ -250,6 +250,7 @@ pub(crate) async fn serve_realtime_websocket_upgrade(
     let cleanup_auth = auth.clone();
     let cleanup_device_id = device_id.clone();
     let cleanup_runtime = runtime.clone();
+    let cleanup_route_owner = route_owner.clone();
     serve_realtime_websocket(
         socket,
         auth,
@@ -260,11 +261,29 @@ pub(crate) async fn serve_realtime_websocket_upgrade(
         frame_rate_limiter,
     )
     .await;
-    route_owner.finalize_active_client_route_disconnect(
-        &cleanup_auth,
-        cleanup_device_id.as_str(),
-        cleanup_runtime.as_ref(),
-    );
+    // Disconnect finalization performs blocking route-store/cache IO; run
+    // it on the blocking pool so a slow store cannot stall an async worker
+    // (mass disconnects would otherwise freeze the reactor).
+    let cleanup_actor_id = cleanup_auth.actor_id.clone();
+    let cleanup_device_id_for_log = cleanup_device_id.clone();
+    if let Err(error) = tokio::task::spawn_blocking(move || {
+        cleanup_route_owner.finalize_active_client_route_disconnect(
+            &cleanup_auth,
+            cleanup_device_id.as_str(),
+            cleanup_runtime.as_ref(),
+        );
+    })
+    .await
+    {
+        warn!(
+            target: "sdkwork.im",
+            event = "im.realtime.websocket.disconnect_cleanup_failed",
+            actor_id = %cleanup_actor_id,
+            device_id = %cleanup_device_id_for_log,
+            %error,
+            "websocket disconnect cleanup task failed"
+        );
+    }
 }
 
 #[cfg(test)]
