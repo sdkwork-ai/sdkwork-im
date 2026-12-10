@@ -8,7 +8,9 @@
 use im_platform_contracts::{
     ContractError, MessageSearchHit, SearchProvider, SearchResult, SearchableMessage,
 };
-use serde::{Deserialize, Serialize};
+use sdkwork_im_keyset_cursor::{
+    CursorScope, KeysetPosition, decode_keyset_cursor, encode_keyset_cursor,
+};
 
 use crate::{PostgresJournalPool, postgres_pool_client, postgres_unavailable, run_postgres_io};
 
@@ -49,60 +51,6 @@ impl PostgresSearchProvider {
         }
     }
 }
-
-const COUNT_SQL: &str = r#"
-select count(*) as total
-from im_conversation_messages
-where tenant_id = $1
-  and organization_id = $2
-  and deleted_at is null
-  and ($3::text is null or conversation_id = $3::text)
-  and search_vector @@ to_tsquery('simple', $4)
-"#;
-
-const COUNT_PLAIN_SQL: &str = r#"
-select count(*) as total
-from im_conversation_messages
-where tenant_id = $1
-  and organization_id = $2
-  and deleted_at is null
-  and ($3::text is null or conversation_id = $3::text)
-  and search_vector @@ plainto_tsquery('simple', $4)
-"#;
-
-const COUNT_MEMBER_SQL: &str = r#"
-select count(*) as total
-from im_conversation_messages m
-inner join im_conversation_members mem
-  on mem.tenant_id = m.tenant_id
- and mem.organization_id = m.organization_id
- and mem.conversation_id = m.conversation_id
- and mem.principal_kind = $5
- and mem.principal_id = $6
- and mem.membership_state in ('invited', 'joined', 'linked')
-where m.tenant_id = $1
-  and m.organization_id = $2
-  and m.deleted_at is null
-  and ($3::text is null or m.conversation_id = $3::text)
-  and m.search_vector @@ to_tsquery('simple', $4)
-"#;
-
-const COUNT_MEMBER_PLAIN_SQL: &str = r#"
-select count(*) as total
-from im_conversation_messages m
-inner join im_conversation_members mem
-  on mem.tenant_id = m.tenant_id
- and mem.organization_id = m.organization_id
- and mem.conversation_id = m.conversation_id
- and mem.principal_kind = $5
- and mem.principal_id = $6
- and mem.membership_state in ('invited', 'joined', 'linked')
-where m.tenant_id = $1
-  and m.organization_id = $2
-  and m.deleted_at is null
-  and ($3::text is null or m.conversation_id = $3::text)
-  and m.search_vector @@ plainto_tsquery('simple', $4)
-"#;
 
 const SEARCH_MEMBER_KEYSET_SQL: &str = r#"
 select m.message_id, m.conversation_id, m.message_seq, m.created_at
@@ -210,44 +158,62 @@ enum SearchListCursor {
     Keyset { created_at: String, message_id: i64 },
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SearchKeysetCursorWire {
-    created_at: String,
-    message_id: i64,
+/// Scope binding for search cursors: one resource, bound to the caller's
+/// tenant/organization (and principal for membership-scoped search), so a
+/// cursor minted for one scope cannot be replayed against another.
+fn search_cursor_scope<'a>(
+    tenant_id: &'a str,
+    organization_id: &'a str,
+    principal_id: &'a str,
+) -> CursorScope<'a> {
+    CursorScope {
+        resource: "im.messages.search",
+        tenant_id,
+        organization_id,
+        principal_id,
+    }
 }
 
-fn parse_search_cursor(cursor: Option<&str>) -> Result<SearchListCursor, ContractError> {
+fn parse_search_cursor(
+    cursor: Option<&str>,
+    scope: &CursorScope<'_>,
+) -> Result<SearchListCursor, ContractError> {
     let Some(cursor) = cursor.map(str::trim).filter(|value| !value.is_empty()) else {
         return Ok(SearchListCursor::Start);
     };
-    // Legacy numeric offset cursors are no longer supported (PAGINATION_SPEC.md §2).
-    // They are treated as Start so keyset pagination is the only forward path.
-    if cursor.chars().all(|ch| ch.is_ascii_digit()) {
-        return Err(ContractError::Invalid(
-            "search cursor must be an opaque keyset cursor".into(),
-        ));
+    // Opaque signed keyset cursor only: unsigned/plaintext positions are
+    // rejected so clients can neither forge nor edit pagination state.
+    let position = decode_keyset_cursor(scope, cursor)
+        .map_err(|error| ContractError::Invalid(format!("search cursor is invalid: {error}")))?;
+    let message_id: i64 = position
+        .entity_id
+        .parse()
+        .map_err(|_| ContractError::Invalid("search cursor is invalid".to_owned()))?;
+    if position.sort_value.trim().is_empty() || message_id <= 0 {
+        return Err(ContractError::Invalid("search cursor is invalid".into()));
     }
-    match serde_json::from_str::<SearchKeysetCursorWire>(cursor) {
-        Ok(wire) if !wire.created_at.trim().is_empty() && wire.message_id > 0 => {
-            Ok(SearchListCursor::Keyset {
-                created_at: wire.created_at,
-                message_id: wire.message_id,
-            })
-        }
-        _ => Err(ContractError::Invalid("search cursor is invalid".into())),
-    }
+    Ok(SearchListCursor::Keyset {
+        created_at: position.sort_value,
+        message_id,
+    })
 }
 
-fn search_keyset_next_cursor(rows: &[(MessageSearchHit, String)], limit: usize) -> Option<String> {
+fn search_keyset_next_cursor(
+    rows: &[(MessageSearchHit, String)],
+    limit: usize,
+    scope: &CursorScope<'_>,
+) -> Option<String> {
     if rows.len() <= limit {
         return None;
     }
     let (hit, created_at) = rows.get(limit.saturating_sub(1))?;
-    serde_json::to_string(&SearchKeysetCursorWire {
-        created_at: created_at.clone(),
-        message_id: hit.message_id,
-    })
+    encode_keyset_cursor(
+        scope,
+        &KeysetPosition {
+            sort_value: created_at.clone(),
+            entity_id: hit.message_id.to_string(),
+        },
+    )
     .ok()
 }
 
@@ -306,7 +272,10 @@ impl SearchProvider for PostgresSearchProvider {
         limit: usize,
         cursor: Option<&str>,
     ) -> Result<SearchResult, ContractError> {
-        let list_cursor = parse_search_cursor(cursor)?;
+        let list_cursor = parse_search_cursor(
+            cursor,
+            &search_cursor_scope(tenant_id, organization_id, ""),
+        )?;
         let limit = normalize_search_page_size(limit);
         let conversation_filter: Option<&str> = conversation_id;
 
@@ -314,7 +283,7 @@ impl SearchProvider for PostgresSearchProvider {
         if tsquery.is_empty() {
             return Ok(SearchResult {
                 hits: Vec::new(),
-                total_count: 0,
+                total_count: Some(0),
                 next_cursor: None,
             });
         }
@@ -330,7 +299,10 @@ impl SearchProvider for PostgresSearchProvider {
             let fetch_limit = search_fetch_limit(limit);
             let (keyset_created_at, keyset_message_id) =
                 resolve_keyset_cursor_timestamp(&list_cursor)?;
-            let (rows, count_sql) = match client.query(
+            // No exact total is computed: cursor-mode search reports
+            // `total_count: None` rather than paying a full COUNT scan on
+            // every request.
+            let rows = match client.query(
                 SEARCH_KEYSET_SQL,
                 &[
                     &tenant,
@@ -342,24 +314,21 @@ impl SearchProvider for PostgresSearchProvider {
                     &keyset_message_id,
                 ],
             ) {
-                Ok(rows) => (rows, COUNT_SQL),
-                Err(_) => (
-                    client
-                        .query(
-                            SEARCH_KEYSET_PLAIN_SQL,
-                            &[
-                                &tenant,
-                                &org,
-                                &tsquery,
-                                &conv.as_deref(),
-                                &fetch_limit,
-                                &keyset_created_at,
-                                &keyset_message_id,
-                            ],
-                        )
-                        .map_err(|e| postgres_unavailable("search", e))?,
-                    COUNT_PLAIN_SQL,
-                ),
+                Ok(rows) => rows,
+                Err(_) => client
+                    .query(
+                        SEARCH_KEYSET_PLAIN_SQL,
+                        &[
+                            &tenant,
+                            &org,
+                            &tsquery,
+                            &conv.as_deref(),
+                            &fetch_limit,
+                            &keyset_created_at,
+                            &keyset_message_id,
+                        ],
+                    )
+                    .map_err(|e| postgres_unavailable("search", e))?,
             };
 
             let mut collected = Vec::with_capacity(rows.len());
@@ -378,15 +347,8 @@ impl SearchProvider for PostgresSearchProvider {
                 ));
             }
 
-            let total_count = u64::try_from(
-                client
-                    .query_one(count_sql, &[&tenant, &org, &conv.as_deref(), &tsquery])
-                    .map_err(|e| postgres_unavailable("search count", e))?
-                    .get::<_, i64>(0),
-            )
-            .map_err(|_| ContractError::Unavailable("search count is negative".into()))?;
-
-            let next_cursor = search_keyset_next_cursor(&collected, limit);
+            let scope = search_cursor_scope(tenant.as_str(), org.as_str(), "");
+            let next_cursor = search_keyset_next_cursor(&collected, limit, &scope);
             let hits = collected
                 .into_iter()
                 .take(limit)
@@ -395,7 +357,7 @@ impl SearchProvider for PostgresSearchProvider {
 
             Ok(SearchResult {
                 hits,
-                total_count,
+                total_count: None,
                 next_cursor,
             })
         })
@@ -430,14 +392,21 @@ impl PostgresSearchProvider {
         &self,
         query: MemberSearchQuery<'_>,
     ) -> Result<SearchResult, ContractError> {
-        let list_cursor = parse_search_cursor(query.cursor)?;
+        let list_cursor = parse_search_cursor(
+            query.cursor,
+            &search_cursor_scope(
+                query.tenant_id,
+                query.organization_id,
+                query.principal_id,
+            ),
+        )?;
         let limit = normalize_search_page_size(query.limit);
         let conversation_filter: Option<&str> = query.conversation_id;
         let tsquery = escape_tsquery(query.query);
         if tsquery.is_empty() {
             return Ok(SearchResult {
                 hits: Vec::new(),
-                total_count: 0,
+                total_count: Some(0),
                 next_cursor: None,
             });
         }
@@ -455,7 +424,8 @@ impl PostgresSearchProvider {
             let fetch_limit = search_fetch_limit(limit);
             let (keyset_created_at, keyset_message_id) =
                 resolve_keyset_cursor_timestamp(&list_cursor)?;
-            let (rows, count_sql) = match client.query(
+            // No exact total is computed (see `search`).
+            let rows = match client.query(
                 SEARCH_MEMBER_KEYSET_SQL,
                 &[
                     &tenant,
@@ -469,26 +439,23 @@ impl PostgresSearchProvider {
                     &keyset_message_id,
                 ],
             ) {
-                Ok(rows) => (rows, COUNT_MEMBER_SQL),
-                Err(_) => (
-                    client
-                        .query(
-                            SEARCH_MEMBER_KEYSET_PLAIN_SQL,
-                            &[
-                                &tenant,
-                                &org,
-                                &tsquery,
-                                &conv.as_deref(),
-                                &fetch_limit,
-                                &principal_kind,
-                                &principal_id,
-                                &keyset_created_at,
-                                &keyset_message_id,
-                            ],
-                        )
-                        .map_err(|e| postgres_unavailable("search_for_member", e))?,
-                    COUNT_MEMBER_PLAIN_SQL,
-                ),
+                Ok(rows) => rows,
+                Err(_) => client
+                    .query(
+                        SEARCH_MEMBER_KEYSET_PLAIN_SQL,
+                        &[
+                            &tenant,
+                            &org,
+                            &tsquery,
+                            &conv.as_deref(),
+                            &fetch_limit,
+                            &principal_kind,
+                            &principal_id,
+                            &keyset_created_at,
+                            &keyset_message_id,
+                        ],
+                    )
+                    .map_err(|e| postgres_unavailable("search_for_member", e))?,
             };
 
             let mut collected = Vec::with_capacity(rows.len());
@@ -507,25 +474,9 @@ impl PostgresSearchProvider {
                 ));
             }
 
-            let total_count = u64::try_from(
-                client
-                    .query_one(
-                        count_sql,
-                        &[
-                            &tenant,
-                            &org,
-                            &conv.as_deref(),
-                            &tsquery,
-                            &principal_kind,
-                            &principal_id,
-                        ],
-                    )
-                    .map_err(|e| postgres_unavailable("search_for_member count", e))?
-                    .get::<_, i64>(0),
-            )
-            .map_err(|_| ContractError::Unavailable("member search count is negative".into()))?;
-
-            let next_cursor = search_keyset_next_cursor(&collected, limit);
+            let scope =
+                search_cursor_scope(tenant.as_str(), org.as_str(), principal_id.as_str());
+            let next_cursor = search_keyset_next_cursor(&collected, limit, &scope);
             let hits = collected
                 .into_iter()
                 .take(limit)
@@ -534,7 +485,7 @@ impl PostgresSearchProvider {
 
             Ok(SearchResult {
                 hits,
-                total_count,
+                total_count: None,
                 next_cursor,
             })
         })
@@ -573,41 +524,103 @@ mod tests {
         assert!(result.contains("world:*"));
     }
 
-    #[test]
-    fn test_parse_search_cursor_accepts_keyset_json() {
-        let cursor = parse_search_cursor(Some(
-            r#"{"createdAt":"2026-05-06T00:00:00Z","messageId":42}"#,
-        ))
-        .expect("valid search cursor should parse");
-        assert_eq!(
-            cursor,
-            SearchListCursor::Keyset {
-                created_at: "2026-05-06T00:00:00Z".to_owned(),
-                message_id: 42,
+    fn test_scope() -> CursorScope<'static> {
+        search_cursor_scope("100001", "0", "42")
+    }
+
+    fn with_test_cursor_secret<T>(f: impl FnOnce() -> T) -> T {
+        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = ENV_LOCK.lock().expect("search cursor test lock");
+        let previous = std::env::var("SDKWORK_IM_APP_CONTEXT_SIGNATURE_SECRET").ok();
+        #[allow(unsafe_code)]
+        // SAFETY: ENV_LOCK serializes tests that mutate this variable.
+        unsafe {
+            std::env::set_var(
+                "SDKWORK_IM_APP_CONTEXT_SIGNATURE_SECRET",
+                "search-cursor-test-secret",
+            );
+        }
+        let result = f();
+        #[allow(unsafe_code)]
+        // SAFETY: ENV_LOCK is still held.
+        unsafe {
+            match &previous {
+                Some(value) => {
+                    std::env::set_var("SDKWORK_IM_APP_CONTEXT_SIGNATURE_SECRET", value)
+                }
+                None => std::env::remove_var("SDKWORK_IM_APP_CONTEXT_SIGNATURE_SECRET"),
             }
-        );
+        }
+        result
+    }
+
+    #[test]
+    fn test_parse_search_cursor_accepts_signed_keyset_cursor() {
+        with_test_cursor_secret(|| {
+            let scope = test_scope();
+            let encoded = encode_keyset_cursor(
+                &scope,
+                &KeysetPosition {
+                    sort_value: "2026-05-06T00:00:00Z".to_owned(),
+                    entity_id: "42".to_owned(),
+                },
+            )
+            .expect("signed cursor should encode");
+            let parsed = parse_search_cursor(Some(encoded.as_str()), &scope)
+                .expect("valid signed search cursor should parse");
+            assert_eq!(
+                parsed,
+                SearchListCursor::Keyset {
+                    created_at: "2026-05-06T00:00:00Z".to_owned(),
+                    message_id: 42,
+                }
+            );
+        });
+    }
+
+    #[test]
+    fn test_parse_search_cursor_rejects_foreign_scope_cursor() {
+        with_test_cursor_secret(|| {
+            let foreign = search_cursor_scope("100001", "0", "99");
+            let encoded = encode_keyset_cursor(
+                &foreign,
+                &KeysetPosition {
+                    sort_value: "2026-05-06T00:00:00Z".to_owned(),
+                    entity_id: "42".to_owned(),
+                },
+            )
+            .expect("signed cursor should encode");
+            assert!(parse_search_cursor(Some(encoded.as_str()), &test_scope()).is_err());
+        });
     }
 
     #[test]
     fn test_parse_search_cursor_rejects_legacy_numeric_cursors() {
-        // Legacy numeric offset cursors are no longer supported (PAGINATION_SPEC.md §2).
-        // Numeric values are rejected so keyset is the only forward path.
-        assert!(matches!(
-            parse_search_cursor(Some("40")),
-            Err(ContractError::Invalid(message)) if message.contains("opaque")
-        ));
-        assert!(matches!(
-            parse_search_cursor(Some("0")),
-            Err(ContractError::Invalid(_))
-        ));
+        with_test_cursor_secret(|| {
+            // Legacy numeric offset cursors are no longer supported (PAGINATION_SPEC.md §2).
+            // Numeric values are rejected so keyset is the only forward path.
+            assert!(matches!(
+                parse_search_cursor(Some("40"), &test_scope()),
+                Err(ContractError::Invalid(_))
+            ));
+            assert!(matches!(
+                parse_search_cursor(Some("0"), &test_scope()),
+                Err(ContractError::Invalid(_))
+            ));
+        });
     }
 
     #[test]
     fn test_parse_search_cursor_rejects_malformed_structured_cursor() {
-        assert!(matches!(
-            parse_search_cursor(Some(r#"{"createdAt":"","messageId":0}"#)),
-            Err(ContractError::Invalid(message)) if message.contains("invalid")
-        ));
+        with_test_cursor_secret(|| {
+            assert!(matches!(
+                parse_search_cursor(
+                    Some(r#"{"createdAt":"","messageId":0}"#),
+                    &test_scope()
+                ),
+                Err(ContractError::Invalid(_))
+            ));
+        });
     }
 
     #[test]

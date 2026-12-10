@@ -1301,13 +1301,21 @@ impl ConversationStateService {
             })
             .collect();
         Ok(
-            crate::conversation_state::list_page::cursor_page_with_total(
-                items,
-                limit,
-                result.next_cursor,
-                has_more,
-                result.total_count,
-            ),
+            match result.total_count {
+                Some(total_count) => crate::conversation_state::list_page::cursor_page_with_total(
+                    items,
+                    limit,
+                    result.next_cursor,
+                    has_more,
+                    total_count,
+                ),
+                None => crate::conversation_state::list_page::cursor_page(
+                    items,
+                    limit,
+                    result.next_cursor,
+                    has_more,
+                ),
+            },
         )
     }
 }

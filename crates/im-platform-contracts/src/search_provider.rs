@@ -40,8 +40,10 @@ pub struct MessageSearchHit {
 pub struct SearchResult {
     /// Matching messages in relevance order.
     pub hits: Vec<MessageSearchHit>,
-    /// Total number of matches (may exceed returned hits).
-    pub total_count: u64,
+    /// Total number of matches when the backend computes an exact count.
+    /// Cursor-mode backends return `None` instead of fabricating a total
+    /// (an exact total would require a separate full-count scan).
+    pub total_count: Option<u64>,
     /// Cursor for pagination.
     pub next_cursor: Option<String>,
 }
