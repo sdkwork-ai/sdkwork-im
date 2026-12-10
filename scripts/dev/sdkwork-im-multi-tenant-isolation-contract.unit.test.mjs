@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -9,7 +10,10 @@ import {
 
 test('loads all organization-scoped tables from the canonical table registry', () => {
   const contract = loadIsolationContract();
-  assert.equal(contract.organizationScopedTables.length, 55);
+  const registry = JSON.parse(
+    readFileSync(new URL('../../database/contract/table-registry.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(contract.organizationScopedTables.length, registry.tables.length);
   assert.ok(contract.organizationScopedTables.includes('im_user_profiles'));
 });
 
@@ -138,8 +142,9 @@ test('accepts governed outbox scope discovery', () => {
 /* sdkwork:cross-organization-operation=outbox-scope-discovery */
 select tenant_id, organization_id from im_outbox_events
 where publish_status = 'pending' and available_at <= $1 and aggregate_type = $2
+  and ($4 = '' or (tenant_id, organization_id) > ($4, $5))
 group by tenant_id, organization_id
-order by min(available_at), tenant_id, organization_id
+order by tenant_id, organization_id
 limit $3
 "#;`;
   assert.deepEqual(findIsolationViolationsInRustSource(

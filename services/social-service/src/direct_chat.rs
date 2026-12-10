@@ -299,8 +299,7 @@ impl SocialRuntime {
             updated_at: request.bound_at,
         };
 
-        self.acquire_cross_instance_write_lock()?;
-        self.refresh_state_from_authority_for_write()?;
+        self.ensure_social_write_authority_available()?;
         let mut state = self
             .state
             .write()
@@ -425,10 +424,10 @@ pub(crate) async fn direct_chat_snapshot(
     State(state): State<AppState>,
 ) -> Response {
     let result = crate::envelope::run_blocking_social_call(state, move |state| {
-        state.social_runtime.acquire_cross_instance_read_lock()?;
+        state.social_runtime.ensure_social_read_authority_available()?;
         state
             .social_runtime
-            .refresh_state_from_authority_for_read()?;
+            .ensure_social_read_authority_available()?;
         let snapshot = state
             .social_runtime
             .direct_chat_snapshot(auth.tenant_id.as_str(), direct_chat_id.as_str())

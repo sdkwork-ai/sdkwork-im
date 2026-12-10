@@ -186,10 +186,10 @@ async fn count_pending_friend_requests(
     State(state): State<AppState>,
 ) -> Response {
     let result = crate::envelope::run_blocking_social_call(state, move |state| {
-        state.social_runtime.acquire_cross_instance_read_lock()?;
+        state.social_runtime.ensure_social_read_authority_available()?;
         state
             .social_runtime
-            .refresh_state_from_authority_for_read()?;
+            .ensure_social_read_authority_available()?;
         let count = state
             .social_runtime
             .count_pending_incoming_friend_requests(
@@ -234,10 +234,10 @@ async fn list_friend_requests(
             None
         };
 
-        state.social_runtime.acquire_cross_instance_read_lock()?;
+        state.social_runtime.ensure_social_read_authority_available()?;
         state
             .social_runtime
-            .refresh_state_from_authority_for_read()?;
+            .ensure_social_read_authority_available()?;
         let principal_id = openapi_social_principal(&auth)?;
         let page =
             state
@@ -478,10 +478,10 @@ async fn list_friendships(
             None
         };
 
-        state.social_runtime.acquire_cross_instance_read_lock()?;
+        state.social_runtime.ensure_social_read_authority_available()?;
         state
             .social_runtime
-            .refresh_state_from_authority_for_read()?;
+            .ensure_social_read_authority_available()?;
         let page = state.social_runtime.list_friendships(
             auth.tenant_id.as_str(),
             auth.organization_id.as_str(),

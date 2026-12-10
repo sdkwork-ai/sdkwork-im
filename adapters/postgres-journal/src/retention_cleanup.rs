@@ -143,55 +143,216 @@ WHERE ctid IN (
 )
 "#;
 
-macro_rules! simple_retention_purge_sql {
-    ($table:literal) => {
-        concat!(
-            "/* sdkwork:cross-organization-operation=retention-expiry-purge */\n",
-            "DELETE FROM ", $table, "\n",
-            "WHERE ctid IN (\n",
-            "    SELECT ctid\n",
-            "    FROM ", $table, "\n",
-            "    WHERE retention_until IS NOT NULL\n",
-            "      AND retention_until <= NOW()\n",
-            "    ORDER BY retention_until ASC\n",
-            "    LIMIT $1\n",
-            ")\n",
-        )
-    };
-}
-
 // Additional tables that declare `retention_until` and had no purge path.
 // Ordering matters for FK-bearing pairs: frames before sessions, assignments
 // before the agent binding they reference.
-const PURGE_REALTIME_SUBSCRIPTIONS_SQL: &str =
-    simple_retention_purge_sql!("im_realtime_subscriptions");
-const PURGE_PRESENCE_STATES_SQL: &str = simple_retention_purge_sql!("im_presence_states");
-const PURGE_REALTIME_DISCONNECT_FENCES_SQL: &str =
-    simple_retention_purge_sql!("im_realtime_disconnect_fences");
-const PURGE_NOTIFICATION_TASKS_SQL: &str = simple_retention_purge_sql!("im_notification_tasks");
-const PURGE_AUTOMATION_EXECUTIONS_SQL: &str =
-    simple_retention_purge_sql!("im_automation_executions");
-const PURGE_CONVERSATION_MEMBERS_SQL: &str =
-    simple_retention_purge_sql!("im_conversation_members");
-const PURGE_CONVERSATION_READ_CURSORS_SQL: &str =
-    simple_retention_purge_sql!("im_conversation_read_cursors");
-const PURGE_REGISTERED_CLIENT_ROUTES_SQL: &str =
-    simple_retention_purge_sql!("im_registered_client_routes");
-const PURGE_CLIENT_SYNC_EVENTS_SQL: &str = simple_retention_purge_sql!("im_client_sync_events");
-const PURGE_CLIENT_SYNC_CURSORS_SQL: &str = simple_retention_purge_sql!("im_client_sync_cursors");
-const PURGE_STREAM_FRAMES_SQL: &str = simple_retention_purge_sql!("im_stream_frames");
-const PURGE_STREAM_SESSIONS_SQL: &str = simple_retention_purge_sql!("im_stream_sessions");
-const PURGE_CONVERSATION_AGENT_ASSIGNMENTS_SQL: &str =
-    simple_retention_purge_sql!("im_conversation_agent_assignments");
-const PURGE_CONVERSATION_AGENT_BINDING_SQL: &str =
-    simple_retention_purge_sql!("im_conversation_agent_binding");
-const PURGE_AGENT_DISPATCH_SQL: &str = simple_retention_purge_sql!("im_agent_dispatch");
+//
+// These statements are spelled out explicitly (no macro-generated SQL) so
+// every table, marker, and bound stays visible to the organization
+// isolation contract scan and to reviewers.
+const PURGE_REALTIME_SUBSCRIPTIONS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_realtime_subscriptions
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_realtime_subscriptions
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_PRESENCE_STATES_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_presence_states
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_presence_states
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_REALTIME_DISCONNECT_FENCES_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_realtime_disconnect_fences
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_realtime_disconnect_fences
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_NOTIFICATION_TASKS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_notification_tasks
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_notification_tasks
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_AUTOMATION_EXECUTIONS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_automation_executions
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_automation_executions
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_CONVERSATION_MEMBERS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_conversation_members
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_conversation_members
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_CONVERSATION_READ_CURSORS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_conversation_read_cursors
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_conversation_read_cursors
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_REGISTERED_CLIENT_ROUTES_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_registered_client_routes
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_registered_client_routes
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_CLIENT_SYNC_EVENTS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_client_sync_events
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_client_sync_events
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_CLIENT_SYNC_CURSORS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_client_sync_cursors
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_client_sync_cursors
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_STREAM_FRAMES_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_stream_frames
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_stream_frames
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_STREAM_SESSIONS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_stream_sessions
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_stream_sessions
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_CONVERSATION_AGENT_ASSIGNMENTS_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_conversation_agent_assignments
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_conversation_agent_assignments
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_CONVERSATION_AGENT_BINDING_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_conversation_agent_binding
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_conversation_agent_binding
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
+const PURGE_AGENT_DISPATCH_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_agent_dispatch
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_agent_dispatch
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
 
 /// Expired conversations are purged as a bounded cascade: dependent rows are
-/// removed first, then the conversation row itself. Deleting the conversation
-/// without its messages/members would leave orphaned content behind, so the
-/// batch is defined by the expired conversations and every statement reuses the
-/// same bounded, ordered selection.
+/// removed first in row-bounded batches, then the conversation row itself.
+/// Every statement is bounded by rows (`LIMIT $1`), not merely by the number
+/// of conversations, so one huge conversation cannot turn a single statement
+/// into an unbounded lock-holding delete. Convergence is incremental: if a
+/// tick deletes only part of a conversation's dependents, the conversation
+/// row survives (the final delete is guarded by anti-joins) and later ticks
+/// finish the job.
 const PURGE_CONVERSATION_STREAM_FRAMES_SQL: &str = r#"
 /* sdkwork:cross-organization-operation=retention-expiry-purge */
 WITH expired AS (
@@ -200,16 +361,24 @@ WITH expired AS (
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
+),
+batch AS (
+    SELECT f.ctid AS row_id
+    FROM im_stream_frames f
+    JOIN im_stream_sessions s
+      ON s.tenant_id = f.tenant_id
+     AND s.organization_id = f.organization_id
+     AND f.stream_id = s.stream_id
+    JOIN expired e
+      ON s.tenant_id = e.tenant_id
+     AND s.organization_id = e.organization_id
+     AND s.scope_kind = 'conversation'
+     AND s.scope_id = e.conversation_id
+    LIMIT $1
 )
 DELETE FROM im_stream_frames f
-USING im_stream_sessions s, expired e
-WHERE s.tenant_id = e.tenant_id
-  AND s.organization_id = e.organization_id
-  AND s.scope_kind = 'conversation'
-  AND s.scope_id = e.conversation_id
-  AND f.tenant_id = s.tenant_id
-  AND f.organization_id = s.organization_id
-  AND f.stream_id = s.stream_id
+USING batch b
+WHERE f.ctid = b.row_id
 "#;
 
 const PURGE_CONVERSATION_STREAM_SESSIONS_SQL: &str = r#"
@@ -220,13 +389,25 @@ WITH expired AS (
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
+),
+batch AS (
+    SELECT s.ctid AS row_id
+    FROM im_stream_sessions s
+    JOIN expired e
+      ON s.tenant_id = e.tenant_id
+     AND s.organization_id = e.organization_id
+     AND s.scope_kind = 'conversation'
+     AND s.scope_id = e.conversation_id
+    LEFT JOIN im_stream_frames f
+      ON f.tenant_id = s.tenant_id
+     AND f.organization_id = s.organization_id
+     AND f.stream_id = s.stream_id
+    WHERE f.ctid IS NULL
+    LIMIT $1
 )
 DELETE FROM im_stream_sessions s
-USING expired e
-WHERE s.tenant_id = e.tenant_id
-  AND s.organization_id = e.organization_id
-  AND s.scope_kind = 'conversation'
-  AND s.scope_id = e.conversation_id
+USING batch b
+WHERE s.ctid = b.row_id
 "#;
 
 const PURGE_CONVERSATION_AGENT_DISPATCH_SQL: &str = r#"
@@ -237,12 +418,19 @@ WITH expired AS (
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
+),
+batch AS (
+    SELECT d.ctid AS row_id
+    FROM im_agent_dispatch d
+    JOIN expired e
+      ON d.conversation_id = e.conversation_id
+     AND d.tenant_id::text = e.tenant_id
+     AND d.organization_id::text = e.organization_id
+    LIMIT $1
 )
 DELETE FROM im_agent_dispatch d
-USING expired e
-WHERE d.conversation_id = e.conversation_id
-  AND d.tenant_id::text = e.tenant_id
-  AND d.organization_id::text = e.organization_id
+USING batch b
+WHERE d.ctid = b.row_id
 "#;
 
 const PURGE_CONVERSATION_CASCADE_AGENT_ASSIGNMENTS_SQL: &str = r#"
@@ -253,12 +441,19 @@ WITH expired AS (
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
+),
+batch AS (
+    SELECT a.ctid AS row_id
+    FROM im_conversation_agent_assignments a
+    JOIN expired e
+      ON a.conversation_id = e.conversation_id
+     AND a.tenant_id::text = e.tenant_id
+     AND a.organization_id::text = e.organization_id
+    LIMIT $1
 )
 DELETE FROM im_conversation_agent_assignments a
-USING expired e
-WHERE a.conversation_id = e.conversation_id
-  AND a.tenant_id::text = e.tenant_id
-  AND a.organization_id::text = e.organization_id
+USING batch b
+WHERE a.ctid = b.row_id
 "#;
 
 const PURGE_CONVERSATION_CASCADE_AGENT_BINDING_SQL: &str = r#"
@@ -269,12 +464,19 @@ WITH expired AS (
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
+),
+batch AS (
+    SELECT b.ctid AS row_id
+    FROM im_conversation_agent_binding b
+    JOIN expired e
+      ON b.conversation_id = e.conversation_id
+     AND b.tenant_id::text = e.tenant_id
+     AND b.organization_id::text = e.organization_id
+    LIMIT $1
 )
 DELETE FROM im_conversation_agent_binding b
-USING expired e
-WHERE b.conversation_id = e.conversation_id
-  AND b.tenant_id::text = e.tenant_id
-  AND b.organization_id::text = e.organization_id
+USING batch b2
+WHERE b.ctid = b2.row_id
 "#;
 
 const PURGE_CONVERSATION_CASCADE_READ_CURSORS_SQL: &str = r#"
@@ -285,12 +487,19 @@ WITH expired AS (
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
+),
+batch AS (
+    SELECT c.ctid AS row_id
+    FROM im_conversation_read_cursors c
+    JOIN expired e
+      ON c.tenant_id = e.tenant_id
+     AND c.organization_id = e.organization_id
+     AND c.conversation_id = e.conversation_id
+    LIMIT $1
 )
 DELETE FROM im_conversation_read_cursors c
-USING expired e
-WHERE c.tenant_id = e.tenant_id
-  AND c.organization_id = e.organization_id
-  AND c.conversation_id = e.conversation_id
+USING batch b
+WHERE c.ctid = b.row_id
 "#;
 
 const PURGE_CONVERSATION_CASCADE_MEMBERS_SQL: &str = r#"
@@ -301,12 +510,19 @@ WITH expired AS (
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
+),
+batch AS (
+    SELECT m.ctid AS row_id
+    FROM im_conversation_members m
+    JOIN expired e
+      ON m.tenant_id = e.tenant_id
+     AND m.organization_id = e.organization_id
+     AND m.conversation_id = e.conversation_id
+    LIMIT $1
 )
 DELETE FROM im_conversation_members m
-USING expired e
-WHERE m.tenant_id = e.tenant_id
-  AND m.organization_id = e.organization_id
-  AND m.conversation_id = e.conversation_id
+USING batch b
+WHERE m.ctid = b.row_id
 "#;
 
 const PURGE_CONVERSATION_CASCADE_MESSAGES_SQL: &str = r#"
@@ -317,28 +533,76 @@ WITH expired AS (
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
+),
+batch AS (
+    SELECT msg.ctid AS row_id
+    FROM im_conversation_messages msg
+    JOIN expired e
+      ON msg.tenant_id = e.tenant_id
+     AND msg.organization_id = e.organization_id
+     AND msg.conversation_id = e.conversation_id
+    LIMIT $1
 )
 DELETE FROM im_conversation_messages msg
-USING expired e
-WHERE msg.tenant_id = e.tenant_id
-  AND msg.organization_id = e.organization_id
-  AND msg.conversation_id = e.conversation_id
+USING batch b
+WHERE msg.ctid = b.row_id
 "#;
 
-/// Final statement: removes the expired conversation rows after every
-/// dependent row in this module has been deleted. Conversation policies,
-/// business bindings, and handoffs cascade from this FK.
+/// Final statement: removes expired conversation rows only once every
+/// dependent row in this module is gone. Dependent deletes above are
+/// row-bounded per tick, so a conversation with more dependents than one
+/// batch survives in part (its row is retained by the anti-join guards)
+/// until later ticks finish it — the row is never deleted leaving orphans
+/// behind. Conversation policies, business bindings, and handoffs cascade
+/// from this FK.
 const PURGE_CONVERSATIONS_SQL: &str = r#"
 /* sdkwork:cross-organization-operation=retention-expiry-purge */
 WITH expired AS (
-    SELECT ctid
+    SELECT ctid, tenant_id, organization_id, conversation_id
     FROM im_conversations
     WHERE retention_until IS NOT NULL AND retention_until <= NOW()
     ORDER BY retention_until ASC, tenant_id, organization_id, conversation_id
     LIMIT $1
 )
-DELETE FROM im_conversations
-WHERE ctid IN (SELECT ctid FROM expired)
+DELETE FROM im_conversations c
+USING expired e
+LEFT JOIN im_conversation_messages m
+  ON m.tenant_id = e.tenant_id
+ AND m.organization_id = e.organization_id
+ AND m.conversation_id = e.conversation_id
+LEFT JOIN im_conversation_members mb
+  ON mb.tenant_id = e.tenant_id
+ AND mb.organization_id = e.organization_id
+ AND mb.conversation_id = e.conversation_id
+LEFT JOIN im_conversation_read_cursors rc
+  ON rc.tenant_id = e.tenant_id
+ AND rc.organization_id = e.organization_id
+ AND rc.conversation_id = e.conversation_id
+LEFT JOIN im_stream_sessions ss
+  ON ss.tenant_id = e.tenant_id
+ AND ss.organization_id = e.organization_id
+ AND ss.scope_kind = 'conversation'
+ AND ss.scope_id = e.conversation_id
+LEFT JOIN im_agent_dispatch d
+  ON d.conversation_id = e.conversation_id
+ AND d.tenant_id::text = e.tenant_id
+ AND d.organization_id::text = e.organization_id
+LEFT JOIN im_conversation_agent_assignments a
+  ON a.conversation_id = e.conversation_id
+ AND a.tenant_id::text = e.tenant_id
+ AND a.organization_id::text = e.organization_id
+LEFT JOIN im_conversation_agent_binding bnd
+  ON bnd.conversation_id = e.conversation_id
+ AND bnd.tenant_id::text = e.tenant_id
+ AND bnd.organization_id::text = e.organization_id
+WHERE c.ctid = e.ctid
+  AND m.ctid IS NULL
+  AND mb.ctid IS NULL
+  AND rc.ctid IS NULL
+  AND ss.ctid IS NULL
+  AND d.ctid IS NULL
+  AND a.ctid IS NULL
+  AND bnd.ctid IS NULL
 "#;
 
 const SIMPLE_RETENTION_PURGE_SQLS: [&str; 15] = [
@@ -712,6 +976,41 @@ mod tests {
                 "purge SQL must only delete expired rows"
             );
         }
+    }
+
+    #[test]
+    fn every_conversation_cascade_statement_is_row_bounded() {
+        // The cascade must bound deleted ROWS, not just conversations:
+        // every dependent-table statement selects its victim ctids with
+        // LIMIT $1, and the final conversation delete is anti-join
+        // guarded so a partially purged conversation is never orphaned.
+        for sql in [
+            PURGE_CONVERSATION_STREAM_FRAMES_SQL,
+            PURGE_CONVERSATION_STREAM_SESSIONS_SQL,
+            PURGE_CONVERSATION_AGENT_DISPATCH_SQL,
+            PURGE_CONVERSATION_CASCADE_AGENT_ASSIGNMENTS_SQL,
+            PURGE_CONVERSATION_CASCADE_AGENT_BINDING_SQL,
+            PURGE_CONVERSATION_CASCADE_READ_CURSORS_SQL,
+            PURGE_CONVERSATION_CASCADE_MEMBERS_SQL,
+            PURGE_CONVERSATION_CASCADE_MESSAGES_SQL,
+        ] {
+            assert!(
+                sql.contains("batch AS"),
+                "cascade statement must select a bounded victim batch: {sql}"
+            );
+            assert!(
+                sql.matches("LIMIT $1").count() >= 2,
+                "cascade statement must bound both conversations and rows: {sql}"
+            );
+        }
+        assert!(
+            PURGE_CONVERSATIONS_SQL.contains("LEFT JOIN im_conversation_messages"),
+            "conversation delete must be guarded against orphaned dependents"
+        );
+        assert!(
+            PURGE_CONVERSATION_STREAM_SESSIONS_SQL.contains("LEFT JOIN im_stream_frames"),
+            "stream session delete must not orphan frames beyond the batch bound"
+        );
     }
 
     #[test]

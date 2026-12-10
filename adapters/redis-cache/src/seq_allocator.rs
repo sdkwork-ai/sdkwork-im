@@ -21,13 +21,14 @@ const DEFAULT_BATCH_SIZE: u32 = 1000;
 /// cannot grow the cache without bound.
 const MAX_CACHED_BATCHES: usize = 4096;
 
-/// Seeds the Redis counter from durable message state after a cache loss.
+/// Seeds the Redis counter from durable message state on every refill.
 ///
-/// Redis is only a batching accelerator: when the counter key is missing (flush,
-/// failover, eviction) the allocator must resume above the highest sequence
-/// already committed to PostgreSQL, otherwise it would re-issue `message_seq`
-/// values that already exist and violate the per-conversation uniqueness
-/// constraint.
+/// Redis is only a batching accelerator: the allocator must reserve above
+/// the highest sequence already committed to PostgreSQL whenever the
+/// counter is missing (flush, eviction) OR rolled back below the durable
+/// high watermark (async-replication failover), otherwise it would
+/// re-issue `message_seq` values that already exist and violate the
+/// per-conversation uniqueness constraint.
 pub trait ConversationSeqHighWatermark: Send + Sync {
     fn high_watermark(
         &self,
@@ -92,6 +93,17 @@ impl BatchCache {
     }
 
     fn insert(&mut self, key: String, next_seq: u64, upper_bound: u64) {
+        // A concurrent slow-path refill may have installed a still-valid
+        // batch for this key while this thread was reserving its own batch
+        // in Redis. Keep the installed batch and drop the new reservation
+        // (its range becomes a harmless gap) rather than overwriting —
+        // overwriting would silently discard the installed batch's
+        // unissued remainder.
+        if let Some(existing) = self.batches.get(&key) {
+            if existing.next_seq <= existing.upper_bound {
+                return;
+            }
+        }
         self.clock = self.clock.saturating_add(1);
         let is_new = !self.batches.contains_key(&key);
         self.batches.insert(
@@ -198,21 +210,30 @@ impl im_platform_contracts::ConversationSeqAllocator for RedisSeqAllocator {
             }
         }
 
-        // Slow path: atomically reserve a batch. The script first reports
-        // whether the counter needs seeding; only then do we read the durable
-        // floor from PostgreSQL so the hot path never pays a database round trip.
+        // Slow path: atomically reserve a batch above the durable floor.
+        // The PostgreSQL high watermark is consulted on EVERY refill (one
+        // indexed MAX(message_seq) read per batch of `batch_size` sequences,
+        // amortized to negligible cost). Consulting it only when the Redis
+        // key is missing is unsafe: after an async-replication failover the
+        // key can exist with a rolled-back (stale) value below sequences
+        // already committed to PostgreSQL, and reserving from that stale
+        // value would re-issue committed sequence numbers. The Lua script
+        // clamps `current = max(raw, floor)`, so passing the floor always
+        // makes rollback harmless. Without a durable floor source the
+        // allocator must fail closed instead of silently restarting at 0.
         let batch_size_u64 = u64::from(self.batch_size);
-        let mut new_upper = self.reserve_batch_upper(&key, -1)?;
-        if new_upper < 0 {
-            let floor = match &self.high_watermark {
-                Some(provider) => {
-                    provider.high_watermark(tenant_id, organization_id, conversation_id)?
-                }
-                None => 0,
-            };
-            let floor = i64::try_from(floor).unwrap_or(i64::MAX);
-            new_upper = self.reserve_batch_upper(&key, floor)?;
-        }
+        let floor = match &self.high_watermark {
+            Some(provider) => {
+                provider.high_watermark(tenant_id, organization_id, conversation_id)?
+            }
+            None => {
+                return Err(ContractError::Unavailable(
+                    "seq_allocator requires a durable high-watermark source".into(),
+                ));
+            }
+        };
+        let floor = i64::try_from(floor).unwrap_or(i64::MAX);
+        let new_upper = self.reserve_batch_upper(&key, floor)?;
         if new_upper < 0 {
             return Err(ContractError::Unavailable(
                 "seq_allocator could not seed the Redis sequence counter".into(),
@@ -347,5 +368,31 @@ mod tests {
         cache.remove("k");
         assert!(cache.next_seq("k").is_none());
         assert_eq!(cache.batches.len(), 0);
+    }
+
+    #[test]
+    fn test_batch_cache_insert_keeps_still_valid_batch() {
+        // A second refill racing the first must not overwrite a batch that
+        // still has unissued sequences.
+        let mut cache = BatchCache::default();
+        cache.insert("k".into(), 11, 20);
+        cache.insert("k".into(), 21, 30);
+        assert_eq!(cache.next_seq("k"), Some(11));
+        assert_eq!(cache.batches.len(), 1);
+    }
+
+    #[test]
+    fn test_allocator_without_high_watermark_fails_closed() {
+        // Without a durable floor source, allocation must fail closed
+        // instead of silently restarting sequence numbering at 0. The
+        // check runs before any Redis IO, so no server is needed.
+        use im_platform_contracts::ConversationSeqAllocator as _;
+        let client = redis::Client::open("redis://127.0.0.1/").expect("redis client");
+        let allocator = RedisSeqAllocator::new(client);
+        let result = allocator.allocate_seq("tenant", "org", "conversation");
+        assert!(
+            matches!(result, Err(ContractError::Unavailable(_))),
+            "allocator without high-watermark must fail closed, got {result:?}"
+        );
     }
 }

@@ -113,6 +113,25 @@ pub trait CommitJournal {
                 .into(),
         ))
     }
+
+    /// Next ordering sequence to assign within one ordering partition.
+    ///
+    /// Returns the journal-authoritative successor of the highest committed
+    /// `ordering_seq` for `(ordering_key, tenant_id, organization_id)`, or
+    /// `0` when the partition is empty. Callers that maintain a process-local
+    /// sequence cache (which resets on restart and does not exist on other
+    /// instances) must consult this on cache miss and on append conflicts,
+    /// otherwise they re-issue already-committed sequence numbers.
+    fn next_ordering_seq(
+        &self,
+        _ordering_key: &str,
+        _tenant_id: &str,
+        _organization_id: &str,
+    ) -> Result<u64, ContractError> {
+        Err(ContractError::UnsupportedCapability(
+            "journal next_ordering_seq is not implemented by this backend".into(),
+        ))
+    }
 }
 
 pub fn replay_commit_journal_pages(

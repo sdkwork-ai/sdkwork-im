@@ -139,8 +139,7 @@ impl SocialRuntime {
         &self,
     ) -> Result<FriendRequestExpirationTickResult, String> {
         let now = utc_now_rfc3339_millis();
-        self.acquire_cross_instance_write_lock()?;
-        self.refresh_state_from_authority_for_write()?;
+        self.ensure_social_write_authority_available()?;
         let mut state = self
             .state
             .write()

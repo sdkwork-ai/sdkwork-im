@@ -292,6 +292,35 @@ impl CommitJournal for PostgresCommitJournal {
             Ok(CommitJournalReplayPage { items, next_cursor })
         })
     }
+
+    fn next_ordering_seq(
+        &self,
+        ordering_key: &str,
+        tenant_id: &str,
+        organization_id: &str,
+    ) -> Result<u64, ContractError> {
+        let pool = self.pool.clone();
+        let prefix = self.partition_prefix.clone();
+        let partition_key = compose_partition_key(&prefix, ordering_key);
+        let tenant_id = tenant_id.to_owned();
+        let organization_id = organization_id.to_owned();
+        run_postgres_io(move || {
+            let mut client = postgres_pool_client(&pool, "journal next ordering seq")?;
+            let row = client
+                .query_one(
+                    LOAD_MAX_AGGREGATE_SEQ_SQL,
+                    &[&partition_key, &tenant_id, &organization_id],
+                )
+                .map_err(|error| {
+                    postgres_unavailable("journal next ordering seq select", error)
+                })?;
+            let max_commit_offset: i64 =
+                postgres_row_get(&row, 0, "next ordering seq", "commit_offset")?;
+            // commit_offset is 1-indexed (aggregate_seq = ordering_seq + 1),
+            // so the highest committed offset equals the next ordering_seq.
+            postgres_bigint_output(max_commit_offset, "commit_offset")
+        })
+    }
 }
 
 fn journal_replay_row_get<T>(

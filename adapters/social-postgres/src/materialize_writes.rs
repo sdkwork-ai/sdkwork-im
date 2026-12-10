@@ -44,24 +44,46 @@ FROM im_friend_requests
 WHERE tenant_id = $1 AND organization_id = $2 AND request_id = $3
 "#;
 
+const FRIEND_REQUEST_MATCH_SQL: &str = r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM im_friend_requests
+    WHERE tenant_id = $1
+      AND organization_id = $2
+      AND request_id = $3
+      AND requester_user_id = $4
+      AND target_user_id = $5
+      AND request_message IS NOT DISTINCT FROM $6
+)
+"#;
+
 const FRIEND_REQUEST_UPDATE_STATUS_SQL: &str = r#"
 UPDATE im_friend_requests
 SET status = $4, updated_at = $5::timestamptz
 WHERE tenant_id = $1 AND organization_id = $2 AND request_id = $3 AND status = 'pending'
 "#;
 
-const FRIENDSHIP_UPSERT_ACTIVE_PAIR_SQL: &str = r#"
+const FRIENDSHIP_INSERT_SQL: &str = r#"
 INSERT INTO im_friendships (
     tenant_id, organization_id, friendship_id, user_low_id, user_high_id,
     initiator_user_id, status, established_at, updated_at
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9::timestamptz)
-ON CONFLICT (tenant_id, organization_id, user_low_id, user_high_id)
-DO UPDATE SET
-    friendship_id = EXCLUDED.friendship_id,
-    initiator_user_id = EXCLUDED.initiator_user_id,
-    status = EXCLUDED.status,
-    established_at = EXCLUDED.established_at,
-    updated_at = EXCLUDED.updated_at
+"#;
+
+const FRIENDSHIP_GET_BY_PAIR_SQL: &str = r#"
+SELECT friendship_id, status
+FROM im_friendships
+WHERE tenant_id = $1 AND organization_id = $2 AND user_low_id = $3 AND user_high_id = $4
+"#;
+
+const FRIENDSHIP_REACTIVATE_PAIR_SQL: &str = r#"
+UPDATE im_friendships
+SET friendship_id = $3,
+    initiator_user_id = $4,
+    status = $5,
+    established_at = $6::timestamptz,
+    updated_at = $7::timestamptz
+WHERE tenant_id = $1 AND organization_id = $2 AND user_low_id = $8 AND user_high_id = $9
 "#;
 
 const FRIENDSHIP_UPDATE_STATUS_SQL: &str = r#"
@@ -83,6 +105,27 @@ DELETE FROM im_user_blocks
 WHERE tenant_id = $1 AND organization_id = $2 AND block_id = $3 AND blocker_user_id = $4
 "#;
 
+const USER_BLOCK_EXISTS_SQL: &str = r#"
+SELECT EXISTS (
+    SELECT 1 FROM im_user_blocks
+    WHERE tenant_id = $1 AND organization_id = $2 AND block_id = $3
+)
+"#;
+
+const USER_BLOCK_MATCH_SQL: &str = r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM im_user_blocks
+    WHERE tenant_id = $1
+      AND organization_id = $2
+      AND block_id = $3
+      AND blocker_user_id = $4
+      AND blocked_user_id = $5
+      AND scope = $6
+      AND direct_chat_id IS NOT DISTINCT FROM $7
+)
+"#;
+
 const DIRECT_CHAT_INSERT_SQL: &str = r#"
 INSERT INTO im_direct_chats (
     tenant_id, organization_id, direct_chat_id, left_actor_kind, left_actor_id,
@@ -90,6 +133,20 @@ INSERT INTO im_direct_chats (
     created_at, updated_at
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::timestamptz, $12::timestamptz)
 ON CONFLICT (tenant_id, organization_id, direct_chat_id) DO NOTHING
+"#;
+
+const DIRECT_CHAT_MATCH_SQL: &str = r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM im_direct_chats
+    WHERE tenant_id = $1
+      AND organization_id = $2
+      AND direct_chat_id = $3
+      AND left_actor_id = $4
+      AND right_actor_id = $5
+      AND pair_hash = $6
+      AND conversation_id IS NOT DISTINCT FROM $7
+)
 "#;
 
 const EXTERNAL_CONNECTION_INSERT_SQL: &str = r#"
@@ -217,23 +274,41 @@ fn materialize_friend_request_submitted(
         social_materialize_optional_timestamptz(payload.expires_at.as_deref(), "expires_at")?;
     let requested_at =
         social_materialize_timestamptz(payload.requested_at.as_str(), "requested_at")?;
-    txn.execute(
-        FRIEND_REQUEST_INSERT_SQL,
-        &[
-            &commit.tenant_id,
-            &commit.organization_id,
-            &social_entity_id(payload.request_id.as_str())?,
-            &payload.requester_user_id,
-            &payload.target_user_id,
-            &payload.request_message,
-            &"pending".to_string(),
-            &expired_at,
-            &requested_at,
-            &requested_at,
-        ],
+    let request_id = social_entity_id(payload.request_id.as_str())?;
+    let pending_status = "pending".to_string();
+    let params: [&(dyn postgres::types::ToSql + Sync); 10] = [
+        &commit.tenant_id,
+        &commit.organization_id,
+        &request_id,
+        &payload.requester_user_id,
+        &payload.target_user_id,
+        &payload.request_message,
+        &pending_status,
+        &expired_at,
+        &requested_at,
+        &requested_at,
+    ];
+    txn.execute(FRIEND_REQUEST_INSERT_SQL, &params)
+        .map_err(|error| format!("friend_request insert failed: {error}"))?;
+    // ON CONFLICT DO NOTHING makes a genuine duplicate (different event,
+    // same request_id) indistinguishable from an idempotent replay unless
+    // the surviving row is verified against this payload. A mismatch is a
+    // real conflict and must abort the whole transaction.
+    let match_params: [&(dyn postgres::types::ToSql + Sync); 6] = [
+        &commit.tenant_id,
+        &commit.organization_id,
+        &request_id,
+        &payload.requester_user_id,
+        &payload.target_user_id,
+        &payload.request_message,
+    ];
+    ensure_normalized_row_matches(
+        txn,
+        FRIEND_REQUEST_MATCH_SQL,
+        &match_params,
+        "friend_request",
+        payload.request_id.as_str(),
     )
-    .map_err(|error| format!("friend_request insert failed: {error}"))
-    .map(|_| ())
 }
 
 fn materialize_friend_request_status(
@@ -349,22 +424,68 @@ fn materialize_friendship_activated(
         "established_at",
     )?;
     let updated_at = social_materialize_timestamptz(payload.established_at.as_str(), "updated_at")?;
-    txn.execute(
-        FRIENDSHIP_UPSERT_ACTIVE_PAIR_SQL,
-        &[
-            &commit.tenant_id,
-            &commit.organization_id,
-            &social_entity_id(payload.friendship_id.as_str())?,
-            &payload.user_low_id,
-            &payload.user_high_id,
-            &payload.initiator_user_id,
-            &"active".to_string(),
-            &established_at,
-            &updated_at,
-        ],
-    )
-    .map_err(|error| format!("friendship upsert failed: {error}"))
-    .map(|_| ())
+    let friendship_id = social_entity_id(payload.friendship_id.as_str())?;
+    // The pair row is unique per (tenant, organization, user_low, user_high).
+    // Never silently overwrite an active friendship with a different
+    // friendship_id: that treated a conflicting second activation as
+    // success and rewrote history. Reactivation is only legitimate for the
+    // same friendship_id (idempotent replay) or over a removed row.
+    let existing = txn
+        .query_opt(
+            FRIENDSHIP_GET_BY_PAIR_SQL,
+            &[
+                &commit.tenant_id,
+                &commit.organization_id,
+                &payload.user_low_id,
+                &payload.user_high_id,
+            ],
+        )
+        .map_err(|error| format!("friendship pair load failed: {error}"))?;
+    match existing {
+        None => {
+            txn.execute(
+                FRIENDSHIP_INSERT_SQL,
+                &[
+                    &commit.tenant_id,
+                    &commit.organization_id,
+                    &friendship_id,
+                    &payload.user_low_id,
+                    &payload.user_high_id,
+                    &payload.initiator_user_id,
+                    &"active".to_string(),
+                    &established_at,
+                    &updated_at,
+                ],
+            )
+            .map_err(|error| format!("friendship insert failed: {error}"))?;
+        }
+        Some(row) => {
+            let current_friendship_id: i64 = row.get("friendship_id");
+            let current_status: String = row.get("status");
+            if current_friendship_id != friendship_id && current_status != "removed" {
+                return Err(format!(
+                    "friendship pair ({}, {}) already has active friendship {}",
+                    payload.user_low_id, payload.user_high_id, current_friendship_id
+                ));
+            }
+            txn.execute(
+                FRIENDSHIP_REACTIVATE_PAIR_SQL,
+                &[
+                    &commit.tenant_id,
+                    &commit.organization_id,
+                    &friendship_id,
+                    &payload.initiator_user_id,
+                    &"active".to_string(),
+                    &established_at,
+                    &updated_at,
+                    &payload.user_low_id,
+                    &payload.user_high_id,
+                ],
+            )
+            .map_err(|error| format!("friendship reactivation failed: {error}"))?;
+        }
+    }
+    Ok(())
 }
 
 fn materialize_friendship_removed(
@@ -410,24 +531,38 @@ fn materialize_user_blocked(
         .as_deref()
         .map(social_entity_id)
         .transpose()?;
-    txn.execute(
-        USER_BLOCK_INSERT_SQL,
-        &[
-            &commit.tenant_id,
-            &commit.organization_id,
-            &social_entity_id(payload.block_id.as_str())?,
-            &payload.blocker_user_id,
-            &payload.blocked_user_id,
-            &payload.scope,
-            &direct_chat_id,
-            &None::<String>,
-            &expires_at,
-            &effective_at,
-            &effective_at,
-        ],
+    let block_id = social_entity_id(payload.block_id.as_str())?;
+    let insert_params: [&(dyn postgres::types::ToSql + Sync); 11] = [
+        &commit.tenant_id,
+        &commit.organization_id,
+        &block_id,
+        &payload.blocker_user_id,
+        &payload.blocked_user_id,
+        &payload.scope,
+        &direct_chat_id,
+        &None::<String>,
+        &expires_at,
+        &effective_at,
+        &effective_at,
+    ];
+    txn.execute(USER_BLOCK_INSERT_SQL, &insert_params)
+        .map_err(|error| format!("user_block insert failed: {error}"))?;
+    let match_params: [&(dyn postgres::types::ToSql + Sync); 7] = [
+        &commit.tenant_id,
+        &commit.organization_id,
+        &block_id,
+        &payload.blocker_user_id,
+        &payload.blocked_user_id,
+        &payload.scope,
+        &direct_chat_id,
+    ];
+    ensure_normalized_row_matches(
+        txn,
+        USER_BLOCK_MATCH_SQL,
+        &match_params,
+        "user_block",
+        payload.block_id.as_str(),
     )
-    .map_err(|error| format!("user_block insert failed: {error}"))
-    .map(|_| ())
 }
 
 fn materialize_user_block_released(
@@ -436,17 +571,41 @@ fn materialize_user_block_released(
 ) -> Result<(), String> {
     let payload: UserBlockReleasedPayload = serde_json::from_str(commit.payload.as_str())
         .map_err(|error| format!("invalid user_block.released payload: {error}"))?;
-    txn.execute(
-        USER_BLOCK_DELETE_BY_BLOCKER_SQL,
-        &[
-            &commit.tenant_id,
-            &commit.organization_id,
-            &social_entity_id(payload.block_id.as_str())?,
-            &payload.blocker_user_id,
-        ],
-    )
-    .map_err(|error| format!("user_block release failed: {error}"))
-    .map(|_| ())
+    let block_id = social_entity_id(payload.block_id.as_str())?;
+    let deleted = txn
+        .execute(
+            USER_BLOCK_DELETE_BY_BLOCKER_SQL,
+            &[
+                &commit.tenant_id,
+                &commit.organization_id,
+                &block_id,
+                &payload.blocker_user_id,
+            ],
+        )
+        .map_err(|error| format!("user_block release failed: {error}"))?;
+    if deleted == 0 {
+        // Distinguish an idempotent replay (block already released, row
+        // gone) from a release attempted by someone who does not own the
+        // block (row still present): only the former may succeed.
+        let still_exists: bool = txn
+            .query_one(
+                USER_BLOCK_EXISTS_SQL,
+                &[
+                    &commit.tenant_id,
+                    &commit.organization_id,
+                    &block_id,
+                ],
+            )
+            .map_err(|error| format!("user_block release check failed: {error}"))?
+            .get(0);
+        if still_exists {
+            return Err(format!(
+                "user_block {} is not owned by releasing blocker {}",
+                payload.block_id, payload.blocker_user_id
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn materialize_direct_chat_bound(
@@ -456,25 +615,42 @@ fn materialize_direct_chat_bound(
     let payload: DirectChatBoundPayload = serde_json::from_str(commit.payload.as_str())
         .map_err(|error| format!("invalid direct_chat.bound payload: {error}"))?;
     let bound_at = social_materialize_timestamptz(payload.bound_at.as_str(), "bound_at")?;
-    txn.execute(
-        DIRECT_CHAT_INSERT_SQL,
-        &[
-            &commit.tenant_id,
-            &commit.organization_id,
-            &social_entity_id(payload.direct_chat_id.as_str())?,
-            &"user".to_string(),
-            &payload.left_actor_id,
-            &"user".to_string(),
-            &payload.right_actor_id,
-            &payload.pair_hash,
-            &"active".to_string(),
-            &Some(payload.conversation_id.clone()),
-            &bound_at,
-            &bound_at,
-        ],
+    let direct_chat_id = social_entity_id(payload.direct_chat_id.as_str())?;
+    let user_kind = "user".to_string();
+    let active_status = "active".to_string();
+    let conversation_id = Some(payload.conversation_id.clone());
+    let insert_params: [&(dyn postgres::types::ToSql + Sync); 12] = [
+        &commit.tenant_id,
+        &commit.organization_id,
+        &direct_chat_id,
+        &user_kind,
+        &payload.left_actor_id,
+        &user_kind,
+        &payload.right_actor_id,
+        &payload.pair_hash,
+        &active_status,
+        &conversation_id,
+        &bound_at,
+        &bound_at,
+    ];
+    txn.execute(DIRECT_CHAT_INSERT_SQL, &insert_params)
+        .map_err(|error| format!("direct_chat insert failed: {error}"))?;
+    let match_params: [&(dyn postgres::types::ToSql + Sync); 7] = [
+        &commit.tenant_id,
+        &commit.organization_id,
+        &direct_chat_id,
+        &payload.left_actor_id,
+        &payload.right_actor_id,
+        &payload.pair_hash,
+        &conversation_id,
+    ];
+    ensure_normalized_row_matches(
+        txn,
+        DIRECT_CHAT_MATCH_SQL,
+        &match_params,
+        "direct_chat",
+        payload.direct_chat_id.as_str(),
     )
-    .map_err(|error| format!("direct_chat insert failed: {error}"))
-    .map(|_| ())
 }
 
 fn materialize_external_connection(

@@ -38,7 +38,23 @@
         "im_realtime_device_events",
         "im_rtc_sessions",
         "im_invitations",
-        "im_audit_records"
+        "im_audit_records",
+        "im_realtime_subscriptions",
+        "im_presence_states",
+        "im_realtime_disconnect_fences",
+        "im_notification_tasks",
+        "im_automation_executions",
+        "im_conversation_members",
+        "im_conversation_read_cursors",
+        "im_registered_client_routes",
+        "im_client_sync_events",
+        "im_client_sync_cursors",
+        "im_stream_frames",
+        "im_stream_sessions",
+        "im_conversation_agent_assignments",
+        "im_conversation_agent_binding",
+        "im_agent_dispatch",
+        "im_conversations"
       ],
       "sqlOperation": "delete",
       "requiredSqlFragments": [
@@ -74,8 +90,9 @@
         "publish_status = 'pending'",
         "aggregate_type = $2",
         "group by tenant_id, organization_id",
-        "order by min(available_at), tenant_id, organization_id",
-        "limit $3"
+        "limit $3",
+        "order by tenant_id, organization_id",
+        "(tenant_id, organization_id) > ($4, $5)"
       ],
       "maximumResultSize": 32
     },

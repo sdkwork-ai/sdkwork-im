@@ -136,6 +136,26 @@ impl CommitJournal for MemoryCommitJournal {
 
         Ok(CommitJournalReplayPage { items, next_cursor })
     }
+
+    fn next_ordering_seq(
+        &self,
+        ordering_key: &str,
+        tenant_id: &str,
+        organization_id: &str,
+    ) -> Result<u64, ContractError> {
+        let events = lock_memory_mutex(&self.events, "journal");
+        Ok(events
+            .iter()
+            .filter(|event| {
+                event.ordering_key == ordering_key
+                    && event.tenant_id == tenant_id
+                    && event.normalized_organization_id() == organization_id
+            })
+            .map(|event| event.ordering_seq)
+            .max()
+            .map(|max| max.saturating_add(1))
+            .unwrap_or(0))
+    }
 }
 
 #[derive(Clone, Default)]

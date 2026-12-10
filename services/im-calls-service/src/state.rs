@@ -557,12 +557,20 @@ impl CallingRuntime {
         self.ensure_conversation_bound_active_member(auth, conversation_id.as_deref())
     }
 
-    /// Allocate a new epoch atomically.
+    /// Allocate a new epoch strictly greater than `current`.
     ///
-    /// Epochs are monotonically increasing and never reused,
-    /// ensuring fencing tokens are globally unique.
-    fn allocate_epoch(&self) -> SessionEpoch {
-        self.epoch_counter.fetch_add(1, Ordering::SeqCst)
+    /// The persisted fencing check compares against the session's stored
+    /// epoch, so a freshly restarted process (whose local counter starts
+    /// at 1) must not hand out epochs at or below epochs already stored
+    /// in PostgreSQL by a previous incarnation — that made every
+    /// legitimate write after a restart fail as "stale epoch" until the
+    /// local counter burned past the stored value. Raising the local
+    /// counter to at least `current + 1` before allocating guarantees
+    /// monotonicity per session across restarts; across instances the
+    /// database CAS on epoch remains the final arbiter (a colliding
+    /// allocation simply loses the CAS and the caller retries).
+    fn allocate_epoch_after(&self, current: SessionEpoch) -> SessionEpoch {
+        allocate_epoch_above(&self.epoch_counter, current)
     }
 
     /// Enqueue a session lifecycle event into the transactional outbox.
@@ -948,7 +956,9 @@ impl CallingRuntime {
                 let provider_fields = self.resolve_provider_media_session(auth, &request)?;
 
                 // Allocate the epoch only after the provider succeeds.
-                let epoch = self.allocate_epoch();
+                // ensure_rtc_state above has loaded any persisted session,
+                // so a vacant entry is genuinely new: allocate above 0.
+                let epoch = self.allocate_epoch_after(0);
                 let started_at = utc_now_rfc3339_millis();
 
                 let session = Session {
@@ -1172,7 +1182,7 @@ impl CallingRuntime {
                 added_participant_ids.push(participant_id);
             }
         }
-        session_ref.epoch = self.allocate_epoch();
+        session_ref.epoch = self.allocate_epoch_after(session_ref.epoch);
         session_ref.version += 1;
         let session = session_ref.clone();
         drop(session_ref);
@@ -1340,7 +1350,7 @@ impl CallingRuntime {
         }
 
         // Increment epoch and version for fencing
-        let new_epoch = self.allocate_epoch();
+        let new_epoch = self.allocate_epoch_after(session_ref.epoch);
         let now = utc_now_rfc3339_millis();
         let from_state = session_ref.state.clone();
         session_ref.epoch = new_epoch;
@@ -1509,7 +1519,7 @@ impl CallingRuntime {
         }
 
         // Increment epoch and version for fencing
-        let new_epoch = self.allocate_epoch();
+        let new_epoch = self.allocate_epoch_after(session_ref.epoch);
         let now = utc_now_rfc3339_millis();
         let from_state = session_ref.state.clone();
         session_ref.epoch = new_epoch;
@@ -1665,7 +1675,7 @@ impl CallingRuntime {
         }
 
         // Increment epoch and version for fencing
-        let new_epoch = self.allocate_epoch();
+        let new_epoch = self.allocate_epoch_after(session_ref.epoch);
         let now = utc_now_rfc3339_millis();
         let from_state = session_ref.state.clone();
         session_ref.epoch = new_epoch;
@@ -2852,7 +2862,7 @@ impl CallingRuntime {
         session_ref.ended_at = Some(ended_at.to_owned());
         session_ref.ended_reason = Some("timeout".into());
         session_ref.timeout_at = Some(ended_at.to_owned());
-        session_ref.epoch = self.allocate_epoch();
+        session_ref.epoch = self.allocate_epoch_after(session_ref.epoch);
         session_ref.version = session_ref.version.saturating_add(1);
         session_ref.last_activity_at = Some(ended_at.to_owned());
         let session = session_ref.clone();
@@ -3173,6 +3183,40 @@ fn is_session_participant(participant_id: &str, session: &Session) -> bool {
         return true;
     }
     false
+}
+
+/// Allocate the next epoch from `counter`, strictly above `current`.
+///
+/// `fetch_max` first raises the counter to at least `current + 1`
+/// (counters only grow, so the subsequent `fetch_add` returns a value
+/// >= that floor and unique across threads).
+fn allocate_epoch_above(counter: &AtomicU64, current: SessionEpoch) -> SessionEpoch {
+    let floor = current.saturating_add(1);
+    counter.fetch_max(floor, Ordering::SeqCst);
+    counter.fetch_add(1, Ordering::SeqCst).max(floor)
+}
+
+#[cfg(test)]
+mod epoch_allocation_tests {
+    use super::allocate_epoch_above;
+    use std::sync::atomic::AtomicU64;
+
+    #[test]
+    fn restarted_counter_allocates_above_persisted_epoch() {
+        // Simulates a restarted process: local counter back at 1 while
+        // PostgreSQL already stores epoch 5000 for the session.
+        let counter = AtomicU64::new(1);
+        let first = allocate_epoch_above(&counter, 5000);
+        assert!(first > 5000, "first epoch after restart must fence older writes, got {first}");
+        let second = allocate_epoch_above(&counter, first);
+        assert!(second > first, "epochs must stay monotonic, got {second} after {first}");
+    }
+
+    #[test]
+    fn fresh_session_allocates_positive_epoch() {
+        let counter = AtomicU64::new(1);
+        assert!(allocate_epoch_above(&counter, 0) >= 1);
+    }
 }
 
 // Re-export helpers used by other modules.

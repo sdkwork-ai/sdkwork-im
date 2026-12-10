@@ -1650,6 +1650,50 @@ impl AutomationRuntime {
         Ok(())
     }
 
+    /// Resolve the next ordering sequence for one automation execution.
+    ///
+    /// The process-local `event_orders` cache is only a fast path: it is
+    /// empty after a restart and absent on other instances, so on a cache
+    /// miss (or when forced after an append conflict) the journal itself
+    /// is the authority. Backends without sequence readback fall back to
+    /// the historical first sequence (3, after the execution-requested
+    /// event at sequence 1); the append-conflict retry below still
+    /// converges within a single process for those backends.
+    fn automation_next_ordering_seq(
+        &self,
+        event_scope_key: &str,
+        ordering_key: &str,
+        auth: &AppContext,
+        force_sync: bool,
+    ) -> Result<u64, AutomationError> {
+        if !force_sync {
+            if let Some(local) = self
+                .event_orders
+                .lock_automation()
+                .get(event_scope_key)
+                .copied()
+            {
+                return Ok(local.saturating_add(1));
+            }
+        }
+        match self.journal.next_ordering_seq(
+            ordering_key,
+            auth.tenant_id.as_str(),
+            auth.organization_id.as_str(),
+        ) {
+            Ok(next) => {
+                if next > 0 {
+                    self.event_orders
+                        .lock_automation()
+                        .insert(event_scope_key.to_owned(), next - 1);
+                }
+                Ok(next)
+            }
+            Err(ContractError::UnsupportedCapability(_)) => Ok(3),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     fn append_json_event<P: Serialize>(
         &self,
         auth: &AppContext,
@@ -1660,60 +1704,88 @@ impl AutomationRuntime {
     ) -> Result<(), AutomationError> {
         let event_scope_key = execution_event_identity(execution, auth.organization_id.as_str());
         let _event_guard = self.event_lock(event_scope_key.as_str());
-        let ordering_seq = self
-            .event_orders
-            .lock_automation()
-            .get(event_scope_key.as_str())
-            .copied()
-            .unwrap_or(2)
-            .saturating_add(1);
+        let payload_json = serde_json::to_string(payload).map_err(|error| {
+            AutomationError::internal(
+                "automation_lifecycle_payload_serialize_failed",
+                format!("failed to serialize automation lifecycle payload: {error}"),
+            )
+        })?;
         let occurred_at = utc_now_rfc3339_millis();
-        let ordering_seq_segment = ordering_seq.to_string();
-        let event_identity = automation_event_key(
-            execution,
-            auth.organization_id.as_str(),
-            &[event_type, ordering_seq_segment.as_str()],
+        let ordering_key = CommitEnvelope::ordering_key(
+            auth.tenant_id.as_str(),
+            &event_scope_key,
         );
-        let envelope = CommitEnvelope {
-            event_id: format!("evt_{event_identity}"),
-            tenant_id: auth.tenant_id.clone(),
-            organization_id: auth.organization_id.clone(),
-            event_type: event_type.into(),
-            event_version: 1,
-            aggregate_type: AggregateType::AutomationExecution,
-            aggregate_id: event_scope_key.clone(),
-            scope_type: "automation_execution".into(),
-            scope_id: event_scope_key.clone(),
-            ordering_key: CommitEnvelope::ordering_key(auth.tenant_id.as_str(), &event_scope_key),
-            ordering_seq,
-            causation_id: None,
-            correlation_id: Some(event_scope_key.clone()),
-            idempotency_key: Some(event_identity),
-            actor: EventActor {
-                actor_id: auth.actor_id.clone(),
-                actor_kind: auth.actor_kind.clone(),
-                actor_session_id: auth.session_id.clone(),
-            },
-            occurred_at: occurred_at.clone(),
-            committed_at: occurred_at,
-            payload_schema: Some(payload_schema.into()),
-            payload: serde_json::to_string(payload).map_err(|error| {
-                AutomationError::internal(
-                    "automation_lifecycle_payload_serialize_failed",
-                    format!("failed to serialize automation lifecycle payload: {error}"),
-                )
-            })?,
-            retention_class: "standard".into(),
-            audit_class: "default".into(),
-        };
-        if let Err(error) = self.journal.append(envelope) {
-            crate::metrics::record_journal_append_failure();
-            return Err(error.into());
+        let mut ordering_seq = self.automation_next_ordering_seq(
+            event_scope_key.as_str(),
+            ordering_key.as_str(),
+            auth,
+            false,
+        )?;
+        // Another instance (or a previous incarnation of this process) may
+        // have committed the sequence we picked. The journal partition lock
+        // serializes writers, so the loser sees a position Conflict while
+        // the winner's row is committed; resyncing from the journal and
+        // retrying with a fresh sequence (and matching event identity)
+        // converges instead of wedging on 409 forever.
+        for attempt in 1..=8 {
+            let ordering_seq_segment = ordering_seq.to_string();
+            let event_identity = automation_event_key(
+                execution,
+                auth.organization_id.as_str(),
+                &[event_type, ordering_seq_segment.as_str()],
+            );
+            let envelope = CommitEnvelope {
+                event_id: format!("evt_{event_identity}"),
+                tenant_id: auth.tenant_id.clone(),
+                organization_id: auth.organization_id.clone(),
+                event_type: event_type.into(),
+                event_version: 1,
+                aggregate_type: AggregateType::AutomationExecution,
+                aggregate_id: event_scope_key.clone(),
+                scope_type: "automation_execution".into(),
+                scope_id: event_scope_key.clone(),
+                ordering_key: ordering_key.clone(),
+                ordering_seq,
+                causation_id: None,
+                correlation_id: Some(event_scope_key.clone()),
+                idempotency_key: Some(event_identity),
+                actor: EventActor {
+                    actor_id: auth.actor_id.clone(),
+                    actor_kind: auth.actor_kind.clone(),
+                    actor_session_id: auth.session_id.clone(),
+                },
+                occurred_at: occurred_at.clone(),
+                committed_at: occurred_at.clone(),
+                payload_schema: Some(payload_schema.into()),
+                payload: payload_json.clone(),
+                retention_class: "standard".into(),
+                audit_class: "default".into(),
+            };
+            match self.journal.append(envelope) {
+                Ok(_) => {
+                    self.event_orders
+                        .lock_automation()
+                        .insert(event_scope_key, ordering_seq);
+                    return Ok(());
+                }
+                Err(ContractError::Conflict(_)) if attempt < 8 => {
+                    ordering_seq = self.automation_next_ordering_seq(
+                        event_scope_key.as_str(),
+                        ordering_key.as_str(),
+                        auth,
+                        true,
+                    )?;
+                }
+                Err(error) => {
+                    crate::metrics::record_journal_append_failure();
+                    return Err(error.into());
+                }
+            }
         }
-        self.event_orders
-            .lock_automation()
-            .insert(event_scope_key, ordering_seq);
-        Ok(())
+        Err(AutomationError::internal(
+            "automation_ordering_seq_conflict",
+            "automation event ordering sequence kept conflicting after resync retries",
+        ))
     }
 
     fn append_guardrail_event(
@@ -2064,6 +2136,76 @@ mod tests {
             let _guard = mutex.lock().expect("test poison lock should succeed");
             panic!("intentional poison for regression coverage");
         }));
+    }
+
+    #[test]
+    fn test_append_json_event_syncs_ordering_seq_from_journal_after_restart() {
+        // Regression: a restarted process has an empty event_orders cache.
+        // If the journal already committed sequences up to 7 for this
+        // execution, the next appended event must continue at 8 from the
+        // journal authority instead of re-issuing sequence 3 and colliding
+        // with the committed position.
+        struct SeededJournal {
+            appended_seqs: Mutex<Vec<u64>>,
+        }
+
+        impl CommitJournal for SeededJournal {
+            fn append(
+                &self,
+                envelope: CommitEnvelope,
+            ) -> Result<CommitPosition, ContractError> {
+                self.appended_seqs
+                    .lock()
+                    .expect("seeded journal lock")
+                    .push(envelope.ordering_seq);
+                Ok(CommitPosition::new("test", envelope.ordering_seq))
+            }
+
+            fn next_ordering_seq(
+                &self,
+                _ordering_key: &str,
+                _tenant_id: &str,
+                _organization_id: &str,
+            ) -> Result<u64, ContractError> {
+                Ok(8)
+            }
+        }
+
+        let journal = Arc::new(SeededJournal {
+            appended_seqs: Mutex::new(Vec::new()),
+        });
+        let runtime = AutomationRuntime::with_journal(journal.clone());
+        let auth = demo_auth_context();
+        let record = automation_execution_record(
+            AutomationExecutionState::Requested,
+            0,
+            None,
+            None,
+            None,
+            "2026-05-06T00:00:00.000Z",
+        );
+        runtime
+            .append_json_event(
+                &auth,
+                &record.execution,
+                "automation.test_event",
+                "test.v1",
+                &serde_json::json!({"ok": true}),
+            )
+            .expect("first append after restart must succeed");
+        runtime
+            .append_json_event(
+                &auth,
+                &record.execution,
+                "automation.test_event",
+                "test.v1",
+                &serde_json::json!({"ok": true}),
+            )
+            .expect("second append must continue locally");
+        assert_eq!(
+            *journal.appended_seqs.lock().expect("seeded journal lock"),
+            vec![8, 9]
+        );
     }
 
     #[test]

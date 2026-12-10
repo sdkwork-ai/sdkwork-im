@@ -1535,6 +1535,144 @@ fn friend_request_inventory_direction(
 }
 
 impl SocialRuntime {
+    /// Authoritative conflict pre-checks for friend-request submission.
+    ///
+    /// The process-local state mirror is empty after a restart and stale
+    /// on other instances, so the duplicate/pair/block validations in
+    /// `submit_friend_request` cannot rely on it alone. When PostgreSQL
+    /// stores are installed, each invariant is re-checked against the
+    /// normalized authority before any state is mutated; store failures
+    /// fail closed. Database constraints (request-id uniqueness, pending
+    /// pair index, friendship pair uniqueness) remain the final arbiters
+    /// for races between the pre-check and the commit.
+    fn ensure_no_authoritative_friend_request_conflicts(
+        &self,
+        tenant_id: &str,
+        organization_id: &str,
+        friend_request: &FriendRequest,
+    ) -> Result<(), SocialServiceError> {
+        let unavailable = |context: &str, error: im_platform_contracts::ContractError| {
+            SocialServiceError::dependency_unavailable(
+                "friend_request_authority_unavailable",
+                format!("{context} failed: {error:?}"),
+            )
+        };
+        if let Some(store) = self.friend_request_rate_limit_store() {
+            if let Ok(request_id) = friend_request.request_id.parse::<i64>() {
+                if let Some(existing) =
+                    store
+                        .get_by_id(tenant_id, organization_id, request_id)
+                        .map_err(|error| {
+                            unavailable("friend request authority lookup", error)
+                        })?
+                {
+                    return Err(SocialServiceError::conflict_with_details(
+                        "friend_request_conflict",
+                        format!("friend request {} already exists", existing.request_id),
+                        serde_json::json!({
+                            "existingRequestId": existing.request_id.to_string(),
+                            "existingStatus": existing.status,
+                            "existingRequesterUserId": existing.requester_user_id,
+                            "existingTargetUserId": existing.target_user_id,
+                        }),
+                    ));
+                }
+            }
+            for (requester_id, target_id) in [
+                (
+                    friend_request.requester_user_id.as_str(),
+                    friend_request.target_user_id.as_str(),
+                ),
+                (
+                    friend_request.target_user_id.as_str(),
+                    friend_request.requester_user_id.as_str(),
+                ),
+            ] {
+                if let Some(existing) = store
+                    .find_by_pair_and_status(
+                        tenant_id,
+                        organization_id,
+                        requester_id,
+                        target_id,
+                        "pending",
+                    )
+                    .map_err(|error| unavailable("friend request pair lookup", error))?
+                {
+                    return Err(SocialServiceError::conflict_with_details(
+                        "friend_request_pair_conflict",
+                        format!(
+                            "open friend request already exists for pair {}",
+                            existing.request_id
+                        ),
+                        serde_json::json!({
+                            "existingRequestId": existing.request_id.to_string(),
+                            "existingStatus": existing.status,
+                            "existingRequesterUserId": existing.requester_user_id,
+                            "existingTargetUserId": existing.target_user_id,
+                        }),
+                    ));
+                }
+            }
+        }
+        if let Ok(pair) = friend_request.user_pair() {
+            if let Some(store) = self.friendship_inventory_store() {
+                if let Some(existing) = store
+                    .find_by_pair(
+                        tenant_id,
+                        organization_id,
+                        pair.user_low_id.as_str(),
+                        pair.user_high_id.as_str(),
+                    )
+                    .map_err(|error| unavailable("friendship pair lookup", error))?
+                {
+                    if existing.status == "active" {
+                        return Err(SocialServiceError::conflict_with_details(
+                            "friendship_pair_conflict",
+                            format!(
+                                "active friendship already exists for pair {}",
+                                pair.pair_key()
+                            ),
+                            serde_json::json!({
+                                "existingFriendshipId": existing.friendship_id.to_string(),
+                                "existingStatus": existing.status,
+                                "userLowId": existing.user_low_id,
+                                "userHighId": existing.user_high_id,
+                            }),
+                        ));
+                    }
+                }
+            }
+            if let Some(store) = self.user_block_authority_store() {
+                if let Some(block) = store
+                    .find_active_friendship_block(
+                        tenant_id,
+                        organization_id,
+                        friend_request.requester_user_id.as_str(),
+                        friend_request.target_user_id.as_str(),
+                    )
+                    .map_err(|error| unavailable("user block pair lookup", error))?
+                {
+                    return Err(SocialServiceError::conflict_with_details(
+                        "friend_request_blocked",
+                        format!(
+                            "friend request pair {} is blocked by {}",
+                            pair.pair_key(),
+                            block.block_id
+                        ),
+                        serde_json::json!({
+                            "blockId": block.block_id.to_string(),
+                            "blockerUserId": block.blocker_user_id,
+                            "blockedUserId": block.blocked_user_id,
+                            "scope": block.scope,
+                            "directChatId": block.direct_chat_id.map(|value| value.to_string()),
+                        }),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn submit_friend_request(
         &self,
         tenant_id: &str,
@@ -1645,8 +1783,12 @@ impl SocialRuntime {
             updated_at: request.requested_at,
         };
 
-        self.acquire_cross_instance_write_lock()?;
-        self.refresh_state_from_authority_for_write()?;
+        self.ensure_social_write_authority_available()?;
+        self.ensure_no_authoritative_friend_request_conflicts(
+            tenant_id,
+            auth.organization_id.as_str(),
+            &friend_request,
+        )?;
         let mut state = self
             .state
             .write()
@@ -2389,9 +2531,9 @@ impl SocialRuntime {
             "invalid_friend_request",
         )?;
 
-        self.acquire_cross_instance_write_lock()
+        self.ensure_social_write_authority_available()
             .map_err(map_social_runtime_string_error)?;
-        self.refresh_state_from_authority_for_write()
+        self.ensure_social_write_authority_available()
             .map_err(map_social_runtime_string_error)?;
         let mut state = self
             .state
@@ -2869,8 +3011,7 @@ impl SocialRuntime {
             "invalid_friend_request",
         )?;
 
-        self.acquire_cross_instance_write_lock()?;
-        self.refresh_state_from_authority_for_write()?;
+        self.ensure_social_write_authority_available()?;
         let mut state = self
             .state
             .write()
@@ -3012,8 +3153,7 @@ impl SocialRuntime {
             "invalid_friend_request",
         )?;
 
-        self.acquire_cross_instance_write_lock()?;
-        self.refresh_state_from_authority_for_write()?;
+        self.ensure_social_write_authority_available()?;
         let mut state = self
             .state
             .write()
@@ -3209,8 +3349,7 @@ impl SocialRuntime {
             updated_at: request.established_at,
         };
 
-        self.acquire_cross_instance_write_lock()?;
-        self.refresh_state_from_authority_for_write()?;
+        self.ensure_social_write_authority_available()?;
         let mut state = self
             .state
             .write()
@@ -3381,8 +3520,7 @@ impl SocialRuntime {
             "invalid_friendship",
         )?;
 
-        self.acquire_cross_instance_write_lock()?;
-        self.refresh_state_from_authority_for_write()?;
+        self.ensure_social_write_authority_available()?;
         let mut state = self
             .state
             .write()
@@ -3539,10 +3677,10 @@ pub(crate) async fn list_friend_requests(
 
         ensure_auth_user_matches(&auth, query.user_id.as_str(), "userId")?;
         let tenant_id = auth.tenant_id.as_str();
-        state.social_runtime.acquire_cross_instance_read_lock()?;
+        state.social_runtime.ensure_social_read_authority_available()?;
         state
             .social_runtime
-            .refresh_state_from_authority_for_read()?;
+            .ensure_social_read_authority_available()?;
         let page = state
             .social_runtime
             .list_friend_requests(FriendRequestListQuery {
@@ -3712,10 +3850,10 @@ pub(crate) async fn friend_request_snapshot(
     let result = crate::envelope::run_blocking_social_call(state, move |state| {
         let tenant_id = auth.tenant_id.as_str();
 
-        state.social_runtime.acquire_cross_instance_read_lock()?;
+        state.social_runtime.ensure_social_read_authority_available()?;
         state
             .social_runtime
-            .refresh_state_from_authority_for_read()?;
+            .ensure_social_read_authority_available()?;
         let snapshot = state
             .social_runtime
             .friend_request_snapshot(tenant_id, request_id.as_str())
@@ -3798,10 +3936,10 @@ pub(crate) async fn friendship_snapshot(
     let result = crate::envelope::run_blocking_social_call(state, move |state| {
         let tenant_id = auth.tenant_id.as_str();
 
-        state.social_runtime.acquire_cross_instance_read_lock()?;
+        state.social_runtime.ensure_social_read_authority_available()?;
         state
             .social_runtime
-            .refresh_state_from_authority_for_read()?;
+            .ensure_social_read_authority_available()?;
         let snapshot = state
             .social_runtime
             .friendship_snapshot(tenant_id, friendship_id.as_str())

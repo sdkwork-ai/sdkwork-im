@@ -46,8 +46,12 @@ impl SocialStateStore {
                 Ok(loaded)
             }
             Self::Database { _pool: _ } => {
-                // Normalized PostgreSQL stores are queried by the service methods that need
-                // authoritative state. This process-local state is only a bounded hot cache.
+                // The process-local mirror is empty in PostgreSQL mode and
+                // must never be treated as authority: write paths validate
+                // against the normalized stores and database constraints,
+                // and read paths query the stores directly. Returning an
+                // empty state here is safe only because those paths do not
+                // consult it as truth.
                 Ok(SocialControlState::default())
             }
         }
@@ -1801,8 +1805,7 @@ impl SocialRuntime {
         sender_user_id: &str,
         peer_user_id: &str,
     ) -> Result<(), String> {
-        self.acquire_cross_instance_read_lock()?;
-        self.refresh_state_from_authority_for_read()?;
+        self.ensure_social_read_authority_available()?;
         if let Some(user_block) = self.active_direct_message_block_for_pair(
             tenant_id,
             organization_id,
@@ -1987,24 +1990,28 @@ impl SocialRuntime {
         Ok(self.current_persistence())
     }
 
-    pub(crate) fn acquire_cross_instance_write_lock(&self) -> Result<(), String> {
+    /// Guarantee that the normalized PostgreSQL write authority is
+    /// installed before a mutation (production-like environments only).
+    ///
+    /// Naming note: this does NOT acquire any cross-instance lock, and the
+    /// process-local `SocialControlState` is not refreshed wholesale from
+    /// PostgreSQL. Cross-instance atomicity is enforced where it belongs:
+    /// the journal partition advisory lock inside the append transaction,
+    /// unique constraints (request id, pending pair, friendship pair), and
+    /// compare-and-set status transitions in the materializers. Write
+    /// paths whose validation cannot be expressed as a DB constraint
+    /// (friend-request submission) additionally run authoritative store
+    /// pre-checks; see `ensure_no_authoritative_friend_request_conflicts`.
+    pub(crate) fn ensure_social_write_authority_available(&self) -> Result<(), String> {
         self.ensure_social_authority_available()
     }
 
-    pub(crate) fn acquire_cross_instance_read_lock(&self) -> Result<(), String> {
-        self.ensure_social_authority_available()
-    }
-
-    // -----------------------------------------------------------------------
-    // State refresh from authority
-    // -----------------------------------------------------------------------
-
-    pub(crate) fn refresh_state_from_authority_for_write(&self) -> Result<(), String> {
-        self.ensure_social_authority_available()
-    }
-
-    /// Validate that normalized PostgreSQL authority is installed for production reads.
-    pub(crate) fn refresh_state_from_authority_for_read(&self) -> Result<(), String> {
+    /// Read-side counterpart of
+    /// [`Self::ensure_social_write_authority_available`]: verifies the
+    /// normalized PostgreSQL authority is installed; read paths that need
+    /// current state query the stores directly rather than trusting the
+    /// process-local mirror.
+    pub(crate) fn ensure_social_read_authority_available(&self) -> Result<(), String> {
         self.ensure_social_authority_available()
     }
 
