@@ -232,18 +232,28 @@ impl NotificationTaskStore for FileNotificationTaskStore {
         organization_id: &str,
         notification_id: &str,
         dispatched_at: &str,
+        lease_expires_at: &str,
     ) -> Result<(), ContractError> {
         let _guard = lock_file_store(&self.io_lock);
         let key = notification_scope_key(tenant_id, organization_id, notification_id);
+        let lease_expires_at = lease_expires_at.to_owned();
+        let notification_id = notification_id.to_owned();
         try_update_json_records(
             self.file_path.as_path(),
             "notification task store",
             move |records: &mut PersistedNotificationTaskRecords| {
                 let Some(record) = records.by_notification.get(key.as_str()).cloned() else {
-                    return validate_notification_record_capacity(records);
+                    return Err(ContractError::Conflict(format!(
+                        "notification task {notification_id} does not exist"
+                    )));
                 };
                 if record.task.status != NotificationStatus::Requested {
                     return validate_notification_record_capacity(records);
+                }
+                if record.available_at != lease_expires_at {
+                    return Err(ContractError::Conflict(format!(
+                        "notification task {notification_id} lease lost to another worker"
+                    )));
                 }
                 remove_notification_recipient_index(
                     &mut records.tasks_by_recipient,
@@ -273,20 +283,30 @@ impl NotificationTaskStore for FileNotificationTaskStore {
         notification_id: &str,
         failure_reason: &str,
         now: &str,
+        lease_expires_at: &str,
     ) -> Result<(), ContractError> {
         let _guard = lock_file_store(&self.io_lock);
         let key = notification_scope_key(tenant_id, organization_id, notification_id);
         let failure_reason = failure_reason.to_owned();
+        let lease_expires_at = lease_expires_at.to_owned();
+        let notification_id = notification_id.to_owned();
         let now = now.to_owned();
         try_update_json_records(
             self.file_path.as_path(),
             "notification task store",
             move |records: &mut PersistedNotificationTaskRecords| {
                 let Some(record) = records.by_notification.get(key.as_str()).cloned() else {
-                    return validate_notification_record_capacity(records);
+                    return Err(ContractError::Conflict(format!(
+                        "notification task {notification_id} does not exist"
+                    )));
                 };
                 if record.task.status != NotificationStatus::Requested {
                     return validate_notification_record_capacity(records);
+                }
+                if record.available_at != lease_expires_at {
+                    return Err(ContractError::Conflict(format!(
+                        "notification task {notification_id} lease lost to another worker"
+                    )));
                 }
                 remove_notification_recipient_index(
                     &mut records.tasks_by_recipient,

@@ -1022,6 +1022,12 @@ fn test_delivery_worker_retries_then_dead_letters_failed_tasks() {
     // dead-letters as failed.
     let mut attempts = 0;
     loop {
+        // Each direct failure must present the current lease token (the
+        // stored available_at), exactly like a claiming worker would.
+        let current = task_store
+            .load_task("100001", "0", "ntf_worker_fail")
+            .expect("store load should succeed")
+            .expect("stored task should exist");
         task_store
             .fail_task(
                 "100001",
@@ -1029,6 +1035,7 @@ fn test_delivery_worker_retries_then_dead_letters_failed_tasks() {
                 "ntf_worker_fail",
                 "notification delivery failed: forced notification delivery failure",
                 "2026-01-01T00:00:00.000Z",
+                current.available_at.as_str(),
             )
             .expect("fail task should succeed");
         attempts += 1;

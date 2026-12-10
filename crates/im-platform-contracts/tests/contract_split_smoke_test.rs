@@ -338,6 +338,7 @@ impl NotificationTaskStore for NullNotificationStore {
         _organization_id: &str,
         _notification_id: &str,
         _dispatched_at: &str,
+        _lease_expires_at: &str,
     ) -> Result<(), ContractError> {
         Ok(())
     }
@@ -349,6 +350,7 @@ impl NotificationTaskStore for NullNotificationStore {
         _notification_id: &str,
         _failure_reason: &str,
         _now: &str,
+        _lease_expires_at: &str,
     ) -> Result<(), ContractError> {
         Ok(())
     }

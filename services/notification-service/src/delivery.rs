@@ -350,6 +350,7 @@ pub fn run_delivery_cycle(
                                 record.organization_id.as_str(),
                                 record.notification_id.as_str(),
                                 dispatched_at.as_str(),
+                                record.available_at.as_str(),
                             )
                             .map_err(NotificationError::notification_store);
                         let mut summary = summary
@@ -385,6 +386,7 @@ pub fn run_delivery_cycle(
                         record.notification_id.as_str(),
                         &reason,
                         failed_at.as_str(),
+                        record.available_at.as_str(),
                     ) {
                         let mut first = first_error
                             .lock()

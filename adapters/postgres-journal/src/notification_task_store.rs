@@ -111,6 +111,7 @@ set notification_status = 'dispatched',
     updated_at = $4
 where tenant_id = $1 and organization_id = $2 and notification_id = $3
   and notification_status = 'requested'
+  and available_at = $5
 "#;
 
 const FAIL_TASK_SQL: &str = r#"
@@ -128,6 +129,7 @@ set attempt_count = attempt_count + 1,
     updated_at = $5
 where tenant_id = $1 and organization_id = $2 and notification_id = $3
   and notification_status = 'requested'
+  and available_at = $7
 "#;
 
 const NOTIFICATION_MAX_ATTEMPTS_ENV: &str = "SDKWORK_IM_NOTIFICATION_MAX_ATTEMPTS";
@@ -233,12 +235,14 @@ impl NotificationTaskStore for PostgresNotificationTaskStore {
         organization_id: &str,
         notification_id: &str,
         dispatched_at: &str,
+        lease_expires_at: &str,
     ) -> Result<(), ContractError> {
         let pool = self.pool.clone();
         let tenant_id = tenant_id.to_owned();
         let organization_id = organization_id.to_owned();
         let notification_id = notification_id.to_owned();
         let dispatched_at = dispatched_at.to_owned();
+        let lease_expires_at = lease_expires_at.to_owned();
         run_postgres_io(move || {
             complete_task_blocking(
                 &pool,
@@ -246,6 +250,7 @@ impl NotificationTaskStore for PostgresNotificationTaskStore {
                 organization_id.as_str(),
                 notification_id.as_str(),
                 dispatched_at.as_str(),
+                lease_expires_at.as_str(),
             )
         })
     }
@@ -257,6 +262,7 @@ impl NotificationTaskStore for PostgresNotificationTaskStore {
         notification_id: &str,
         failure_reason: &str,
         now: &str,
+        lease_expires_at: &str,
     ) -> Result<(), ContractError> {
         let pool = self.pool.clone();
         let tenant_id = tenant_id.to_owned();
@@ -264,6 +270,7 @@ impl NotificationTaskStore for PostgresNotificationTaskStore {
         let notification_id = notification_id.to_owned();
         let failure_reason = failure_reason.to_owned();
         let now = now.to_owned();
+        let lease_expires_at = lease_expires_at.to_owned();
         run_postgres_io(move || {
             fail_task_blocking(
                 &pool,
@@ -272,6 +279,7 @@ impl NotificationTaskStore for PostgresNotificationTaskStore {
                 notification_id.as_str(),
                 failure_reason.as_str(),
                 now.as_str(),
+                lease_expires_at.as_str(),
             )
         })
     }
@@ -349,10 +357,12 @@ fn complete_task_blocking(
     organization_id: &str,
     notification_id: &str,
     dispatched_at: &str,
+    lease_expires_at: &str,
 ) -> Result<(), ContractError> {
     let dispatched_at_dt = postgres_timestamptz(dispatched_at, "dispatched_at")?;
+    let lease_dt = postgres_timestamptz(lease_expires_at, "lease_expires_at")?;
     let mut client = postgres_pool_client(pool, "notification task complete")?;
-    client
+    let updated = client
         .execute(
             COMPLETE_TASK_SQL,
             &[
@@ -360,9 +370,18 @@ fn complete_task_blocking(
                 &organization_id,
                 &notification_id,
                 &dispatched_at_dt,
+                &lease_dt,
             ],
         )
         .map_err(|error| postgres_unavailable("notification task complete", error))?;
+    if updated == 0 {
+        return resolve_zero_row_notification_write(
+            pool,
+            tenant_id,
+            organization_id,
+            notification_id,
+        );
+    }
     Ok(())
 }
 
@@ -373,11 +392,13 @@ fn fail_task_blocking(
     notification_id: &str,
     failure_reason: &str,
     now: &str,
+    lease_expires_at: &str,
 ) -> Result<(), ContractError> {
     let now_dt = postgres_timestamptz(now, "failure now")?;
+    let lease_dt = postgres_timestamptz(lease_expires_at, "lease_expires_at")?;
     let max_attempts = resolve_notification_max_attempts();
     let mut client = postgres_pool_client(pool, "notification task fail")?;
-    client
+    let updated = client
         .execute(
             FAIL_TASK_SQL,
             &[
@@ -387,10 +408,40 @@ fn fail_task_blocking(
                 &max_attempts,
                 &now_dt,
                 &failure_reason,
+                &lease_dt,
             ],
         )
         .map_err(|error| postgres_unavailable("notification task fail", error))?;
+    if updated == 0 {
+        return resolve_zero_row_notification_write(
+            pool,
+            tenant_id,
+            organization_id,
+            notification_id,
+        );
+    }
     Ok(())
+}
+
+/// Distinguishes the three zero-row outcomes of a fenced notification
+/// write: task already terminal (idempotent no-op success), task still
+/// requested under a newer lease (Conflict — this worker lost the lease),
+/// or task missing (Conflict).
+fn resolve_zero_row_notification_write(
+    pool: &PostgresJournalPool,
+    tenant_id: &str,
+    organization_id: &str,
+    notification_id: &str,
+) -> Result<(), ContractError> {
+    match load_task_blocking(pool, tenant_id, organization_id, notification_id)? {
+        None => Err(ContractError::Conflict(format!(
+            "notification task {notification_id} does not exist"
+        ))),
+        Some(record) if record.task.status != NotificationStatus::Requested => Ok(()),
+        Some(_) => Err(ContractError::Conflict(format!(
+            "notification task {notification_id} lease lost to another worker"
+        ))),
+    }
 }
 
 fn save_task_blocking(

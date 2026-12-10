@@ -891,14 +891,22 @@ impl NotificationTaskStore for RuntimeMemoryNotificationTaskStore {
         organization_id: &str,
         notification_id: &str,
         dispatched_at: &str,
+        lease_expires_at: &str,
     ) -> Result<(), ContractError> {
         let mut state = self.state.lock_notification();
         let notification_key = notification_scope_key(tenant_id, organization_id, notification_id);
         let Some(record) = state.tasks.get(notification_key.as_str()).cloned() else {
-            return Ok(());
+            return Err(ContractError::Conflict(format!(
+                "notification task {notification_id} does not exist"
+            )));
         };
         if record.task.status != NotificationStatus::Requested {
             return Ok(());
+        }
+        if record.available_at != lease_expires_at {
+            return Err(ContractError::Conflict(format!(
+                "notification task {notification_id} lease lost to another worker"
+            )));
         }
         let mut completed = record.clone();
         completed.task.status = NotificationStatus::Dispatched;
@@ -926,14 +934,22 @@ impl NotificationTaskStore for RuntimeMemoryNotificationTaskStore {
         notification_id: &str,
         failure_reason: &str,
         now: &str,
+        lease_expires_at: &str,
     ) -> Result<(), ContractError> {
         let mut state = self.state.lock_notification();
         let notification_key = notification_scope_key(tenant_id, organization_id, notification_id);
         let Some(record) = state.tasks.get(notification_key.as_str()).cloned() else {
-            return Ok(());
+            return Err(ContractError::Conflict(format!(
+                "notification task {notification_id} does not exist"
+            )));
         };
         if record.task.status != NotificationStatus::Requested {
             return Ok(());
+        }
+        if record.available_at != lease_expires_at {
+            return Err(ContractError::Conflict(format!(
+                "notification task {notification_id} lease lost to another worker"
+            )));
         }
         let mut failed = record.clone();
         failed.attempt_count = failed.attempt_count.saturating_add(1);

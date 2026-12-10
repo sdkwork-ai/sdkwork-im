@@ -102,15 +102,19 @@ pub trait NotificationTaskStore: Send + Sync {
         now: &str,
     ) -> Result<Vec<NotificationTaskRecord>, ContractError>;
 
-    /// Marks a claimed task as dispatched. A task that is no longer
-    /// `requested` (already dispatched or failed) is a no-op success so
-    /// duplicate worker completions never regress state.
+    /// Marks a claimed task as dispatched, fenced by the claim lease:
+    /// `lease_expires_at` must be the `available_at` value returned by
+    /// `claim_tasks` for this claim. A task that is no longer `requested`
+    /// (already dispatched or failed) is a no-op success so duplicate
+    /// worker completions never regress state; a still-requested task
+    /// whose lease was taken over by another worker is a `Conflict`.
     fn complete_task(
         &self,
         tenant_id: &str,
         organization_id: &str,
         notification_id: &str,
         dispatched_at: &str,
+        lease_expires_at: &str,
     ) -> Result<(), ContractError>;
 
     /// Records a delivery failure: increments the attempt count, applies
@@ -123,6 +127,7 @@ pub trait NotificationTaskStore: Send + Sync {
         notification_id: &str,
         failure_reason: &str,
         now: &str,
+        lease_expires_at: &str,
     ) -> Result<(), ContractError>;
 }
 
