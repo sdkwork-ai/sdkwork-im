@@ -212,6 +212,120 @@ fn first_persisted_ciphertext(
         .map(|(record_key, ciphertext)| ("pending-send".to_owned(), record_key, ciphertext)))
 }
 
+/// One preserved pending-send row carried across a client-local schema
+/// upgrade. Flush-claim columns are intentionally not carried: a claim
+/// held by the previous process incarnation is dead, so restored rows
+/// re-enter the queue unclaimed (at-least-once delivery is safe because
+/// the server deduplicates by client message id).
+struct PreservedPendingSend {
+    tenant_id: String,
+    organization_id: String,
+    principal_kind: String,
+    principal_id: String,
+    client_msg_id: String,
+    conversation_id: String,
+    payload_ciphertext: String,
+    payload_hash: String,
+    created_at: String,
+    created_at_ms: i64,
+    attempt_count: i64,
+    queue_status: String,
+    quarantine_reason: Option<String>,
+    quarantined_at_ms: Option<i64>,
+}
+
+/// Pending-queue bound mirrored from the offline store writer cap; the
+/// harvest never materializes more than the queue could legitimately hold.
+const PRESERVED_PENDING_SEND_HARVEST_LIMIT: usize = 10_000;
+
+fn harvest_pending_sends(connection: &Connection) -> Vec<PreservedPendingSend> {
+    let Ok(mut statement) = connection.prepare(
+        "SELECT tenant_id, organization_id, principal_kind, principal_id, \
+         client_msg_id, conversation_id, payload_ciphertext, payload_hash, \
+         created_at, created_at_ms, attempt_count, queue_status, \
+         quarantine_reason, quarantined_at_ms \
+         FROM im_local_pending_send \
+         ORDER BY created_at_ms ASC, client_msg_id ASC \
+         LIMIT ?1",
+    ) else {
+        return Vec::new();
+    };
+    let rows = statement.query_map(
+        [PRESERVED_PENDING_SEND_HARVEST_LIMIT as i64],
+        |row| {
+            Ok(PreservedPendingSend {
+                tenant_id: row.get(0)?,
+                organization_id: row.get(1)?,
+                principal_kind: row.get(2)?,
+                principal_id: row.get(3)?,
+                client_msg_id: row.get(4)?,
+                conversation_id: row.get(5)?,
+                payload_ciphertext: row.get(6)?,
+                payload_hash: row.get(7)?,
+                created_at: row.get(8)?,
+                created_at_ms: row.get(9)?,
+                attempt_count: row.get(10)?,
+                queue_status: row.get(11)?,
+                quarantine_reason: row.get(12)?,
+                quarantined_at_ms: row.get(13)?,
+            })
+        },
+    );
+    let Ok(rows) = rows else {
+        return Vec::new();
+    };
+    rows.filter_map(Result::ok).collect()
+}
+
+fn restore_pending_sends(
+    connection: &mut Connection,
+    preserved: &[PreservedPendingSend],
+) -> Result<(), String> {
+    if preserved.is_empty() {
+        return Ok(());
+    }
+    let mut transaction = connection
+        .transaction()
+        .map_err(|error| format!("restore pending sends transaction failed: {error}"))?;
+    {
+        let mut statement = transaction
+            .prepare(
+                "INSERT INTO im_local_pending_send (\
+                     tenant_id, organization_id, principal_kind, principal_id, \
+                     client_msg_id, conversation_id, payload_ciphertext, payload_hash, \
+                     created_at, created_at_ms, attempt_count, \
+                     flush_claim_id, flush_claimed_at_ms, flush_claim_expires_at_ms, \
+                     queue_status, quarantine_reason, quarantined_at_ms\
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL, NULL, NULL, ?12, ?13, ?14)",
+            )
+            .map_err(|error| format!("restore pending sends prepare failed: {error}"))?;
+        for row in preserved {
+            statement
+                .execute(params![
+                    row.tenant_id,
+                    row.organization_id,
+                    row.principal_kind,
+                    row.principal_id,
+                    row.client_msg_id,
+                    row.conversation_id,
+                    row.payload_ciphertext,
+                    row.payload_hash,
+                    row.created_at,
+                    row.created_at_ms,
+                    row.attempt_count,
+                    row.queue_status,
+                    row.quarantine_reason,
+                    row.quarantined_at_ms,
+                ])
+                .map_err(|error| format!("restore pending send row failed: {error}"))?;
+        }
+    }
+    transaction
+        .commit()
+        .map_err(|error| format!("restore pending sends commit failed: {error}"))?;
+    Ok(())
+}
+
 fn open_database(
     path: &Path,
     scope: &OfflinePrincipalScope,
@@ -224,6 +338,7 @@ fn open_database(
     }
 
     let existed = path.is_file();
+    let mut preserved_pending: Vec<PreservedPendingSend> = Vec::new();
     if existed {
         let inspection = Connection::open(path)
             .map_err(|error| format!("inspect client-local sqlite database failed: {error}"));
@@ -241,8 +356,15 @@ fn open_database(
                         && schema_inventory(&connection)
                             .is_ok_and(|inventory| inventory == EXPECTED_SCHEMA_OBJECTS)
                         && installation_matches(&connection, scope, fingerprint).unwrap_or(false);
-                    drop(connection);
                     if !is_current {
+                        // Genuine version upgrade (same scope-bound path):
+                        // carry the encrypted pending-send queue into the
+                        // rebuilt database instead of deleting unsent mail.
+                        // Same-version drift stays fail-closed: no harvest.
+                        if version < OFFLINE_SCHEMA_VERSION {
+                            preserved_pending = harvest_pending_sends(&connection);
+                        }
+                        drop(connection);
                         remove_sqlite_family(path)?;
                     }
                 }
@@ -255,7 +377,7 @@ fn open_database(
         }
     }
 
-    let connection = Connection::open(path)
+    let mut connection = Connection::open(path)
         .map_err(|error| format!("open client-local sqlite database failed: {error}"))?;
     configure_connection(&connection)?;
     if schema_version(&connection)? == 0 {
@@ -263,6 +385,7 @@ fn open_database(
             .execute_batch(CURRENT_MIGRATION)
             .map_err(|error| format!("apply client-local sqlite migration failed: {error}"))?;
         bind_installation(&connection, scope, fingerprint)?;
+        restore_pending_sends(&mut connection, &preserved_pending)?;
     }
     if schema_version(&connection)? != OFFLINE_SCHEMA_VERSION
         || !integrity_is_clean(&connection)
@@ -789,6 +912,53 @@ mod tests {
         let fingerprint = scope_fingerprint(&scope).expect("fingerprint");
         assert!(open_database(path.as_path(), &scope, fingerprint.as_str()).is_err());
         assert!(path.is_file());
+        remove_sqlite_family(path.as_path()).expect("cleanup");
+        let _ = fs::remove_dir_all(path.parent().expect("parent"));
+    }
+
+    #[test]
+    fn version_upgrade_preserves_pending_send_queue_unclaimed() {
+        let path = temp_path("upgrade-preserves-pending");
+        fs::create_dir_all(path.parent().expect("parent")).expect("create parent");
+        let legacy = Connection::open(path.as_path()).expect("open legacy");
+        legacy
+            .execute_batch(CURRENT_MIGRATION)
+            .expect("apply current-shaped schema");
+        legacy
+            .execute_batch("PRAGMA user_version = 3;")
+            .expect("downgrade marker to simulate older client");
+        legacy
+            .execute(
+                "INSERT INTO im_local_pending_send (\
+                     tenant_id, organization_id, principal_kind, principal_id, \
+                     client_msg_id, conversation_id, payload_ciphertext, payload_hash, \
+                     created_at, created_at_ms, attempt_count, \
+                     flush_claim_id, flush_claimed_at_ms, flush_claim_expires_at_ms, \
+                     queue_status\
+                 ) VALUES ('t1', 'o1', 'user', 'u1', 'cm-1', 'conv-1', \
+                     'enc-v1:abcdefgh', ?1, '2026-01-01T00:00:00.000Z', 1, 2, \
+                     'claim-1', 10, 20, 'pending')",
+                ["a".repeat(64)],
+            )
+            .expect("insert pending row with live claim");
+        drop(legacy);
+
+        let scope = scope();
+        let fingerprint = scope_fingerprint(&scope).expect("fingerprint");
+        let connection = open_database(path.as_path(), &scope, fingerprint.as_str())
+            .expect("upgrade rebuilds database preserving pending queue");
+        let (ciphertext, claim_id, attempt_count): (String, Option<String>, i64) = connection
+            .query_row(
+                "SELECT payload_ciphertext, flush_claim_id, attempt_count \
+                 FROM im_local_pending_send WHERE client_msg_id = 'cm-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("pending row must survive schema upgrade");
+        assert_eq!(ciphertext, "enc-v1:abcdefgh");
+        assert_eq!(claim_id, None, "stale flush claim must be cleared on restore");
+        assert_eq!(attempt_count, 2, "attempt accounting must be preserved");
+        drop(connection);
         remove_sqlite_family(path.as_path()).expect("cleanup");
         let _ = fs::remove_dir_all(path.parent().expect("parent"));
     }
