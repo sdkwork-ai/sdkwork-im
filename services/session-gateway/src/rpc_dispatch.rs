@@ -372,26 +372,40 @@ async fn dispatch_watch_presence(
             let auth = auth.clone();
             let watched_user_ids = watched_user_ids.clone();
             async move {
-                let sync_state = state
-                    .rpc_client_route_state_snapshot(&auth, auth.device_id.as_deref())
-                    .map_err(map_runtime_error)?;
-                let snapshot = state
-                    .rpc_presence_runtime()
-                    .presence_snapshot(
-                        &auth,
-                        auth.device_id.clone(),
-                        sync_state.registered_route_keys,
+                // Snapshot reads perform blocking store IO; keep them off
+                // the async reactor so each watcher tick cannot stall a
+                // worker thread (and starve unrelated connections).
+                let presence = tokio::task::spawn_blocking(move || {
+                    let sync_state = state
+                        .rpc_client_route_state_snapshot(&auth, auth.device_id.as_deref())
+                        .map_err(map_runtime_error)?;
+                    let snapshot = state
+                        .rpc_presence_runtime()
+                        .presence_snapshot(
+                            &auth,
+                            auth.device_id.clone(),
+                            sync_state.registered_route_keys,
+                        )
+                        .map_err(map_runtime_error)?;
+                    Ok::<PresenceView, ImRpcError>(
+                        if watched_user_ids.is_empty()
+                            || watched_user_ids
+                                .iter()
+                                .any(|user_id| user_id == &auth.actor_id)
+                        {
+                            presence_view_from_snapshot(
+                                &snapshot,
+                                snapshot.current_device_id.as_deref(),
+                            )
+                        } else {
+                            PresenceView::default()
+                        },
                     )
-                    .map_err(map_runtime_error)?;
-                let presence = if watched_user_ids.is_empty()
-                    || watched_user_ids
-                        .iter()
-                        .any(|user_id| user_id == &auth.actor_id)
-                {
-                    presence_view_from_snapshot(&snapshot, snapshot.current_device_id.as_deref())
-                } else {
-                    PresenceView::default()
-                };
+                })
+                .await
+                .map_err(|join_error| {
+                    ImRpcError::internal(format!("presence watch task failed: {join_error}"))
+                })??;
                 let response = WatchPresenceResponse {
                     presence: Some(presence),
                     metadata: None,
@@ -418,34 +432,43 @@ async fn dispatch_watch_realtime_events(
             let device_id = device_id.clone();
             let after_seq = Arc::clone(&after_seq);
             async move {
-                let current_after_seq = *after_seq
-                    .lock()
-                    .map_err(|_| ImRpcError::internal("realtime watch cursor lock poisoned"))?;
-                state
-                    .rpc_prepare_active_client_route(&auth, device_id.as_str(), "grpc_stream")
-                    .map_err(map_runtime_error)?;
-                let window = state
-                    .rpc_realtime_runtime()
-                    .list_events_for_principal_kind(RealtimeEventWindowQuery {
-                        tenant_id: auth.tenant_id.as_str(),
-                        organization_id: auth.organization_id.as_str(),
-                        principal_id: auth.actor_id.as_str(),
-                        principal_kind: auth.actor_kind.as_str(),
-                        device_id: device_id.as_str(),
-                        after_seq: current_after_seq,
-                        limit: 100,
-                    })
-                    .map_err(map_runtime_error)?;
-                let event = window
-                    .items
-                    .last()
-                    .map(realtime_event_to_proto)
-                    .unwrap_or_default();
-                if let Some(last) = window.items.last()
-                    && let Ok(mut cursor) = after_seq.lock()
-                {
-                    *cursor = last.realtime_seq;
-                }
+                // Route preparation and window reads are blocking store IO;
+                // run each tick's work on the blocking pool.
+                let event = tokio::task::spawn_blocking(move || {
+                    let current_after_seq = *after_seq
+                        .lock()
+                        .map_err(|_| ImRpcError::internal("realtime watch cursor lock poisoned"))?;
+                    state
+                        .rpc_prepare_active_client_route(&auth, device_id.as_str(), "grpc_stream")
+                        .map_err(map_runtime_error)?;
+                    let window = state
+                        .rpc_realtime_runtime()
+                        .list_events_for_principal_kind(RealtimeEventWindowQuery {
+                            tenant_id: auth.tenant_id.as_str(),
+                            organization_id: auth.organization_id.as_str(),
+                            principal_id: auth.actor_id.as_str(),
+                            principal_kind: auth.actor_kind.as_str(),
+                            device_id: device_id.as_str(),
+                            after_seq: current_after_seq,
+                            limit: 100,
+                        })
+                        .map_err(map_runtime_error)?;
+                    let event = window
+                        .items
+                        .last()
+                        .map(realtime_event_to_proto)
+                        .unwrap_or_default();
+                    if let Some(last) = window.items.last()
+                        && let Ok(mut cursor) = after_seq.lock()
+                    {
+                        *cursor = last.realtime_seq;
+                    }
+                    Ok::<_, ImRpcError>(event)
+                })
+                .await
+                .map_err(|join_error| {
+                    ImRpcError::internal(format!("realtime watch task failed: {join_error}"))
+                })??;
                 let response = WatchRealtimeEventsResponse {
                     event: Some(event),
                     metadata: None,
