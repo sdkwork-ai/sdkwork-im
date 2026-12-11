@@ -49,6 +49,11 @@ impl RedisClusterBus {
     }
 
     /// Publish a route event to a target node's channel.
+    ///
+    /// A publish with zero receivers means the target node is not
+    /// subscribed (dead or drained): that is reported as an error rather
+    /// than success, so callers do not record a phantom delivery and can
+    /// fall back to the durable device-event pull.
     pub fn publish_route_event(
         &self,
         target_node_id: &str,
@@ -58,7 +63,8 @@ impl RedisClusterBus {
         let payload = serde_json::to_string(event).map_err(|e| {
             ContractError::Unavailable(format!("serialize cluster route event failed: {e}"))
         })?;
-        run_bounded_redis_command(
+        let target_for_error = target_node_id.to_owned();
+        let receivers = run_bounded_redis_command(
             &self.client,
             self.timeouts,
             "publish_route_event",
@@ -68,9 +74,14 @@ impl RedisClusterBus {
                     .arg(payload)
                     .query_async::<i32>(&mut connection)
                     .await
-                    .map(|_| ())
             },
-        )
+        )?;
+        if receivers <= 0 {
+            return Err(ContractError::Unavailable(format!(
+                "cluster route publish to {target_for_error} had no subscriber"
+            )));
+        }
+        Ok(())
     }
 
     /// Get the channel name for the local node's subscription.
@@ -106,7 +117,8 @@ impl im_platform_contracts::ClusterEventBus for RedisClusterBus {
     fn publish_route_event(&self, target_node_id: &str, event_json: &str) -> Result<(), String> {
         let channel = route_channel(target_node_id);
         let event_json = event_json.to_owned();
-        run_bounded_redis_command(
+        let target_for_error = target_node_id.to_owned();
+        let receivers = run_bounded_redis_command(
             &self.client,
             self.timeouts,
             "cluster_bus_publish",
@@ -116,10 +128,15 @@ impl im_platform_contracts::ClusterEventBus for RedisClusterBus {
                     .arg(event_json)
                     .query_async::<i32>(&mut connection)
                     .await
-                    .map(|_| ())
             },
         )
-        .map_err(|error| format!("redis cluster_bus publish to {target_node_id} failed: {error:?}"))
+        .map_err(|error| format!("redis cluster_bus publish to {target_node_id} failed: {error:?}"))?;
+        if receivers <= 0 {
+            return Err(format!(
+                "redis cluster_bus publish to {target_for_error} had no subscriber"
+            ));
+        }
+        Ok(())
     }
 }
 

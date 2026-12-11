@@ -143,18 +143,34 @@ impl RealtimeScopeAccessPolicy for ConversationMemberRealtimeScopeAccessPolicy {
             if let Some(cached) = self.cached_membership(cache_key.as_str()) {
                 return cached;
             }
-            let active = self
-                .member_gate
-                .ensure_active_member(
-                    tenant_id,
-                    organization_id,
-                    event.scope_id.as_str(),
-                    principal_kind,
-                    principal_id,
-                )
-                .is_ok();
-            self.store_membership(cache_key, active);
-            return active;
+            // Only a definitive permission denial may be cached. Transient
+            // store failures (database blip, unconfigured gate) must not be
+            // negative-cached: poisoning the cache for the TTL window would
+            // hide events from legitimate members long after the store
+            // recovered. The event is still fail-closed for this call.
+            return match self.member_gate.ensure_active_member(
+                tenant_id,
+                organization_id,
+                event.scope_id.as_str(),
+                principal_kind,
+                principal_id,
+            ) {
+                Ok(()) => {
+                    self.store_membership(cache_key, true);
+                    true
+                }
+                Err(error) => {
+                    let definitively_denied = matches!(
+                        &error,
+                        ContractError::Invalid(message)
+                            if message.contains("conversation_permission_denied")
+                    );
+                    if definitively_denied {
+                        self.store_membership(cache_key, false);
+                    }
+                    false
+                }
+            }
         }
         false
     }

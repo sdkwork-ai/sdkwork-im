@@ -53,6 +53,26 @@ impl RedisBackedRouteStore {
         ])
     }
 
+    /// Route bindings are soft state: a crashed node's bindings must not
+    /// live in Redis forever. Every persist applies this TTL (seconds,
+    /// env `SDKWORK_IM_ROUTE_BINDING_TTL_SECS`, clamped to at least one
+    /// hour). Live connections re-bind on reconnect/idle recycling well
+    /// within the window, and devices whose binding expired recover
+    /// through the durable device-event/history pull instead of a stale
+    /// route. The per-node index sets keep (soon dangling) route keys;
+    /// members are reclaimed by node migration/removal, and dangling
+    /// members simply miss on lookup.
+    const ROUTE_BINDING_TTL_SECS_ENV: &str = "SDKWORK_IM_ROUTE_BINDING_TTL_SECS";
+    const ROUTE_BINDING_TTL_DEFAULT_SECS: u64 = 86_400;
+
+    fn route_binding_ttl_secs() -> u64 {
+        std::env::var(Self::ROUTE_BINDING_TTL_SECS_ENV)
+            .ok()
+            .and_then(|value| value.trim().parse::<u64>().ok())
+            .filter(|secs| *secs >= 3_600)
+            .unwrap_or(Self::ROUTE_BINDING_TTL_DEFAULT_SECS)
+    }
+
     fn persist_binding(&self, binding: &RouteBinding) -> Result<(), RouteRuntimeError> {
         let route_key = Self::route_key_for_binding(binding);
         let payload = serde_json::to_string(binding).map_err(|error| RouteRuntimeError {
@@ -62,6 +82,7 @@ impl RedisBackedRouteStore {
         })?;
         let binding_key = Self::binding_key(route_key.as_str());
         let node_index_key = Self::node_index_key(binding.owner_node_id.as_str());
+        let ttl_secs = Self::route_binding_ttl_secs();
         run_bounded_redis_command(
             &self.client,
             self.timeouts,
@@ -70,6 +91,8 @@ impl RedisBackedRouteStore {
                 redis::cmd("SET")
                     .arg(binding_key)
                     .arg(payload)
+                    .arg("EX")
+                    .arg(ttl_secs)
                     .query_async::<()>(&mut connection)
                     .await?;
                 redis::cmd("SADD")
