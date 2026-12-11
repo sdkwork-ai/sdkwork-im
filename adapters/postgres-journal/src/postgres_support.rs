@@ -143,10 +143,15 @@ fn build_journal_pool_local(
     config: &PostgresJournalConfig,
 ) -> Result<PostgresJournalPool, ContractError> {
     verify_production_sslmode(config.database_url.as_str())?;
-    let pg_config = config
+    let mut pg_config: r2d2_postgres::postgres::Config = config
         .database_url
         .parse()
         .map_err(|error| postgres_config_error(config.database_url.as_str(), error))?;
+    let startup_options = sdkwork_im_database_pool::im_postgres_startup_options()
+        .map_err(ContractError::Unavailable)?;
+    if !startup_options.is_empty() {
+        pg_config.options(&startup_options);
+    }
     let tls = make_tls_connector().map_err(|_| {
         ContractError::Unavailable("postgres journal TLS connector build failed".into())
     })?;
@@ -265,44 +270,14 @@ fn postgres_io_thread_panic() -> ContractError {
     ContractError::Unavailable("postgres journal blocking IO worker panicked".into())
 }
 
-fn resolve_im_postgres_search_path_schema() -> Result<Option<String>, ContractError> {
-    let schema = sdkwork_database_config::workspace_database::resolve_workspace_postgres_schema()
-        .map_err(|error| {
-        ContractError::Unavailable(format!("invalid workspace postgres profile: {error}"))
-    })?;
-    Ok((schema != "public").then_some(schema))
-}
-
-fn apply_postgres_search_path(
-    client: &mut r2d2::PooledConnection<PostgresJournalConnectionManager>,
-    schema: &str,
-) -> Result<(), ContractError> {
-    if !schema
-        .chars()
-        .all(|character| character.is_ascii_alphanumeric() || character == '_')
-    {
-        return Err(ContractError::Unavailable(format!(
-            "invalid postgres search_path schema `{schema}`"
-        )));
-    }
-    let sql = format!("SET search_path TO \"{schema}\", public");
-    client
-        .batch_execute(&sql)
-        .map_err(|error| postgres_unavailable_db("set search_path", error))?;
-    Ok(())
-}
-
+/// Check out a pooled client. The workspace schema `search_path` (and
+/// statement/lock timeouts) are applied once at connection startup via
+/// the shared pool's startup options — never per checkout.
 pub(crate) fn postgres_pool_client(
     pool: &PostgresJournalPool,
     action: &'static str,
 ) -> Result<r2d2::PooledConnection<PostgresJournalConnectionManager>, ContractError> {
-    let mut client = pool
-        .get()
-        .map_err(|error| postgres_unavailable(action, error))?;
-    if let Some(schema) = resolve_im_postgres_search_path_schema()? {
-        apply_postgres_search_path(&mut client, schema.as_str())?;
-    }
-    Ok(client)
+    pool.get().map_err(|error| postgres_unavailable(action, error))
 }
 
 pub(crate) fn now_rfc3339() -> String {

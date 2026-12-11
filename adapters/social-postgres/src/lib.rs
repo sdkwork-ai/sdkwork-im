@@ -133,9 +133,14 @@ fn build_social_pool_local(
 ) -> Result<SocialPostgresPool, im_platform_contracts::ContractError> {
     let database_url = config.database_url();
     verify_production_sslmode(database_url)?;
-    let pg_config = database_url.parse().map_err(|error| {
+    let mut pg_config: r2d2_postgres::postgres::Config = database_url.parse().map_err(|error| {
         im_platform_contracts::ContractError::Unavailable(format!("invalid postgres url: {error}"))
     })?;
+    let startup_options = sdkwork_im_database_pool::im_postgres_startup_options()
+        .map_err(im_platform_contracts::ContractError::Unavailable)?;
+    if !startup_options.is_empty() {
+        pg_config.options(&startup_options);
+    }
     let tls = make_tls_connector().map_err(|error| {
         im_platform_contracts::ContractError::Unavailable(format!(
             "postgres TLS connector build failed: {error}"
@@ -235,39 +240,9 @@ pub(crate) fn postgres_unavailable(
     ))
 }
 
-fn resolve_im_postgres_search_path_schema()
--> Result<Option<String>, im_platform_contracts::ContractError> {
-    let schema = sdkwork_database_config::workspace_database::resolve_workspace_postgres_schema()
-        .map_err(|error| {
-        im_platform_contracts::ContractError::Unavailable(format!(
-            "invalid workspace postgres profile: {error}"
-        ))
-    })?;
-    Ok((schema != "public").then_some(schema))
-}
-
-fn apply_postgres_search_path(
-    client: &mut r2d2::PooledConnection<SocialPostgresConnectionManager>,
-    schema: &str,
-) -> Result<(), im_platform_contracts::ContractError> {
-    if !schema
-        .chars()
-        .all(|character| character.is_ascii_alphanumeric() || character == '_')
-    {
-        return Err(im_platform_contracts::ContractError::Unavailable(format!(
-            "invalid postgres search_path schema `{schema}`"
-        )));
-    }
-    let sql = format!("SET search_path TO \"{schema}\", public");
-    client.batch_execute(&sql).map_err(|error| {
-        im_platform_contracts::ContractError::Unavailable(format!(
-            "postgres set search_path failed: {error}"
-        ))
-    })?;
-    Ok(())
-}
-
-/// Get a client from the pool with unified IM schema search_path applied.
+/// Get a client from the pool. The workspace schema `search_path` (and
+/// statement/lock timeouts) are applied once at connection startup via
+/// the shared pool's startup options — never per checkout.
 pub fn postgres_pool_client(
     pool: &Pool<SocialPostgresConnectionManager>,
     operation: &str,
@@ -275,13 +250,9 @@ pub fn postgres_pool_client(
     r2d2::PooledConnection<SocialPostgresConnectionManager>,
     im_platform_contracts::ContractError,
 > {
-    let mut client = pool.get().map_err(|error| {
+    pool.get().map_err(|error| {
         im_platform_contracts::ContractError::Unavailable(format!(
             "postgres pool get for {operation} failed: {error}"
         ))
-    })?;
-    if let Some(schema) = resolve_im_postgres_search_path_schema()? {
-        apply_postgres_search_path(&mut client, schema.as_str())?;
-    }
-    Ok(client)
+    })
 }

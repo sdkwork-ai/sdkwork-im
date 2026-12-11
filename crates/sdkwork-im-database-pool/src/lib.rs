@@ -20,8 +20,8 @@ pub use shared_postgres::{
     ImProcessDatabasePools, ImSharedPostgresConnectionManager, ImSharedPostgresR2d2Pool,
     ImSharedPostgresTlsConnector, bootstrap_im_process_database_pools_from_env,
     clone_shared_im_postgres_r2d2_pool, ensure_im_process_postgres_r2d2_pool,
-    im_process_database_pools, is_im_process_database_pools_installed,
-    shared_im_postgres_r2d2_pool,
+    im_postgres_startup_options, im_process_database_pools,
+    is_im_process_database_pools_installed, shared_im_postgres_r2d2_pool,
 };
 
 /// Create the canonical IM sqlx pool from `SDKWORK_DATABASE_*` environment variables.

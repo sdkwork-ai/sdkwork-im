@@ -605,6 +605,7 @@ WHERE c.ctid = e.ctid
   AND bnd.ctid IS NULL
 "#;
 
+#[cfg(test)]
 const SIMPLE_RETENTION_PURGE_SQLS: [&str; 15] = [
     PURGE_REALTIME_SUBSCRIPTIONS_SQL,
     PURGE_PRESENCE_STATES_SQL,

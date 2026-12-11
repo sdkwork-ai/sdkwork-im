@@ -164,6 +164,43 @@ fn im_postgres_pool_tuning(config: &DatabaseConfig) -> ImPostgresPoolTuning {
     }
 }
 
+/// Combined `-c` startup options for every IM PostgreSQL connection:
+/// statement timeout (default 30s, env-tunable, 0 disables), lock
+/// timeout (default 5s), and the workspace schema search_path when it is
+/// not `public`. Set once at connection startup instead of issuing
+/// `SET search_path` on every pool checkout (an extra round-trip per
+/// operation, plus a mutable-`public` fallback surprise).
+pub fn im_postgres_startup_options() -> Result<String, String> {
+    let mut options = String::new();
+    let statement_timeout_ms = std::env::var("SDKWORK_DATABASE_STATEMENT_TIMEOUT_MS")
+        .ok()
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .unwrap_or(30_000);
+    if statement_timeout_ms > 0 {
+        options.push_str(&format!("-c statement_timeout={statement_timeout_ms} "));
+    }
+    let lock_timeout_ms = std::env::var("SDKWORK_DATABASE_LOCK_TIMEOUT_MS")
+        .ok()
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .unwrap_or(5_000);
+    if lock_timeout_ms > 0 {
+        options.push_str(&format!("-c lock_timeout={lock_timeout_ms} "));
+    }
+    let schema =
+        sdkwork_database_config::workspace_database::resolve_workspace_postgres_schema()
+            .map_err(|error| format!("invalid workspace postgres profile: {error}"))?;
+    if schema != "public" {
+        if !schema
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '_')
+        {
+            return Err(format!("invalid postgres search_path schema `{schema}`"));
+        }
+        options.push_str(&format!("-c search_path={schema},public "));
+    }
+    Ok(options.trim().to_owned())
+}
+
 pub(crate) fn build_im_postgres_r2d2_pool(
     config: &DatabaseConfig,
 ) -> Result<ImSharedPostgresR2d2Pool, String> {
@@ -174,15 +211,11 @@ pub(crate) fn build_im_postgres_r2d2_pool(
             redact_postgres_url(config.url.as_str())
         )
     })?;
-    // Bound every statement executed through the shared IM pool so one
-    // hung or runaway query cannot pin a blocking-pool thread forever.
-    // Env-tunable, 0 disables; default 30s.
-    let statement_timeout_ms = std::env::var("SDKWORK_DATABASE_STATEMENT_TIMEOUT_MS")
-        .ok()
-        .and_then(|value| value.trim().parse::<i64>().ok())
-        .unwrap_or(30_000);
-    if statement_timeout_ms > 0 {
-        pg_config.options(&format!("-c statement_timeout={statement_timeout_ms}"));
+    // Bound every statement (and lock wait) executed through the shared
+    // IM pool so one hung query cannot pin a blocking-pool thread forever.
+    let startup_options = im_postgres_startup_options()?;
+    if !startup_options.is_empty() {
+        pg_config.options(&startup_options);
     }
     let tls = make_tls_connector()
         .map_err(|error| format!("postgres TLS connector build failed: {error}"))?;
