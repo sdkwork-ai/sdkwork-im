@@ -329,6 +329,7 @@ mod tests {
             execution_id: "ae_demo".into(),
             execution: AutomationExecution {
                 tenant_id: "100001".into(),
+                organization_id: "0".into(),
                 principal_id: "1".into(),
                 principal_kind: "user".into(),
                 execution_id: "ae_demo".into(),

@@ -181,6 +181,7 @@ fn automation_execution_record(
         execution_id: "ae_demo".into(),
         execution: AutomationExecution {
             tenant_id: "100001".into(),
+            organization_id: "0".into(),
             principal_id: "1".into(),
             principal_kind: "user".into(),
             execution_id: "ae_demo".into(),
@@ -1130,6 +1131,7 @@ fn test_memory_automation_execution_store_isolates_same_actor_id_across_principa
                 execution_id: "ae_kind_isolation".into(),
                 execution: AutomationExecution {
                     tenant_id: "100001".into(),
+                    organization_id: "0".into(),
                     principal_id: "1".into(),
                     principal_kind: principal_kind.into(),
                     execution_id: "ae_kind_isolation".into(),

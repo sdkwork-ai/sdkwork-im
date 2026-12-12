@@ -175,6 +175,7 @@ fn automation_execution_record(
         execution_id: "ae_demo".into(),
         execution: AutomationExecution {
             tenant_id: "100001".into(),
+            organization_id: "0".into(),
             principal_id: "1".into(),
             principal_kind: "user".into(),
             execution_id: "ae_demo".into(),
@@ -1430,6 +1431,7 @@ fn test_file_automation_execution_store_persists_across_reopen() {
             execution_id: "ae_demo".into(),
             execution: im_domain_core::automation::AutomationExecution {
                 tenant_id: "100001".into(),
+                organization_id: "0".into(),
                 principal_id: "1".into(),
                 principal_kind: "user".into(),
                 execution_id: "ae_demo".into(),
@@ -1476,6 +1478,7 @@ fn test_file_automation_execution_store_isolates_same_actor_id_across_principal_
                 execution_id: "ae_kind_isolation".into(),
                 execution: im_domain_core::automation::AutomationExecution {
                     tenant_id: "100001".into(),
+                    organization_id: "0".into(),
                     principal_id: "1".into(),
                     principal_kind: principal_kind.into(),
                     execution_id: "ae_kind_isolation".into(),
@@ -1522,6 +1525,7 @@ fn test_file_automation_execution_store_ignores_legacy_key_without_principal_kin
             execution_id: "ae_legacy".into(),
             execution: im_domain_core::automation::AutomationExecution {
                 tenant_id: "100001".into(),
+                organization_id: "0".into(),
                 principal_id: "1".into(),
                 principal_kind: "system".into(),
                 execution_id: "ae_legacy".into(),

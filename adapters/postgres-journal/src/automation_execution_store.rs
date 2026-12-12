@@ -250,8 +250,10 @@ fn execution_record_from_row(
     row: &postgres::Row,
 ) -> Result<AutomationExecutionRecord, ContractError> {
     let updated_at = format_timestamptz(row.get::<_, DateTime<Utc>>(15))?;
+    let organization_id: String = row.get(1);
     let execution = AutomationExecution {
         tenant_id: row.get(0),
+        organization_id: organization_id.clone(),
         principal_kind: row.get(2),
         principal_id: row.get(3),
         execution_id: row.get(4),
@@ -273,7 +275,7 @@ fn execution_record_from_row(
     };
     Ok(AutomationExecutionRecord {
         tenant_id: execution.tenant_id.clone(),
-        organization_id: row.get(1),
+        organization_id,
         principal_id: execution.principal_id.clone(),
         execution_id: execution.execution_id.clone(),
         execution,

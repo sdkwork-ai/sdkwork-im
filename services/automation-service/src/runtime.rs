@@ -847,6 +847,7 @@ impl AutomationRuntime {
         let requested_at = utc_now_rfc3339_millis();
         let requested = AutomationExecution {
             tenant_id: auth.tenant_id.clone(),
+            organization_id: auth.organization_id.clone(),
             principal_id: auth.actor_id.clone(),
             principal_kind: auth.actor_kind.clone(),
             execution_id: request.execution_id.clone(),
@@ -2058,6 +2059,7 @@ mod tests {
             execution_id: "ae_demo".into(),
             execution: AutomationExecution {
                 tenant_id: "100001".into(),
+                organization_id: "0".into(),
                 principal_id: "1".into(),
                 principal_kind: "user".into(),
                 execution_id: "ae_demo".into(),

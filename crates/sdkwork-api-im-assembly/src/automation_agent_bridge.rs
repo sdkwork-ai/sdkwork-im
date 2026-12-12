@@ -121,19 +121,23 @@ fn dispatch_execution(
 ) -> Result<(), String> {
     let tenant_id = parse_u64(&execution.tenant_id, "tenant_id")?;
     let owner_user_id = parse_u64(&execution.principal_id, "principal_id")?;
-    // Automation executions are organization-agnostic; the default
-    // organization id mirrors `local_service_app_context`.
-    let organization_id = 0_u64;
+    // The execution carries the organization scope it was created under;
+    // project it onto the numeric agents scope canonically and mirror it
+    // into the bridge auth context so runtime scope lookups key-match.
+    let organization_id =
+        sdkwork_utils_rust::organization_scope_id(Some(execution.organization_id.as_str()))
+            .unwrap_or(0);
     let agent_id = execution.target_ref.clone();
     let session_id = deterministic_session_id(execution);
     let idempotency_key = format!("automation:{tenant_id}:{}", execution.execution_id);
-    let auth = local_service_app_context(
+    let mut auth = local_service_app_context(
         execution.tenant_id.as_str(),
         execution.principal_id.as_str(),
         "user",
         None,
         ["automation.execute", "automation.read"],
     );
+    auth.organization_id = execution.organization_id.clone();
 
     // The execution may have been advanced or completed while queued; only
     // requested executions are dispatched.
@@ -394,6 +398,7 @@ mod tests {
     fn execution(execution_id: &str, state: AutomationExecutionState) -> AutomationExecution {
         AutomationExecution {
             tenant_id: "100001".into(),
+            organization_id: "0".into(),
             principal_id: "42".into(),
             principal_kind: "user".into(),
             execution_id: execution_id.into(),

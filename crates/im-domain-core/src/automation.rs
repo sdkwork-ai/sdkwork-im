@@ -20,10 +20,19 @@ impl AutomationExecutionState {
     }
 }
 
+pub fn default_automation_organization_id() -> String {
+    "0".to_owned()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AutomationExecution {
     pub tenant_id: String,
+    /// Server-resolved organization scope the execution was created under
+    /// (string plane: `iamorg-<uuid>` or the tenant sentinel `0`).
+    /// Defaults to `0` for payloads persisted before the field existed.
+    #[serde(default = "default_automation_organization_id")]
+    pub organization_id: String,
     pub principal_id: String,
     pub principal_kind: String,
     pub execution_id: String,
