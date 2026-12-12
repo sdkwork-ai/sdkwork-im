@@ -349,7 +349,13 @@ impl AgentIntegrationStore for PostgresAgentIntegrationStore {
             ));
         }
         let tenant_id = parse_positive_id(&request.tenant_id, "tenantId")?;
-        let organization_id = parse_id(&request.organization_id, "organizationId")?;
+        // The dispatch request carries the IM string-plane organization
+        // id; project it onto the numeric dispatch scope canonically
+        // (blank resolves to the tenant sentinel) instead of rejecting
+        // enterprise (`iamorg-<uuid>`) organizations outright.
+        let organization_id =
+            sdkwork_utils_rust::organization_scope_id(Some(request.organization_id.as_str()))
+                .unwrap_or(0);
         let source_message_id = parse_positive_id(&request.message_id, "messageId")?;
         let requested_by = parse_positive_id(&request.sender_principal_id, "requestedBy")?;
         validate_signed_id(request.message_seq, "messageSeq", false)?;
@@ -933,7 +939,11 @@ pub(crate) fn enqueue_dispatches_in_transaction(
         ));
     }
     let tenant_id = parse_positive_id(&request.tenant_id, "tenantId")?;
-    let organization_id = parse_id(&request.organization_id, "organizationId")?;
+    // Canonical string-plane -> numeric organization projection (see
+    // `enqueue_dispatches`): enterprise organizations must enqueue.
+    let organization_id =
+        sdkwork_utils_rust::organization_scope_id(Some(request.organization_id.as_str()))
+            .unwrap_or(0);
     let source_message_id = parse_positive_id(&request.message_id, "messageId")?;
     let requested_by = parse_positive_id(&request.sender_principal_id, "requestedBy")?;
     validate_signed_id(request.message_seq, "messageSeq", false)?;
