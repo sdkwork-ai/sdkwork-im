@@ -92,8 +92,17 @@ pub(crate) fn resolve_group_knowledgebase_organization_id(
 ) -> Result<String, RuntimeError> {
     validate_group_knowledgebase_tenant_id(auth.tenant_id.as_str())?;
     let organization_id = organization_id_from_auth_context(auth);
-    validate_group_knowledgebase_organization_id(organization_id.as_str())?;
-    Ok(organization_id)
+    // Canonical numeric projection: group-knowledgebase scope rows and
+    // launch tickets key on the numeric scope the knowledgebase lane
+    // uses, so a string-plane enterprise organization (`iamorg-<uuid>`)
+    // resolves to its deterministic numeric scope (blank -> tenant
+    // sentinel `0`) instead of failing the canonical-numeric validator
+    // outright. Numeric ids pass through unchanged.
+    Ok(
+        sdkwork_utils_rust::organization_scope_id(Some(organization_id.as_str()))
+            .unwrap_or(0)
+            .to_string(),
+    )
 }
 
 pub(super) fn validate_group_knowledgebase_organization_id(
@@ -102,7 +111,26 @@ pub(super) fn validate_group_knowledgebase_organization_id(
     if organization_id == "0" {
         return Ok(());
     }
-    validate_group_knowledgebase_positive_signed_scope_id(organization_id, "organization")
+    if validate_group_knowledgebase_positive_signed_scope_id(organization_id, "organization")
+        .is_ok()
+    {
+        return Ok(());
+    }
+    // String-plane organization ids (`iamorg-<uuid>`) are stored verbatim
+    // in IM TEXT scope columns (links, tickets, outbox payloads); the
+    // numeric projection happens when a scope is resolved from an auth
+    // context or crosses into the knowledgebase lane. Accept any bounded
+    // non-blank, unpadded, non-numeric id here; purely numeric values
+    // must satisfy the canonical signed-64 check above, and whitespace
+    // padding or oversized values stay invalid.
+    let trimmed = organization_id.trim();
+    let looks_numeric = !trimmed.is_empty() && trimmed.bytes().all(|byte| byte.is_ascii_digit());
+    if trimmed == organization_id && !looks_numeric && trimmed.len() <= 128 {
+        return Ok(());
+    }
+    Err(RuntimeError::PermissionDenied(
+        "group knowledgebase organization scope is invalid".into(),
+    ))
 }
 
 pub(super) fn validate_group_knowledgebase_tenant_id(tenant_id: &str) -> Result<(), RuntimeError> {
@@ -5641,10 +5669,17 @@ mod tests {
             .expect("organization-scoped group knowledgebase should be valid");
         assert_eq!(scope.organization_id, "200001");
 
+        // String-plane (opaque) organization ids never cross into
+        // Knowledgebase verbatim: the resolved scope carries the
+        // canonical numeric projection instead.
         auth.organization_id = "org-200001".into();
-        let error = GroupKnowledgebaseScope::from_auth_context(&auth, "g-organization-bound")
-            .expect_err("opaque organization IDs must not cross into Knowledgebase");
-        assert!(matches!(error, RuntimeError::PermissionDenied(_)));
+        let projected = GroupKnowledgebaseScope::from_auth_context(&auth, "g-organization-bound")
+            .expect("opaque organization ids project to a numeric scope");
+        assert_eq!(
+            projected.organization_id,
+            sdkwork_utils_rust::mapped_organization_scope_id("org-200001").to_string()
+        );
+        assert_ne!(projected.organization_id, "0");
     }
 
     #[test]
