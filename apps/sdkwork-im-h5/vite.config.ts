@@ -357,7 +357,7 @@ export default defineConfig(({ mode }) => {
         find: /^@sdkwork\/auth-runtime-pc-react$/,
         replacement: path.resolve(
           __dirname,
-          '../../../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src/index.ts',
+          '../../../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src',
         ),
       },
       {

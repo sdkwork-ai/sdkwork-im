@@ -34,43 +34,43 @@ const appLucideReactEntry = path.resolve(__dirname, 'node_modules/lucide-react/d
 
 const imAppSdkEntry = path.resolve(
   __dirname,
-  '../../sdks/sdkwork-im-app-sdk/sdkwork-im-app-sdk-typescript/src/index.ts',
+  '../../sdks/sdkwork-im-app-sdk/sdkwork-im-app-sdk-typescript/src',
 );
 const imBackendSdkEntry = path.resolve(
   __dirname,
-  '../../sdks/sdkwork-im-backend-sdk/sdkwork-im-backend-sdk-typescript/src/index.ts',
+  '../../sdks/sdkwork-im-backend-sdk/sdkwork-im-backend-sdk-typescript/src',
 );
 const appbaseAppSdkEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/sdks/sdkwork-iam-app-sdk/sdkwork-iam-app-sdk-typescript/src/index.ts',
+  '../sdkwork-iam/sdks/sdkwork-iam-app-sdk/sdkwork-iam-app-sdk-typescript/src',
 );
 const appbaseBackendSdkEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/sdks/sdkwork-iam-backend-sdk/sdkwork-iam-backend-sdk-typescript/src/index.ts',
+  '../sdkwork-iam/sdks/sdkwork-iam-backend-sdk/sdkwork-iam-backend-sdk-typescript/src',
 );
 const generatedAiotAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-aiot'),
-  'sdks/sdkwork-aiot-app-sdk/sdkwork-aiot-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-aiot-app-sdk/sdkwork-aiot-app-sdk-typescript/src',
 );
 const generatedAiotBackendSdkEntry = path.resolve(
   dependencyRoot('sdkwork-aiot'),
-  'sdks/sdkwork-aiot-backend-sdk/sdkwork-aiot-backend-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-aiot-backend-sdk/sdkwork-aiot-backend-sdk-typescript/src',
 );
 const generatedDriveAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-drive'),
-  'sdks/sdkwork-drive-app-sdk/sdkwork-drive-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-drive-app-sdk/sdkwork-drive-app-sdk-typescript/src',
 );
 const generatedModelsAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-models'),
-  'sdks/sdkwork-models-app-sdk/sdkwork-models-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-models-app-sdk/sdkwork-models-app-sdk-typescript/src',
 );
 const catalogAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-catalog'),
-  'sdks/sdkwork-catalog-app-sdk/sdkwork-catalog-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-catalog-app-sdk/sdkwork-catalog-app-sdk-typescript/src',
 );
 const shopAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-shop'),
-  'sdks/sdkwork-shop-app-sdk/sdkwork-shop-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-shop-app-sdk/sdkwork-shop-app-sdk-typescript/src',
 );
 const promotionPcPackageRoot = path.resolve(
   dependencyRoot('sdkwork-promotion'),
@@ -83,25 +83,25 @@ const promotionCommonPackageRoot = path.resolve(
 
 const mailAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-mail'),
-  'sdks/sdkwork-mail-app-sdk/sdkwork-mail-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-mail-app-sdk/sdkwork-mail-app-sdk-typescript/src',
 );
 const communityAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-community'),
-  'sdks/sdkwork-community-app-sdk/sdkwork-community-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-community-app-sdk/sdkwork-community-app-sdk-typescript/src',
 );
 
 const generatedCourseAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-course'),
-  'sdks/sdkwork-course-app-sdk/sdkwork-course-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-course-app-sdk/sdkwork-course-app-sdk-typescript/src',
 );
 const generatedCourseBackendSdkEntry = path.resolve(
   dependencyRoot('sdkwork-course'),
-  'sdks/sdkwork-course-backend-sdk/sdkwork-course-backend-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-course-backend-sdk/sdkwork-course-backend-sdk-typescript/src',
 );
 
 const generatedNotaryAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-notary'),
-  'sdks/sdkwork-notary-app-sdk/sdkwork-notary-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-notary-app-sdk/sdkwork-notary-app-sdk-typescript/src',
 );
 const notaryPcPackageRoot = path.resolve(
   dependencyRoot('sdkwork-notary'),
@@ -161,23 +161,23 @@ const communityPcCommunitySourceRoot = path.resolve(
 );
 const generatedVoiceAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-voice'),
-  'sdks/sdkwork-voice-app-sdk/sdkwork-voice-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-voice-app-sdk/sdkwork-voice-app-sdk-typescript/src',
 );
 const agentsAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-agents'),
-  'sdks/sdkwork-agents-app-sdk/sdkwork-agents-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-agents-app-sdk/sdkwork-agents-app-sdk-typescript/src',
 );
 const generatedKnowledgebaseAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-knowledgebase'),
-  'sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript/src',
 );
 const generatedImSdkEntry = path.resolve(
   __dirname,
-  '../../sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/src/index.ts',
+  '../../sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/src',
 );
 const generatedRtcSdkEntry = path.resolve(
   dependencyRoot('sdkwork-rtc'),
-  'sdks/sdkwork-rtc-sdk/sdkwork-rtc-sdk-typescript/src/index.ts',
+  'sdks/sdkwork-rtc-sdk/sdkwork-rtc-sdk-typescript/src',
 );
 const generatedRtcVolcengineProviderEntry = path.resolve(
   dependencyRoot('sdkwork-rtc'),
@@ -185,15 +185,15 @@ const generatedRtcVolcengineProviderEntry = path.resolve(
 );
 const appbasePcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-appbase/packages/pc-react/foundation/sdkwork-appbase-pc-react/src/index.ts',
+  '../sdkwork-appbase/packages/pc-react/foundation/sdkwork-appbase-pc-react/src',
 );
 const authPcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src/index.ts',
+  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src',
 );
 const authRuntimePcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src/index.ts',
+  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src',
 );
 const authPcReactAuthEntry = path.resolve(
   repoRoot,
@@ -201,15 +201,15 @@ const authPcReactAuthEntry = path.resolve(
 );
 const iamContractsEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-contracts/src/index.ts',
+  '../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-contracts/src',
 );
 const iamSdkPortsEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-sdk-ports/src/index.ts',
+  '../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-sdk-ports/src',
 );
 const i18nPcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-appbase/packages/pc-react/foundation/sdkwork-i18n-pc-react/src/index.ts',
+  '../sdkwork-appbase/packages/pc-react/foundation/sdkwork-i18n-pc-react/src',
 );
 const corePcReactEntry = path.resolve(
   dependencyRoot('sdkwork-core'),
@@ -221,7 +221,7 @@ const uiPcReactSourceRoot = path.resolve(
 );
 const uiPcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-ui/sdkwork-ui-pc-react/src/index.ts',
+  '../sdkwork-ui/sdkwork-ui-pc-react/src',
 );
 const uiPcReactStylesEntry = path.resolve(
   repoRoot,
@@ -347,8 +347,10 @@ export default defineConfig(({mode}) => {
         { find: '@sdkwork/im-app-sdk', replacement: imAppSdkEntry },
         { find: '@sdkwork/im-backend-sdk', replacement: imBackendSdkEntry },
         { find: '@sdkwork/agents-app-sdk', replacement: agentsAppSdkEntry },
-        { find: '@sdkwork/agents-pc-agents', replacement: path.resolve(agentsPcPackageRoot, 'sdkwork-agents-pc-agents/src/index.ts') },
-        { find: '@sdkwork/agents-pc-commons', replacement: path.resolve(agentsPcPackageRoot, 'sdkwork-agents-pc-commons/src/index.ts') },
+        { find: '@sdkwork/agents-pc-agents', replacement: path.resolve(agentsPcPackageRoot, 'sdkwork-agents-pc-agents/src') },
+ { find: '@sdkwork/agents-pc-commons/i18n', replacement: path.resolve(agentsPcPackageRoot, 'sdkwork-agents-pc-commons/src/i18n/index.ts') },
+ { find: '@sdkwork/agents-pc-commons/locale', replacement: path.resolve(agentsPcPackageRoot, 'sdkwork-agents-pc-commons/src/i18n/runtime.ts') },
+ { find: '@sdkwork/agents-pc-commons', replacement: path.resolve(agentsPcPackageRoot, 'sdkwork-agents-pc-commons/src') },
         { find: '@sdkwork/agents-pc-core', replacement: path.resolve(agentsPcPackageRoot, 'sdkwork-agents-pc-core/src') },
         { find: '@sdkwork/agents-pc-core/sdk/agentsAppSdkClient', replacement: path.resolve(agentsPcPackageRoot, 'sdkwork-agents-pc-core/src/sdk/agentsAppSdkClient.ts') },
         { find: '@sdkwork/aiot-app-sdk', replacement: generatedAiotAppSdkEntry },
@@ -361,9 +363,9 @@ export default defineConfig(({mode}) => {
         { find: '@sdkwork/knowledgebase-app-sdk', replacement: generatedKnowledgebaseAppSdkEntry },
         { find: '@sdkwork/catalog-app-sdk', replacement: catalogAppSdkEntry },
         { find: '@sdkwork/shop-app-sdk', replacement: shopAppSdkEntry },
-        { find: '@sdkwork/promotion-pc-core', replacement: path.resolve(promotionPcPackageRoot, 'sdkwork-promotion-pc-core/src/index.ts') },
-        { find: '@sdkwork/promotion-pc-coupon', replacement: path.resolve(promotionPcPackageRoot, 'sdkwork-promotion-pc-coupon/src/index.ts') },
-        { find: '@sdkwork/promotion-service', replacement: path.resolve(promotionCommonPackageRoot, 'sdkwork-promotion-service/src/index.ts') },
+        { find: '@sdkwork/promotion-pc-core', replacement: path.resolve(promotionPcPackageRoot, 'sdkwork-promotion-pc-core/src') },
+        { find: '@sdkwork/promotion-pc-coupon', replacement: path.resolve(promotionPcPackageRoot, 'sdkwork-promotion-pc-coupon/src') },
+        { find: '@sdkwork/promotion-service', replacement: path.resolve(promotionCommonPackageRoot, 'sdkwork-promotion-service/src') },
         { find: '@sdkwork/mail-app-sdk', replacement: mailAppSdkEntry },
         { find: '@sdkwork/course-app-sdk', replacement: generatedCourseAppSdkEntry },
         { find: '@sdkwork/course-backend-sdk', replacement: generatedCourseBackendSdkEntry },
@@ -375,7 +377,7 @@ export default defineConfig(({mode}) => {
         { find: '@sdkwork/auth-pc-react/auth', replacement: authPcReactAuthEntry },
         { find: '@sdkwork/auth-runtime-pc-react', replacement: authRuntimePcReactEntry },
         { find: '@sdkwork/auth-pc-react', replacement: authPcReactEntry },
-        { find: '@sdkwork/iam-h5-auth', replacement: path.resolve(repoRoot, '../sdkwork-iam/apps/sdkwork-iam-h5/packages/sdkwork-iam-h5-auth/src/index.ts') },
+        { find: '@sdkwork/iam-h5-auth', replacement: path.resolve(repoRoot, '../sdkwork-iam/apps/sdkwork-iam-h5/packages/sdkwork-iam-h5-auth/src') },
         { find: '@sdkwork/iam-contracts', replacement: iamContractsEntry },
         { find: '@sdkwork/iam-sdk-ports', replacement: iamSdkPortsEntry },
         { find: '@sdkwork/i18n-pc-react', replacement: i18nPcReactEntry },
@@ -398,12 +400,12 @@ export default defineConfig(({mode}) => {
         { find: '@sdkwork/im-pc-agent', replacement: path.resolve(__dirname, './packages/sdkwork-im-pc-agent/src') },
         { find: '@sdkwork/im-pc-workspace', replacement: path.resolve(__dirname, './packages/sdkwork-im-pc-workspace/src') },
         { find: '@sdkwork/im-pc-orders', replacement: path.resolve(__dirname, './packages/sdkwork-im-pc-orders/src') },
-        { find: '@sdkwork/notary-pc-commons', replacement: path.resolve(notaryPcPackageRoot, 'sdkwork-notary-pc-commons/src/index.ts') },
-        { find: '@sdkwork/notary-pc-core', replacement: path.resolve(notaryPcPackageRoot, 'sdkwork-notary-pc-core/src/index.ts') },
-        { find: '@sdkwork/notary-pc-notary', replacement: path.resolve(notaryPcPackageRoot, 'sdkwork-notary-pc-notary/src/index.ts') },
-        { find: '@sdkwork/drive-pc-drive', replacement: path.resolve(drivePcPackageRoot, 'sdkwork-drive-pc-drive/src/index.ts') },
-        { find: '@sdkwork/voice-pc-market', replacement: path.resolve(voicePcPackageRoot, 'sdkwork-voice-pc-market/src/index.ts') },
-        { find: '@sdkwork/voice-pc-speech', replacement: path.resolve(voicePcPackageRoot, 'sdkwork-voice-pc-speech/src/index.ts') },
+        { find: '@sdkwork/notary-pc-commons', replacement: path.resolve(notaryPcPackageRoot, 'sdkwork-notary-pc-commons/src') },
+        { find: '@sdkwork/notary-pc-core', replacement: path.resolve(notaryPcPackageRoot, 'sdkwork-notary-pc-core/src') },
+        { find: '@sdkwork/notary-pc-notary', replacement: path.resolve(notaryPcPackageRoot, 'sdkwork-notary-pc-notary/src') },
+        { find: '@sdkwork/drive-pc-drive', replacement: path.resolve(drivePcPackageRoot, 'sdkwork-drive-pc-drive/src') },
+        { find: '@sdkwork/voice-pc-market', replacement: path.resolve(voicePcPackageRoot, 'sdkwork-voice-pc-market/src') },
+        { find: '@sdkwork/voice-pc-speech', replacement: path.resolve(voicePcPackageRoot, 'sdkwork-voice-pc-speech/src') },
         { find: 'sdkwork-voice-pc-core', replacement: path.resolve(voicePcPackageRoot, 'sdkwork-voice-pc-core/src') },
         { find: 'sdkwork-voice-pc-commons', replacement: path.resolve(voicePcPackageRoot, 'sdkwork-voice-pc-commons/src') },
         { find: 'sdkwork-drive-pc-core', replacement: path.resolve(drivePcPackageRoot, 'sdkwork-drive-pc-core/src') },
@@ -413,23 +415,23 @@ export default defineConfig(({mode}) => {
         { find: 'sdkwork-drive-pc-types', replacement: path.resolve(drivePcPackageRoot, 'sdkwork-drive-pc-types/src') },
         { find: /^@sdkwork\/knowledgebase-pc-knowledge\/(.+)$/, replacement: `${knowledgebaseKnowledgeSourceRoot}/$1` },
         { find: '@sdkwork/knowledgebase-pc-knowledge', replacement: path.resolve(knowledgebaseKnowledgeSourceRoot, 'index.ts') },
-        { find: '@sdkwork/course-pc-course', replacement: path.resolve(coursePcPackageRoot, 'sdkwork-course-pc-course/src/index.ts') },
-        { find: '@sdkwork/course-pc-console', replacement: path.resolve(coursePcPackageRoot, 'sdkwork-course-pc-console/src/index.ts') },
+        { find: '@sdkwork/course-pc-course', replacement: path.resolve(coursePcPackageRoot, 'sdkwork-course-pc-course/src') },
+        { find: '@sdkwork/course-pc-console', replacement: path.resolve(coursePcPackageRoot, 'sdkwork-course-pc-console/src') },
         { find: '@packages', replacement: path.resolve(knowledgebasePcPackageRoot, 'packages') },
         { find: 'sdkwork-knowledgebase-pc-core', replacement: path.resolve(knowledgebasePcPackageRoot, 'packages/sdkwork-knowledgebase-pc-core/src') },
         { find: 'sdkwork-knowledgebase-pc-core/host/hostAdapter', replacement: path.resolve(knowledgebasePcPackageRoot, 'packages/sdkwork-knowledgebase-pc-core/src/host/hostAdapter.ts') },
         { find: '@sdkwork/sdkwork-knowledgebase-pc-commons/stringUtils', replacement: path.resolve(knowledgebasePcPackageRoot, 'packages/sdkwork-knowledgebase-pc-commons/src/stringUtils.ts') },
         { find: '@sdkwork/sdkwork-knowledgebase-pc-commons/reactKeyedProps', replacement: path.resolve(knowledgebasePcPackageRoot, 'packages/sdkwork-knowledgebase-pc-commons/src/reactKeyedProps.ts') },
         { find: '@sdkwork/sdkwork-knowledgebase-pc-commons/htmlSanitizer', replacement: path.resolve(knowledgebasePcPackageRoot, 'packages/sdkwork-knowledgebase-pc-commons/src/htmlSanitizer.ts') },
-        { find: '@sdkwork/sdkwork-knowledgebase-pc-commons', replacement: path.resolve(knowledgebasePcPackageRoot, 'packages/sdkwork-knowledgebase-pc-commons/src/index.ts') },
-        { find: '@sdkwork/shop-pc-core', replacement: path.resolve(shopPcPackageRoot, 'sdkwork-shop-pc-core/src/index.ts') },
-        { find: '@sdkwork/shop-pc-consumer', replacement: path.resolve(shopPcPackageRoot, 'sdkwork-shop-pc-consumer/src/index.ts') },
-        { find: '@sdkwork/shop-pc-orders', replacement: path.resolve(shopPcPackageRoot, 'sdkwork-shop-pc-orders/src/index.ts') },
-        { find: '@sdkwork/mail-pc-core', replacement: path.resolve(mailPcPackageRoot, 'sdkwork-mail-pc-core/src/index.ts') },
-        { find: '@sdkwork/mail-pc-mail', replacement: path.resolve(mailPcPackageRoot, 'sdkwork-mail-pc-mail/src/index.ts') },
+        { find: '@sdkwork/sdkwork-knowledgebase-pc-commons', replacement: path.resolve(knowledgebasePcPackageRoot, 'packages/sdkwork-knowledgebase-pc-commons/src') },
+        { find: '@sdkwork/shop-pc-core', replacement: path.resolve(shopPcPackageRoot, 'sdkwork-shop-pc-core/src') },
+        { find: '@sdkwork/shop-pc-consumer', replacement: path.resolve(shopPcPackageRoot, 'sdkwork-shop-pc-consumer/src') },
+        { find: '@sdkwork/shop-pc-orders', replacement: path.resolve(shopPcPackageRoot, 'sdkwork-shop-pc-orders/src') },
+        { find: '@sdkwork/mail-pc-core', replacement: path.resolve(mailPcPackageRoot, 'sdkwork-mail-pc-core/src') },
+        { find: '@sdkwork/mail-pc-mail', replacement: path.resolve(mailPcPackageRoot, 'sdkwork-mail-pc-mail/src') },
         { find: '@sdkwork/aiot-app-core', replacement: path.resolve(aiotAppCoreSourceRoot, 'index.ts') },
-        { find: '@sdkwork/aiot-pc-core', replacement: path.resolve(aiotPcPackageRoot, 'sdkwork-aiot-pc-core/src/index.ts') },
-        { find: '@sdkwork/aiot-pc-console-device', replacement: path.resolve(aiotPcPackageRoot, 'sdkwork-aiot-pc-console-device/src/index.ts') },
+        { find: '@sdkwork/aiot-pc-core', replacement: path.resolve(aiotPcPackageRoot, 'sdkwork-aiot-pc-core/src') },
+        { find: '@sdkwork/aiot-pc-console-device', replacement: path.resolve(aiotPcPackageRoot, 'sdkwork-aiot-pc-console-device/src') },
         { find: '@sdkwork/im-pc-mail', replacement: path.resolve(__dirname, './packages/sdkwork-im-pc-mail/src') },
         { find: '@sdkwork/im-pc-contacts', replacement: path.resolve(__dirname, './packages/sdkwork-im-pc-contacts/src') },
         { find: '@sdkwork/im-pc-calendar', replacement: path.resolve(__dirname, './packages/sdkwork-im-pc-calendar/src') },
@@ -438,9 +440,9 @@ export default defineConfig(({mode}) => {
         { find: '@sdkwork/im-pc-community', replacement: path.resolve(__dirname, './packages/sdkwork-im-pc-community/src') },
         { find: /^@sdkwork\/community-pc-community\/(.+)$/, replacement: `${communityPcCommunitySourceRoot}/$1` },
         { find: '@sdkwork/community-pc-community', replacement: path.resolve(communityPcCommunitySourceRoot, 'index.ts') },
-        { find: '@sdkwork/community-runtime', replacement: path.resolve(communityCommonPackageRoot, 'sdkwork-community-runtime/src/index.ts') },
-        { find: '@sdkwork/community-sdk-ports', replacement: path.resolve(communityCommonPackageRoot, 'sdkwork-community-sdk-ports/src/index.ts') },
-        { find: '@sdkwork/community-contracts', replacement: path.resolve(communityCommonPackageRoot, 'sdkwork-community-contracts/src/index.ts') },
+        { find: '@sdkwork/community-runtime', replacement: path.resolve(communityCommonPackageRoot, 'sdkwork-community-runtime/src') },
+        { find: '@sdkwork/community-sdk-ports', replacement: path.resolve(communityCommonPackageRoot, 'sdkwork-community-sdk-ports/src') },
+        { find: '@sdkwork/community-contracts', replacement: path.resolve(communityCommonPackageRoot, 'sdkwork-community-contracts/src') },
         { find: '@sdkwork/community-app-sdk', replacement: communityAppSdkEntry },
                 { find: '@sdkwork/im-console-core', replacement: path.resolve(__dirname, './packages/sdkwork-im-console-core/src') },
         { find: /^@sdkwork\/im-pc-admin-sdk\/(.+)$/, replacement: `${adminSdkSourceRoot}/$1` },
