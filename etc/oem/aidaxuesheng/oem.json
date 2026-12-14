@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.oem.binding",
+  "key": "aidaxuesheng",
+  "release": {
+    "enabled": true
+  },
+  "brand": {
+    "displayName": "爱大学生",
+    "vendorName": "爱大学生",
+    "primaryDomain": "aidaxuesheng.com",
+    "domainSuffix": "aidaxuesheng.com",
+    "domainPattern": "{slug}.{env}.{suffix}"
+  },
+  "cluster": {
+    "id": "aidaxuesheng-cloud-production",
+    "databaseProfileRef": "aidaxuesheng_prod",
+    "tokenIssuer": {
+      "kind": "sdkwork-iam",
+      "service": "sdkwork-iam",
+      "appAccessTokenPath": "/app/v3/api/iam/app_access_tokens"
+    }
+  },
+  "environments": {
+    "development": {
+      "apiBaseUrl": "https://api-dev.aidaxuesheng.com",
+      "deployBaseUrl": "https://api-dev.aidaxuesheng.com",
+      "iamBaseUrl": "https://api-dev.aidaxuesheng.com",
+      "tenantId": "100001",
+      "organizationId": "0",
+      "publicHosts": [
+        "aidaxuesheng.com"
+      ]
+    },
+    "test": {
+      "apiBaseUrl": "https://api-test.aidaxuesheng.com",
+      "deployBaseUrl": "https://api-test.aidaxuesheng.com",
+      "iamBaseUrl": "https://api-test.aidaxuesheng.com",
+      "tenantId": "100001",
+      "organizationId": "0",
+      "publicHosts": [
+        "aidaxuesheng.com"
+      ]
+    },
+    "staging": {
+      "apiBaseUrl": "https://api-staging.aidaxuesheng.com",
+      "deployBaseUrl": "https://api-staging.aidaxuesheng.com",
+      "iamBaseUrl": "https://api-staging.aidaxuesheng.com",
+      "tenantId": "100001",
+      "organizationId": "0",
+      "publicHosts": [
+        "aidaxuesheng.com"
+      ]
+    },
+    "demo": {
+      "apiBaseUrl": "https://api-demo.aidaxuesheng.com",
+      "deployBaseUrl": "https://api-demo.aidaxuesheng.com",
+      "iamBaseUrl": "https://api-demo.aidaxuesheng.com",
+      "tenantId": "100001",
+      "organizationId": "0",
+      "publicHosts": [
+        "aidaxuesheng.com"
+      ]
+    },
+    "production": {
+      "apiBaseUrl": "https://api.aidaxuesheng.com",
+      "deployBaseUrl": "https://api.aidaxuesheng.com",
+      "iamBaseUrl": "https://api.aidaxuesheng.com",
+      "tenantId": "100001",
+      "organizationId": "0",
+      "publicHosts": [
+        "aidaxuesheng.com"
+      ]
+    }
+  },
+  "surfaces": {
+    "sdkwork-im-pc": {
+      "deployApplicationId": "390908719111606272",
+      "deployApplicationUuid": "43251b09-ec19-4ebf-a417-5479ecc332fc"
+    },
+    "sdkwork-im-h5": {
+      "deployApplicationId": "390908717526159360",
+      "deployApplicationUuid": "b65893a5-9258-49ae-a909-36160ba2a819"
+    },
+    "sdkwork-im-flutter-mobile": {
+      "deployApplicationId": "390908715823271936",
+      "deployApplicationUuid": "88bd75c2-fcbf-4a38-9ce1-bb69d7e59eb7"
+    },
+    "sdkwork-im-mini-program": {
+      "deployApplicationId": "390908719124189185",
+      "deployApplicationUuid": "c6cdf984-2336-4156-a7e5-4df39da7ce47"
+    },
+    "sdkwork-im-harmony-mobile": {
+      "deployApplicationId": "390908717492604928",
+      "deployApplicationUuid": "f679a328-3f69-4361-8120-841d5c21ee26"
+    }
+  },
+  "tokens": {
+    "permissionScope": [
+      "iam:self"
+    ],
+    "ownershipScope": "TENANT"
+  },
+  "repository": {
+    "deployApplicationId": "390908715798106112",
+    "deployApplicationUuid": "f1443145-431c-4487-9c1d-6a757d3308d0"
+  }
+}
