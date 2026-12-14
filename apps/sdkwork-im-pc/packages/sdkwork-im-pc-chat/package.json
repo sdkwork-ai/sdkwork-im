@@ -17,8 +17,6 @@
     "@sdkwork/ui-pc-react": "workspace:*",
     "lucide-react": "catalog:",
     "motion": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:",
     "react-i18next": "catalog:",
     "@sdkwork/im-pc-types": "workspace:*",
     "@tiptap/react": "catalog:",
@@ -77,5 +75,9 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
 }

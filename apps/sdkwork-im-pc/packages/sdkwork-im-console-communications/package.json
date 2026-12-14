@@ -7,8 +7,7 @@
     "@sdkwork/im-pc-core": "workspace:*",
     "@sdkwork/im-sdk": "workspace:*",
     "@sdkwork/im-pc-commons": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:"
+    "lucide-react": "catalog:"
   },
   "publishConfig": {
     "access": "public",
@@ -24,5 +23,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }

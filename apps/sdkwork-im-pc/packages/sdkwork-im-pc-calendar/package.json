@@ -6,8 +6,7 @@
   "dependencies": {
     "@sdkwork/im-pc-commons": "workspace:*",
     "lucide-react": "catalog:",
-    "motion": "catalog:",
-    "react": "catalog:"
+    "motion": "catalog:"
   },
   "publishConfig": {
     "access": "public",
@@ -23,5 +22,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }

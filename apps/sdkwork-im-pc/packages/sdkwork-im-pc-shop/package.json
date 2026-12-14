@@ -7,8 +7,7 @@
     "@sdkwork/im-pc-commons": "workspace:*",
     "@sdkwork/im-pc-core": "workspace:*",
     "@sdkwork/shop-pc-consumer": "workspace:*",
-    "@sdkwork/shop-pc-core": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/shop-pc-core": "workspace:*"
   },
   "publishConfig": {
     "access": "public",
@@ -24,5 +23,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }

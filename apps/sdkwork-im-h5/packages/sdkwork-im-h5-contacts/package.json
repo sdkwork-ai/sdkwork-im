@@ -19,11 +19,13 @@
     "@sdkwork/utils": "workspace:*",
     "lucide-react": "catalog:",
     "motion": "catalog:",
-    "react": "catalog:",
     "react-i18next": "catalog:",
     "react-router": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

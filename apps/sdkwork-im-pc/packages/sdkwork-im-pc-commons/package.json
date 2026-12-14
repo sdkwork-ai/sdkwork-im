@@ -12,7 +12,6 @@
     "clsx": "catalog:",
     "lucide-react": "catalog:",
     "motion": "catalog:",
-    "react": "catalog:",
     "tailwind-merge": "catalog:"
   },
   "publishConfig": {
@@ -29,5 +28,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }

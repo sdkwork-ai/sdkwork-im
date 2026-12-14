@@ -4,7 +4,6 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "react": "catalog:",
     "react-i18next": "catalog:",
     "react-router": "catalog:",
     "lucide-react": "catalog:",
@@ -22,5 +21,8 @@
     "src",
     "README.md"
   ],
-  "private": true
+  "private": true,
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }

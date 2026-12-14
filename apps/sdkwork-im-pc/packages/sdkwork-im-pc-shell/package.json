@@ -32,11 +32,13 @@
     "@sdkwork/knowledgebase-pc-knowledge": "workspace:*",
     "@sdkwork/notary-pc-notary": "workspace:*",
     "@sdkwork/voice-pc-market": "workspace:*",
-    "@sdkwork/voice-pc-speech": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/voice-pc-speech": "workspace:*"
   },
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

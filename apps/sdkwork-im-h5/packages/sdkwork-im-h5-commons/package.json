@@ -16,7 +16,9 @@
     "@sdkwork/course-mobile-react-courses": "workspace:*",
     "clsx": "catalog:",
     "lucide-react": "catalog:",
-    "react": "catalog:",
     "tailwind-merge": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

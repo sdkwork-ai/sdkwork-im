@@ -8,8 +8,7 @@
     "@sdkwork/community-runtime": "workspace:*",
     "@sdkwork/community-sdk-ports": "workspace:*",
     "@sdkwork/im-pc-commons": "workspace:*",
-    "@sdkwork/im-pc-core": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/im-pc-core": "workspace:*"
   },
   "publishConfig": {
     "access": "public",
@@ -25,5 +24,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }

@@ -11,6 +11,10 @@ packages:
   - "sdks/sdkwork-im-backend-sdk/sdkwork-im-backend-sdk-typescript"
   - "sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript"
   - "sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/generated/server-openapi"
+  - "../sdkwork-mcp/sdks/sdkwork-mcp-app-sdk/sdkwork-mcp-app-sdk-typescript"
+  - "../sdkwork-agents/apps/sdkwork-agents-pc/packages/sdkwork-agents-pc-agent-authoring"
+  - "../sdkwork-agents/sdks/sdkwork-agents-backend-sdk/sdkwork-agents-backend-sdk-typescript"
+  - "../sdkwork-drive/apps/sdkwork-drive-pc/packages/sdkwork-drive-pc-file-preview"
   # Sibling-repo members that the workspace registry does not list yet but
   # sibling workspace packages depend on with workspace:* specifiers (the
   # registry sync above is a subset of this union). Every path resolves to
@@ -184,8 +188,8 @@ packages:
 
 catalog:
   "@tailwindcss/vite": ^4.3.3
-  react: ^19.2.8
-  react-dom: ^19.2.8
+  react: ^19.3.1
+  react-dom: ^19.3.1
   react-hook-form: ^7.85.0
   react-i18next: ^17.0.11
   i18next: ^26.3.6

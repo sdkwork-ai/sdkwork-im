@@ -4,8 +4,7 @@
   "main": "./src/index.tsx",
   "types": "./src/index.tsx",
   "dependencies": {
-    "@sdkwork/aiot-pc-console-device": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/aiot-pc-console-device": "workspace:*"
   },
   "publishConfig": {
     "access": "public",
@@ -21,5 +20,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }

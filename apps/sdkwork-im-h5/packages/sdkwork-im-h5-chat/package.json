@@ -28,12 +28,14 @@
     "motion": "catalog:",
     "lucide-react": "catalog:",
     "date-fns": "catalog:",
-    "react": "catalog:",
     "react-i18next": "catalog:",
     "react-router": "catalog:",
     "i18next": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

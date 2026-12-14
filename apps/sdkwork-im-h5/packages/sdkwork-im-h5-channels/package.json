@@ -15,8 +15,10 @@
     "@sdkwork/im-h5-commons": "workspace:*",
     "lucide-react": "catalog:",
     "motion": "catalog:",
-    "react": "catalog:",
     "react-i18next": "catalog:",
     "react-router": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

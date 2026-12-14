@@ -9,8 +9,7 @@
   },
   "dependencies": {
     "@sdkwork/im-pc-commons": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:"
+    "lucide-react": "catalog:"
   },
   "exports": {
     ".": {
@@ -22,5 +21,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }

@@ -50,7 +50,6 @@
     "@sdkwork/im-h5-core": "workspace:*",
     "@sdkwork/im-h5-notary": "workspace:*",
     "@sdkwork/im-h5-orders": "workspace:*",
-
     "@sdkwork/im-h5-report": "workspace:*",
     "@sdkwork/im-h5-user": "workspace:*",
     "@sdkwork/knowledgebase-mobile-react-knowledge": "workspace:*",
@@ -61,8 +60,10 @@
     "@sdkwork/rtc-mobile-react-meeting": "workspace:*",
     "@sdkwork/shop-mobile-react-shopping": "workspace:*",
     "lucide-react": "catalog:",
-    "react": "catalog:",
     "react-i18next": "catalog:",
     "react-router": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

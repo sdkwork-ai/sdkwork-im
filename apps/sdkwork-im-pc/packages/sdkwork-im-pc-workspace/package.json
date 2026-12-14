@@ -9,7 +9,6 @@
     "@sdkwork/im-pc-commons": "workspace:*",
     "i18next": "catalog:",
     "lucide-react": "catalog:",
-    "react": "catalog:",
     "react-i18next": "catalog:"
   },
   "publishConfig": {
@@ -26,5 +25,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "catalog:"
+  }
 }
