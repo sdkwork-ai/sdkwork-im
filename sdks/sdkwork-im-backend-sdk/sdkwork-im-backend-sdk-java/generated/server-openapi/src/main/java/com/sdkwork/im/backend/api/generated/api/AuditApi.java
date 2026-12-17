@@ -20,9 +20,9 @@ public class AuditApi {
     }
 
     /** List audit records */
-    public AuditRecordsListResponse recordsList(String afterAuditSeq, Integer pageSize) throws Exception {
+    public AuditRecordsListResponse recordsList(String cursor, Integer pageSize) throws Exception {
         String query = buildQueryString(List.of(
-            new QueryParameterSpec("after_audit_seq", afterAuditSeq, "form", true, false, null),
+            new QueryParameterSpec("cursor", cursor, "form", true, false, null),
             new QueryParameterSpec("page_size", pageSize, "form", true, false, null)
         ));
         Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/audit/records"), query));

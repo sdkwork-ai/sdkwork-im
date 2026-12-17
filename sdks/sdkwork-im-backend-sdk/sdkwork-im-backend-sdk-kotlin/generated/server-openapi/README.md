@@ -57,6 +57,7 @@ val client = SdkworkImBackendClient(config)
 - `client.audit` - audit API
 - `client.automation` - automation API
 - `client.control` - control API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -89,6 +90,18 @@ println(result)
 ```kotlin
 // Read the control-plane protocol governance snapshot.
 val result = client.control.protocolGovernanceRetrieve()
+println(result)
+```
+
+### cloud
+
+```kotlin
+// List tenant applications
+val params = linkedMapOf<String, Any>(
+    "page_size" to 1,
+    "cursor" to "cursor"
+)
+val result = client.cloud.backendApplicationsList(params)
 println(result)
 ```
 

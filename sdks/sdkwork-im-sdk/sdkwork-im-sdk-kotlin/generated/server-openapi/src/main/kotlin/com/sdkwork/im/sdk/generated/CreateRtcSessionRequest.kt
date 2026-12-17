@@ -1,7 +1,7 @@
 package com.sdkwork.im.sdk.generated
 
 data class CreateRtcSessionRequest(
-    val rtcSessionId: String? = null,
+    val rtcSessionId: String,
     val conversationId: String? = null,
-    val rtcMode: String? = null
+    val rtcMode: String
 )

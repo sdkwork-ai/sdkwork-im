@@ -13,9 +13,9 @@ public class AuditApi {
     }
 
     /// List audit records
-    public func recordsList(afterAuditSeq: String? = nil, pageSize: Int? = nil) async throws -> AuditRecordsListResponse? {
+    public func recordsList(cursor: String? = nil, pageSize: Int? = nil) async throws -> AuditRecordsListResponse? {
         let query = buildQueryString([
-            QueryParameterSpec(name: "after_audit_seq", value: afterAuditSeq, style: "form", explode: true, allowReserved: false, contentType: nil),
+            QueryParameterSpec(name: "cursor", value: cursor, style: "form", explode: true, allowReserved: false, contentType: nil),
             QueryParameterSpec(name: "page_size", value: pageSize, style: "form", explode: true, allowReserved: false, contentType: nil)
         ])
         return try await client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/audit/records"), query), responseType: AuditRecordsListResponse.self)

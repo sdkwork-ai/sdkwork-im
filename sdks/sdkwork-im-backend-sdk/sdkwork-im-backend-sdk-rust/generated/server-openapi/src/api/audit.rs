@@ -22,9 +22,9 @@ impl AuditApi {
     }
 
     /// List audit records
-    pub async fn records_list(&self, after_audit_seq: Option<&str>, page_size: Option<i64>) -> Result<AuditRecordListResponse, SdkworkError> {
+    pub async fn records_list(&self, cursor: Option<&str>, page_size: Option<i64>) -> Result<AuditRecordListResponse, SdkworkError> {
         let query = build_query_string(&[
-            QueryParameterSpec::new("after_audit_seq", after_audit_seq, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
             QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
         ]);
         let path = append_query_string(backend_path(&"/audit/records".to_string()), &query);

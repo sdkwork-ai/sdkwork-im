@@ -7,6 +7,7 @@ public class SdkworkImBackendClient {
     public let audit: AuditApi
     public let automation: AutomationApi
     public let control: ControlApi
+    public let cloud: CloudApi
 
     public init(baseURL: String) {
         self.httpClient = HttpClient(baseURL: baseURL)
@@ -14,6 +15,7 @@ public class SdkworkImBackendClient {
         self.audit = AuditApi(client: httpClient)
         self.automation = AutomationApi(client: httpClient)
         self.control = ControlApi(client: httpClient)
+        self.cloud = CloudApi(client: httpClient)
     }
 
     public init(config: SdkConfig) {
@@ -22,6 +24,7 @@ public class SdkworkImBackendClient {
         self.audit = AuditApi(client: httpClient)
         self.automation = AutomationApi(client: httpClient)
         self.control = ControlApi(client: httpClient)
+        self.cloud = CloudApi(client: httpClient)
     }
     public func setAuthToken(_ token: String) -> SdkworkImBackendClient {
         httpClient.setAuthToken(token)

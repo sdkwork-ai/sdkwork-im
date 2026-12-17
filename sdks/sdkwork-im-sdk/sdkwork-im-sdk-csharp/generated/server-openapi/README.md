@@ -25,7 +25,7 @@ var config = new SdkConfig("http://127.0.0.1:18089");
 var client = new SdkworkImClient(config);
 client.SetApiKey("your-api-key");
 
-var result = await client.Presence.MeRetrieveAsync();
+var result = await client.Cloud.ClientMeRetrieveAsync();
 Console.WriteLine(result);
 ```
 
@@ -74,6 +74,7 @@ client.SetHeader("X-Custom-Header", "value");
 - `client.Social` - social API
 - `client.Chat` - chat API
 - `client.Spaces` - spaces API
+- `client.Cloud` - cloud API
 
 ## Usage Examples
 
@@ -141,12 +142,20 @@ var result = await client.Spaces.ListAsync(query);
 Console.WriteLine(result);
 ```
 
+### cloud
+
+```csharp
+// Retrieve the current application user
+var result = await client.Cloud.ClientMeRetrieveAsync();
+Console.WriteLine(result);
+```
+
 ## Error Handling
 
 ```csharp
 try
 {
-    await client.Presence.MeRetrieveAsync();
+    await client.Cloud.ClientMeRetrieveAsync();
 }
 catch (HttpRequestException ex)
 {

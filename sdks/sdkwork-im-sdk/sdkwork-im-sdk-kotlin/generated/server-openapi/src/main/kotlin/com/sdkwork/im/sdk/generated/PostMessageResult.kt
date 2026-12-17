@@ -1,10 +1,10 @@
 package com.sdkwork.im.sdk.generated
 
 data class PostMessageResult(
-    val messageId: String? = null,
-    val messageSeq: String? = null,
-    val eventId: String? = null,
+    val messageId: String,
+    val messageSeq: String,
+    val eventId: String,
     val requestKey: String? = null,
-    val deliveryStatus: String? = null,
+    val deliveryStatus: String,
     val proofVersion: String? = null
 )

@@ -8,6 +8,7 @@ import { CallsApi, createCallsApi } from './api/calls';
 import { SocialApi, createSocialApi } from './api/social';
 import { ChatApi, createChatApi } from './api/chat';
 import { SpacesApi, createSpacesApi } from './api/spaces';
+import { CloudApi, createCloudApi } from './api/cloud';
 
 export class SdkworkImClient {
   private httpClient: HttpClient;
@@ -18,6 +19,7 @@ export class SdkworkImClient {
   public readonly social: SocialApi;
   public readonly chat: ChatApi;
   public readonly spaces: SpacesApi;
+  public readonly cloud: CloudApi;
 
   constructor(config: SdkworkImConfig) {
     this.httpClient = createHttpClient(config);
@@ -32,6 +34,8 @@ export class SdkworkImClient {
     this.chat = createChatApi(this.httpClient);
 
     this.spaces = createSpacesApi(this.httpClient);
+
+    this.cloud = createCloudApi(this.httpClient);
   }
 
   setApiKey(apiKey: string): this {

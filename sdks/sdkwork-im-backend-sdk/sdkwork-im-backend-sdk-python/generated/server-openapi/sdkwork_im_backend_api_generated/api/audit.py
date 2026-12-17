@@ -144,10 +144,10 @@ class AuditRecordsApi:
         """Record an audit anchor"""
         return self._client.post(f"/backend/v3/api/audit/records", json=body)
 
-    def list(self, after_audit_seq: Optional[str] = None, page_size: Optional[int] = None) -> AuditRecordsListResponse:
+    def list(self, cursor: Optional[str] = None, page_size: Optional[int] = None) -> AuditRecordsListResponse:
         """List audit records"""
         query = build_query_string([
-            {'name': 'after_audit_seq', 'value': after_audit_seq, 'style': 'form', 'explode': True, 'allow_reserved': False},
+            {'name': 'cursor', 'value': cursor, 'style': 'form', 'explode': True, 'allow_reserved': False},
             {'name': 'page_size', 'value': page_size, 'style': 'form', 'explode': True, 'allow_reserved': False},
         ])
         return self._client.get(_append_query_string(f"/backend/v3/api/audit/records", query))

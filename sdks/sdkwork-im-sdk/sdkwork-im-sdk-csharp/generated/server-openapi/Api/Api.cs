@@ -11,5 +11,6 @@ namespace Sdkwork.Im.Sdk.Generated.Api
         public static SocialApi? Social { get; set; }
         public static ChatApi? Chat { get; set; }
         public static SpacesApi? Spaces { get; set; }
+        public static CloudApi? Cloud { get; set; }
     }
 }

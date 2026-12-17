@@ -1,11 +1,11 @@
 package com.sdkwork.im.backend.api.generated
 
 data class SdkCompatibilityBaselineResponse(
-    val appSdkFamily: String? = null,
-    val backendSdkFamily: String? = null,
-    val imSdkFamily: String? = null,
-    val rtcSdkFamily: String? = null,
-    val matrixClientTypes: List<String>? = null,
-    val protocolGovernancePath: String? = null,
-    val protocolRegistryPath: String? = null
+    val appSdkFamily: String,
+    val backendSdkFamily: String,
+    val imSdkFamily: String,
+    val rtcSdkFamily: String,
+    val matrixClientTypes: List<String>,
+    val protocolGovernancePath: String,
+    val protocolRegistryPath: String
 )

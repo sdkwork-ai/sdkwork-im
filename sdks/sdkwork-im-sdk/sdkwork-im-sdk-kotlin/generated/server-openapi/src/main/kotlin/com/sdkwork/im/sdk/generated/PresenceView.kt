@@ -1,10 +1,10 @@
 package com.sdkwork.im.sdk.generated
 
 data class PresenceView(
-    val tenantId: String? = null,
-    val principalId: String? = null,
-    val principalKind: String? = null,
-    val deviceId: String? = null,
-    val status: String? = null,
-    val updatedAt: String? = null
+    val tenantId: String,
+    val principalId: String,
+    val principalKind: String,
+    val deviceId: String,
+    val status: String,
+    val updatedAt: String
 )

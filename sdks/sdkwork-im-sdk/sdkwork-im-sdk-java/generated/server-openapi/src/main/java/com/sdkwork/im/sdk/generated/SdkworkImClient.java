@@ -8,6 +8,7 @@ import com.sdkwork.im.sdk.generated.api.CallsApi;
 import com.sdkwork.im.sdk.generated.api.SocialApi;
 import com.sdkwork.im.sdk.generated.api.ChatApi;
 import com.sdkwork.im.sdk.generated.api.SpacesApi;
+import com.sdkwork.im.sdk.generated.api.CloudApi;
 
 public class SdkworkImClient {
     private final HttpClient httpClient;
@@ -17,6 +18,7 @@ public class SdkworkImClient {
     private SocialApi social;
     private ChatApi chat;
     private SpacesApi spaces;
+    private CloudApi cloud;
 
     public SdkworkImClient(String baseUrl) {
         this.httpClient = new HttpClient(baseUrl);
@@ -26,6 +28,7 @@ public class SdkworkImClient {
         this.social = new SocialApi(httpClient);
         this.chat = new ChatApi(httpClient);
         this.spaces = new SpacesApi(httpClient);
+        this.cloud = new CloudApi(httpClient);
     }
 
     public SdkworkImClient(Types.SdkConfig config) {
@@ -36,6 +39,7 @@ public class SdkworkImClient {
         this.social = new SocialApi(httpClient);
         this.chat = new ChatApi(httpClient);
         this.spaces = new SpacesApi(httpClient);
+        this.cloud = new CloudApi(httpClient);
     }
 
     public PresenceApi getPresence() {
@@ -60,6 +64,10 @@ public class SdkworkImClient {
 
     public SpacesApi getSpaces() {
         return this.spaces;
+    }
+
+    public CloudApi getCloud() {
+        return this.cloud;
     }
 
     public SdkworkImClient setApiKey(String apiKey) {

@@ -15,6 +15,7 @@ namespace Sdkwork.Im.Sdk.Generated
         public SocialApi Social { get; }
         public ChatApi Chat { get; }
         public SpacesApi Spaces { get; }
+        public CloudApi Cloud { get; }
 
         public SdkworkImClient(string baseUrl)
         {
@@ -25,6 +26,7 @@ namespace Sdkwork.Im.Sdk.Generated
             Social = new SocialApi(_httpClient);
             Chat = new ChatApi(_httpClient);
             Spaces = new SpacesApi(_httpClient);
+            Cloud = new CloudApi(_httpClient);
         }
 
         public SdkworkImClient(SdkConfig config)
@@ -36,6 +38,7 @@ namespace Sdkwork.Im.Sdk.Generated
             Social = new SocialApi(_httpClient);
             Chat = new ChatApi(_httpClient);
             Spaces = new SpacesApi(_httpClient);
+            Cloud = new CloudApi(_httpClient);
         }
 
         public SdkworkImClient SetApiKey(string apiKey)

@@ -26,7 +26,7 @@ const client = new SdkworkImClient({
 client.setApiKey('your-api-key');
 
 // Use the SDK
-const result = await client.presence.me.retrieve();
+const result = await client.cloud.cloudClient.me.retrieve();
 ```
 
 ## Authentication Modes (Mutually Exclusive)
@@ -76,6 +76,7 @@ const client = new SdkworkImClient({
 - `client.social` - social API
 - `client.chat` - chat API
 - `client.spaces` - spaces API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -134,13 +135,20 @@ const params = {
 const result = await client.spaces.list(params);
 ```
 
+### cloud
+
+```typescript
+// Retrieve the current application user
+const result = await client.cloud.cloudClient.me.retrieve();
+```
+
 ## Error Handling
 
 ```typescript
 import { SdkworkImClient, NetworkError, TimeoutError, AuthenticationError } from '@sdkwork/im-sdk';
 
 try {
-  const result = await client.presence.me.retrieve();
+  const result = await client.cloud.cloudClient.me.retrieve();
 } catch (error) {
   if (error instanceof AuthenticationError) {
     console.error('Authentication failed:', error.message);

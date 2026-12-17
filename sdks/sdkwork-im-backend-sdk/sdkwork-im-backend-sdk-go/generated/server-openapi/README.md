@@ -59,6 +59,7 @@ client.SetHeader("X-Custom-Header", "value")
 - `client.Audit` - audit API
 - `client.Automation` - automation API
 - `client.Control` - control API
+- `client.Cloud` - cloud API
 
 ## Usage Examples
 
@@ -100,6 +101,21 @@ fmt.Println(result)
 ```go
 // Read the control-plane protocol governance snapshot.
 result, err := client.Control.ProtocolGovernanceRetrieve()
+if err != nil {
+    panic(err)
+}
+fmt.Println(result)
+```
+
+### cloud
+
+```go
+// List tenant applications
+params := map[string]interface{}{
+    "page_size": 1,
+    "cursor": "cursor",
+}
+result, err := client.Cloud.BackendApplicationsList(params)
 if err != nil {
     panic(err)
 }

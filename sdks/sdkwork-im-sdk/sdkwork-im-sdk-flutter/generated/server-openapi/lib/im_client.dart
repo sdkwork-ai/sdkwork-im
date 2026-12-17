@@ -6,6 +6,7 @@ import 'src/api/calls.dart';
 import 'src/api/social.dart';
 import 'src/api/chat.dart';
 import 'src/api/spaces.dart';
+import 'src/api/cloud.dart';
 
 class SdkworkImClient {
   final HttpClient _httpClient;
@@ -16,6 +17,7 @@ class SdkworkImClient {
   late final SocialApi social;
   late final ChatApi chat;
   late final SpacesApi spaces;
+  late final CloudApi cloud;
 
   SdkworkImClient({
     required SdkConfig config,
@@ -26,6 +28,7 @@ class SdkworkImClient {
     social = SocialApi(_httpClient);
     chat = ChatApi(_httpClient);
     spaces = SpacesApi(_httpClient);
+    cloud = CloudApi(_httpClient);
   }
 
   factory SdkworkImClient.withBaseUrl({

@@ -46,14 +46,8 @@ impl ControlApi {
     }
 
     /// Read provider policy history.
-    pub async fn provider_policies_list(&self, page_size: Option<i64>, cursor: Option<&str>, page: Option<i64>, q: Option<&str>) -> Result<SdkWorkPageData, SdkworkError> {
-        let query = build_query_string(&[
-            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
-            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
-            QueryParameterSpec::new("page", page, "form", true, false, None),
-            QueryParameterSpec::new("q", q, "form", true, false, None),
-        ]);
-        let path = append_query_string(backend_path(&"/control/provider_policies".to_string()), &query);
+    pub async fn provider_policies_list(&self) -> Result<std::collections::HashMap<String, serde_json::Value>, SdkworkError> {
+        let path = backend_path(&"/control/provider_policies".to_string());
         self.client.get(&path, None, None).await
     }
 
@@ -90,13 +84,9 @@ impl ControlApi {
     }
 
     /// Read effective provider bindings.
-    pub async fn provider_bindings_list(&self, tenant_id: Option<&str>, page_size: Option<i64>, cursor: Option<&str>, page: Option<i64>, q: Option<&str>) -> Result<SdkWorkPageData, SdkworkError> {
+    pub async fn provider_bindings_list(&self, tenant_id: Option<&str>) -> Result<ProviderBindingsSnapshot, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("tenant_id", tenant_id, "form", true, false, None),
-            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
-            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
-            QueryParameterSpec::new("page", page, "form", true, false, None),
-            QueryParameterSpec::new("q", q, "form", true, false, None),
         ]);
         let path = append_query_string(backend_path(&"/control/provider_bindings".to_string()), &query);
         self.client.get(&path, None, None).await

@@ -1,7 +1,7 @@
 package com.sdkwork.im.sdk.generated
 
 data class SpaceCreateRequest(
-    val spaceName: String? = null,
-    val spaceType: String? = null,
+    val spaceName: String,
+    val spaceType: String,
     val description: String? = null
 )

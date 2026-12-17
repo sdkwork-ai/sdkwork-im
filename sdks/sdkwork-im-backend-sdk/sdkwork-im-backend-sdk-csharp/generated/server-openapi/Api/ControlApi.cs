@@ -58,16 +58,9 @@ namespace Sdkwork.Im.BackendApi.Generated.Api
         /// <summary>
         /// Read provider policy history.
         /// </summary>
-        public async Task<Sdkwork.Im.BackendApi.Generated.Models.SdkWorkListResponse?> ProviderPoliciesListAsync(int? pageSize = null, string? cursor = null, int? page = null, string? q = null)
+        public async Task<Sdkwork.Im.BackendApi.Generated.Models.ProviderPoliciesListResponse?> ProviderPoliciesListAsync()
         {
-            var queryString = BuildQueryString(new[]
-            {
-                new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
-                new QueryParameterSpec("cursor", cursor, "form", true, false, null),
-                new QueryParameterSpec("page", page, "form", true, false, null),
-                new QueryParameterSpec("q", q, "form", true, false, null),
-            });
-            return await _client.GetAsync<Sdkwork.Im.BackendApi.Generated.Models.SdkWorkListResponse>(ApiPaths.AppendQueryString(ApiPaths.BackendPath("/control/provider_policies"), queryString));
+            return await _client.GetAsync<Sdkwork.Im.BackendApi.Generated.Models.ProviderPoliciesListResponse>(ApiPaths.BackendPath("/control/provider_policies"));
         }
 
         /// <summary>
@@ -114,17 +107,13 @@ namespace Sdkwork.Im.BackendApi.Generated.Api
         /// <summary>
         /// Read effective provider bindings.
         /// </summary>
-        public async Task<Sdkwork.Im.BackendApi.Generated.Models.SdkWorkListResponse?> ProviderBindingsListAsync(string? tenantId = null, int? pageSize = null, string? cursor = null, int? page = null, string? q = null)
+        public async Task<Sdkwork.Im.BackendApi.Generated.Models.ControlProviderBindingsListResponse?> ProviderBindingsListAsync(string? tenantId = null)
         {
             var queryString = BuildQueryString(new[]
             {
                 new QueryParameterSpec("tenant_id", tenantId, "form", true, false, null),
-                new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
-                new QueryParameterSpec("cursor", cursor, "form", true, false, null),
-                new QueryParameterSpec("page", page, "form", true, false, null),
-                new QueryParameterSpec("q", q, "form", true, false, null),
             });
-            return await _client.GetAsync<Sdkwork.Im.BackendApi.Generated.Models.SdkWorkListResponse>(ApiPaths.AppendQueryString(ApiPaths.BackendPath("/control/provider_bindings"), queryString));
+            return await _client.GetAsync<Sdkwork.Im.BackendApi.Generated.Models.ControlProviderBindingsListResponse>(ApiPaths.AppendQueryString(ApiPaths.BackendPath("/control/provider_bindings"), queryString));
         }
 
         /// <summary>

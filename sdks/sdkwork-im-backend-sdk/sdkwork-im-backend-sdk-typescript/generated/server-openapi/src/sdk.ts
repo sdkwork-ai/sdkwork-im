@@ -6,6 +6,7 @@ import { OpsApi, createOpsApi } from './api/ops';
 import { AuditApi, createAuditApi } from './api/audit';
 import { AutomationApi, createAutomationApi } from './api/automation';
 import { ControlApi, createControlApi } from './api/control';
+import { CloudApi, createCloudApi } from './api/cloud';
 
 export class SdkworkImBackendClient {
   private httpClient: HttpClient;
@@ -14,6 +15,7 @@ export class SdkworkImBackendClient {
   public readonly audit: AuditApi;
   public readonly automation: AutomationApi;
   public readonly control: ControlApi;
+  public readonly cloud: CloudApi;
 
   constructor(config: SdkworkBackendConfig) {
     this.httpClient = createHttpClient(config);
@@ -24,6 +26,8 @@ export class SdkworkImBackendClient {
     this.automation = createAutomationApi(this.httpClient);
 
     this.control = createControlApi(this.httpClient);
+
+    this.cloud = createCloudApi(this.httpClient);
   }
   setAuthToken(token: string): this {
     this.httpClient.setAuthToken(token);

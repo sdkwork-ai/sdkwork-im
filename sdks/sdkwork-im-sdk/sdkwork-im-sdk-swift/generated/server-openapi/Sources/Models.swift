@@ -2374,6 +2374,414 @@ public struct StreamRefContentPart: Codable {
     }
 }
 
+public struct CloudCreateUserRequest: Codable {
+    public let userId: String?
+    public let nickname: String?
+    public let avatarUrl: String?
+    public let gender: String?
+    public let profile: [String: Any]?
+    public let customFields: [String: Any]?
+    public let tags: [String]?
+    public let platformUserId: String?
+
+
+    public init(userId: String? = nil, nickname: String? = nil, avatarUrl: String? = nil, gender: String? = nil, profile: [String: Any]? = nil, customFields: [String: Any]? = nil, tags: [String]? = nil, platformUserId: String? = nil) {
+        self.userId = userId
+        self.nickname = nickname
+        self.avatarUrl = avatarUrl
+        self.gender = gender
+        self.profile = profile
+        self.customFields = customFields
+        self.tags = tags
+        self.platformUserId = platformUserId
+    }
+}
+
+public struct CloudUpdateUserRequest: Codable {
+    public let nickname: String?
+    public let avatarUrl: String?
+    public let gender: String?
+    public let profile: [String: Any]?
+    public let customFields: [String: Any]?
+    public let tags: [String]?
+    public let status: String?
+
+
+    public init(nickname: String? = nil, avatarUrl: String? = nil, gender: String? = nil, profile: [String: Any]? = nil, customFields: [String: Any]? = nil, tags: [String]? = nil, status: String? = nil) {
+        self.nickname = nickname
+        self.avatarUrl = avatarUrl
+        self.gender = gender
+        self.profile = profile
+        self.customFields = customFields
+        self.tags = tags
+        self.status = status
+    }
+}
+
+public struct CloudUser: Codable {
+    public let userId: String?
+    public let nickname: String?
+    public let avatarUrl: String?
+    public let gender: String?
+    public let profile: [String: Any]?
+    public let customFields: [String: Any]?
+    public let tags: [String]?
+    public let status: String?
+    public let platformUserId: String?
+    public let createdAt: String?
+    public let updatedAt: String?
+    public let lastActiveAt: String?
+    public let deactivatedAt: String?
+
+
+    public init(userId: String? = nil, nickname: String? = nil, avatarUrl: String? = nil, gender: String? = nil, profile: [String: Any]? = nil, customFields: [String: Any]? = nil, tags: [String]? = nil, status: String? = nil, platformUserId: String? = nil, createdAt: String? = nil, updatedAt: String? = nil, lastActiveAt: String? = nil, deactivatedAt: String? = nil) {
+        self.userId = userId
+        self.nickname = nickname
+        self.avatarUrl = avatarUrl
+        self.gender = gender
+        self.profile = profile
+        self.customFields = customFields
+        self.tags = tags
+        self.status = status
+        self.platformUserId = platformUserId
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.lastActiveAt = lastActiveAt
+        self.deactivatedAt = deactivatedAt
+    }
+}
+
+public struct CloudIssueTokenRequest: Codable {
+    public let deviceId: String?
+    public let deviceName: String?
+    public let deviceType: String?
+    public let osVersion: String?
+    public let clientVersion: String?
+    public let expiresInSeconds: String?
+
+
+    public init(deviceId: String? = nil, deviceName: String? = nil, deviceType: String? = nil, osVersion: String? = nil, clientVersion: String? = nil, expiresInSeconds: String? = nil) {
+        self.deviceId = deviceId
+        self.deviceName = deviceName
+        self.deviceType = deviceType
+        self.osVersion = osVersion
+        self.clientVersion = clientVersion
+        self.expiresInSeconds = expiresInSeconds
+    }
+}
+
+public struct CloudToken: Codable {
+    public let userId: String?
+    public let sessionId: String?
+    public let deviceId: String?
+    public let token: String?
+    public let expiresAt: String?
+
+
+    public init(userId: String? = nil, sessionId: String? = nil, deviceId: String? = nil, token: String? = nil, expiresAt: String? = nil) {
+        self.userId = userId
+        self.sessionId = sessionId
+        self.deviceId = deviceId
+        self.token = token
+        self.expiresAt = expiresAt
+    }
+}
+
+public struct CloudDevice: Codable {
+    public let deviceId: String?
+    public let userId: String?
+    public let deviceName: String?
+    public let deviceType: String?
+    public let osVersion: String?
+    public let clientVersion: String?
+    public let status: String?
+    public let createdAt: String?
+    public let lastActiveAt: String?
+    public let revokedAt: String?
+
+
+    public init(deviceId: String? = nil, userId: String? = nil, deviceName: String? = nil, deviceType: String? = nil, osVersion: String? = nil, clientVersion: String? = nil, status: String? = nil, createdAt: String? = nil, lastActiveAt: String? = nil, revokedAt: String? = nil) {
+        self.deviceId = deviceId
+        self.userId = userId
+        self.deviceName = deviceName
+        self.deviceType = deviceType
+        self.osVersion = osVersion
+        self.clientVersion = clientVersion
+        self.status = status
+        self.createdAt = createdAt
+        self.lastActiveAt = lastActiveAt
+        self.revokedAt = revokedAt
+    }
+}
+
+public struct CloudCreateDirectConversationRequest: Codable {
+    public let peerUserId: String?
+
+
+    public init(peerUserId: String? = nil) {
+        self.peerUserId = peerUserId
+    }
+}
+
+public struct CloudCreateGroupConversationRequest: Codable {
+    public let name: String?
+    public let memberUserIds: [String]?
+    public let maxMembers: String?
+    public let avatarUrl: String?
+    public let ownerUserId: String?
+
+
+    public init(name: String? = nil, memberUserIds: [String]? = nil, maxMembers: String? = nil, avatarUrl: String? = nil, ownerUserId: String? = nil) {
+        self.name = name
+        self.memberUserIds = memberUserIds
+        self.maxMembers = maxMembers
+        self.avatarUrl = avatarUrl
+        self.ownerUserId = ownerUserId
+    }
+}
+
+public struct CloudUpdateConversationRequest: Codable {
+    public let name: String?
+    public let avatarUrl: String?
+    public let announcement: String?
+
+
+    public init(name: String? = nil, avatarUrl: String? = nil, announcement: String? = nil) {
+        self.name = name
+        self.avatarUrl = avatarUrl
+        self.announcement = announcement
+    }
+}
+
+public struct CloudConversation: Codable {
+    public let conversationId: String?
+    public let conversationType: String?
+    public let name: String?
+    public let avatarUrl: String?
+    public let announcement: String?
+    public let ownerUserId: String?
+    public let memberCount: String?
+    public let maxMembers: String?
+    public let status: String?
+    public let peerUserId: String?
+    public let lastMessageId: String?
+    public let lastMessageSeq: String?
+    public let lastMessageAt: String?
+    public let lastMessageSummary: String?
+    public let unreadCount: String?
+    public let pinned: Bool?
+    public let muted: Bool?
+    public let createdAt: String?
+    public let updatedAt: String?
+
+
+    public init(conversationId: String? = nil, conversationType: String? = nil, name: String? = nil, avatarUrl: String? = nil, announcement: String? = nil, ownerUserId: String? = nil, memberCount: String? = nil, maxMembers: String? = nil, status: String? = nil, peerUserId: String? = nil, lastMessageId: String? = nil, lastMessageSeq: String? = nil, lastMessageAt: String? = nil, lastMessageSummary: String? = nil, unreadCount: String? = nil, pinned: Bool? = nil, muted: Bool? = nil, createdAt: String? = nil, updatedAt: String? = nil) {
+        self.conversationId = conversationId
+        self.conversationType = conversationType
+        self.name = name
+        self.avatarUrl = avatarUrl
+        self.announcement = announcement
+        self.ownerUserId = ownerUserId
+        self.memberCount = memberCount
+        self.maxMembers = maxMembers
+        self.status = status
+        self.peerUserId = peerUserId
+        self.lastMessageId = lastMessageId
+        self.lastMessageSeq = lastMessageSeq
+        self.lastMessageAt = lastMessageAt
+        self.lastMessageSummary = lastMessageSummary
+        self.unreadCount = unreadCount
+        self.pinned = pinned
+        self.muted = muted
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+public struct CloudMember: Codable {
+    public let conversationId: String?
+    public let userId: String?
+    public let role: String?
+    public let state: String?
+    public let nickname: String?
+    public let mutedUntil: String?
+    public let joinedAt: String?
+
+
+    public init(conversationId: String? = nil, userId: String? = nil, role: String? = nil, state: String? = nil, nickname: String? = nil, mutedUntil: String? = nil, joinedAt: String? = nil) {
+        self.conversationId = conversationId
+        self.userId = userId
+        self.role = role
+        self.state = state
+        self.nickname = nickname
+        self.mutedUntil = mutedUntil
+        self.joinedAt = joinedAt
+    }
+}
+
+public struct CloudUpdateMemberRequest: Codable {
+    public let role: String?
+    public let nickname: String?
+    public let mutedUntil: String?
+
+
+    public init(role: String? = nil, nickname: String? = nil, mutedUntil: String? = nil) {
+        self.role = role
+        self.nickname = nickname
+        self.mutedUntil = mutedUntil
+    }
+}
+
+public struct CloudAddMembersRequest: Codable {
+    public let userIds: [String]?
+
+
+    public init(userIds: [String]? = nil) {
+        self.userIds = userIds
+    }
+}
+
+public struct CloudTransferOwnerRequest: Codable {
+    public let newOwnerUserId: String?
+
+
+    public init(newOwnerUserId: String? = nil) {
+        self.newOwnerUserId = newOwnerUserId
+    }
+}
+
+public struct CloudConversationPreferencesRequest: Codable {
+    public let pinned: Bool?
+    public let muted: Bool?
+    public let hidden: Bool?
+
+
+    public init(pinned: Bool? = nil, muted: Bool? = nil, hidden: Bool? = nil) {
+        self.pinned = pinned
+        self.muted = muted
+        self.hidden = hidden
+    }
+}
+
+public struct CloudConversationPreferences: Codable {
+    public let conversationId: String?
+    public let pinned: Bool?
+    public let muted: Bool?
+    public let hidden: Bool?
+
+
+    public init(conversationId: String? = nil, pinned: Bool? = nil, muted: Bool? = nil, hidden: Bool? = nil) {
+        self.conversationId = conversationId
+        self.pinned = pinned
+        self.muted = muted
+        self.hidden = hidden
+    }
+}
+
+public struct CloudSendMessageRequest: Codable {
+    public let messageType: String?
+    public let payload: [String: Any]?
+    public let clientMsgId: String?
+    public let replyToMessageId: String?
+    public let senderUserId: String?
+    public let conversationId: String?
+
+
+    public init(messageType: String? = nil, payload: [String: Any]? = nil, clientMsgId: String? = nil, replyToMessageId: String? = nil, senderUserId: String? = nil, conversationId: String? = nil) {
+        self.messageType = messageType
+        self.payload = payload
+        self.clientMsgId = clientMsgId
+        self.replyToMessageId = replyToMessageId
+        self.senderUserId = senderUserId
+        self.conversationId = conversationId
+    }
+}
+
+public struct CloudMessage: Codable {
+    public let conversationId: String?
+    public let messageId: String?
+    public let messageSeq: String?
+    public let senderKind: String?
+    public let senderUserId: String?
+    public let clientMsgId: String?
+    public let messageType: String?
+    public let payload: [String: Any]?
+    public let replyToMessageId: String?
+    public let status: String?
+    public let createdAt: String?
+    public let updatedAt: String?
+    public let editedAt: String?
+    public let recalledAt: String?
+
+
+    public init(conversationId: String? = nil, messageId: String? = nil, messageSeq: String? = nil, senderKind: String? = nil, senderUserId: String? = nil, clientMsgId: String? = nil, messageType: String? = nil, payload: [String: Any]? = nil, replyToMessageId: String? = nil, status: String? = nil, createdAt: String? = nil, updatedAt: String? = nil, editedAt: String? = nil, recalledAt: String? = nil) {
+        self.conversationId = conversationId
+        self.messageId = messageId
+        self.messageSeq = messageSeq
+        self.senderKind = senderKind
+        self.senderUserId = senderUserId
+        self.clientMsgId = clientMsgId
+        self.messageType = messageType
+        self.payload = payload
+        self.replyToMessageId = replyToMessageId
+        self.status = status
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.editedAt = editedAt
+        self.recalledAt = recalledAt
+    }
+}
+
+public struct CloudMarkReadRequest: Codable {
+    public let readSeq: String?
+
+
+    public init(readSeq: String? = nil) {
+        self.readSeq = readSeq
+    }
+}
+
+public struct CloudSyncEvent: Codable {
+    public let eventSeq: String?
+    public let eventType: String?
+    public let conversationId: String?
+    public let messageId: String?
+    public let payload: [String: Any]?
+    public let createdAt: String?
+
+
+    public init(eventSeq: String? = nil, eventType: String? = nil, conversationId: String? = nil, messageId: String? = nil, payload: [String: Any]? = nil, createdAt: String? = nil) {
+        self.eventSeq = eventSeq
+        self.eventType = eventType
+        self.conversationId = conversationId
+        self.messageId = messageId
+        self.payload = payload
+        self.createdAt = createdAt
+    }
+}
+
+public struct CloudUsageMetric: Codable {
+    public let metric: String?
+    public let quantity: String?
+
+
+    public init(metric: String? = nil, quantity: String? = nil) {
+        self.metric = metric
+        self.quantity = quantity
+    }
+}
+
+public struct CloudUsageSummary: Codable {
+    public let period: String?
+    public let metrics: [CloudUsageMetric]?
+
+
+    public init(period: String? = nil, metrics: [CloudUsageMetric]? = nil) {
+        self.period = period
+        self.metrics = metrics
+    }
+}
+
 public struct PresenceHeartbeatResponse: Codable {
     public let code: Int?
     public let data: Any?
@@ -3870,6 +4278,409 @@ public struct SpacesBansCreateResponse201: Codable {
 }
 
 public struct SpacesBansRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudUsersListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudUsersCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudUsersRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudUsersUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudUsersTokensCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudConversationsRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudMessagesListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudMessagesCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudGroupsCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudUsageRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMeRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientDirectConversationsCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientGroupConversationsCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientConversationsListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientConversationsRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientConversationsUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMessagesListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMessagesCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMessagesRecallResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientConversationsReadResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMembersListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMembersCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMembersUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientConversationsLeaveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientConversationsDissolveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientConversationsTransferResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientConversationsPreferencesUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientSyncListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMeDevicesListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientSessionsRevokeResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientLogoutResponse: Codable {
     public let code: Int?
     public let data: Any?
     public let traceId: String?

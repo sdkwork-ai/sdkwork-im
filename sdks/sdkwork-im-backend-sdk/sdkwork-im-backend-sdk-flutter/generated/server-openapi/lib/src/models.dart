@@ -3249,12 +3249,14 @@ class ProviderBindingItem {
 }
 
 class ProviderBindingSnapshot {
+  final String status;
   final String interfaceVersion;
   final String? tenantId;
   final List<ProviderBindingItem> effectiveBindings;
   final List<String> precedence;
 
   ProviderBindingSnapshot({
+    required this.status,
     required this.interfaceVersion,
     required this.tenantId,
     required this.effectiveBindings,
@@ -3263,6 +3265,13 @@ class ProviderBindingSnapshot {
 
   factory ProviderBindingSnapshot.fromJson(Map<String, dynamic> json) {
     return ProviderBindingSnapshot(
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('ProviderBindingSnapshot.status is required');
+        }
+        return value;
+      })(),
       interfaceVersion: (() {
         final value = json['interfaceVersion']?.toString();
         if (value == null) {
@@ -3314,6 +3323,7 @@ class ProviderBindingSnapshot {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      'status': status,
       'interfaceVersion': interfaceVersion,
       'tenantId': tenantId,
       'effectiveBindings': effectiveBindings.map((item) => item.toJson()).toList(),
@@ -3898,6 +3908,827 @@ class SdkWorkListResponse {
       'code': code,
       'data': data,
       'traceId': traceId,
+    };
+  }
+}
+
+class CloudCreateApplicationRequest {
+  final String appKey;
+  final String name;
+  final String? description;
+  final String? iconUrl;
+  final String? appType;
+  final Map<String, dynamic>? settings;
+
+  CloudCreateApplicationRequest({
+    required this.appKey,
+    required this.name,
+    this.description,
+    this.iconUrl,
+    this.appType,
+    this.settings
+  });
+
+  factory CloudCreateApplicationRequest.fromJson(Map<String, dynamic> json) {
+    return CloudCreateApplicationRequest(
+      appKey: (() {
+        final value = json['appKey']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCreateApplicationRequest.appKey is required');
+        }
+        return value;
+      })(),
+      name: (() {
+        final value = json['name']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCreateApplicationRequest.name is required');
+        }
+        return value;
+      })(),
+      description: json['description']?.toString(),
+      iconUrl: json['iconUrl']?.toString(),
+      appType: json['appType']?.toString(),
+      settings: _sdkworkAsMap(json['settings'])
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'appKey': appKey,
+      'name': name,
+      'description': description,
+      'iconUrl': iconUrl,
+      'appType': appType,
+      'settings': settings,
+    };
+  }
+}
+
+class CloudUpdateApplicationRequest {
+  final String? name;
+  final String? description;
+  final String? iconUrl;
+  final String? appType;
+  final String? status;
+  final Map<String, dynamic>? settings;
+
+  CloudUpdateApplicationRequest({
+    this.name,
+    this.description,
+    this.iconUrl,
+    this.appType,
+    this.status,
+    this.settings
+  });
+
+  factory CloudUpdateApplicationRequest.fromJson(Map<String, dynamic> json) {
+    return CloudUpdateApplicationRequest(
+      name: json['name']?.toString(),
+      description: json['description']?.toString(),
+      iconUrl: json['iconUrl']?.toString(),
+      appType: json['appType']?.toString(),
+      status: json['status']?.toString(),
+      settings: _sdkworkAsMap(json['settings'])
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'name': name,
+      'description': description,
+      'iconUrl': iconUrl,
+      'appType': appType,
+      'status': status,
+      'settings': settings,
+    };
+  }
+}
+
+class CloudEnvironment {
+  final String environment;
+  final String status;
+  final Map<String, dynamic> settings;
+  final String createdAt;
+  final String updatedAt;
+
+  CloudEnvironment({
+    required this.environment,
+    required this.status,
+    required this.settings,
+    required this.createdAt,
+    required this.updatedAt
+  });
+
+  factory CloudEnvironment.fromJson(Map<String, dynamic> json) {
+    return CloudEnvironment(
+      environment: (() {
+        final value = json['environment']?.toString();
+        if (value == null) {
+          throw FormatException('CloudEnvironment.environment is required');
+        }
+        return value;
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('CloudEnvironment.status is required');
+        }
+        return value;
+      })(),
+      settings: (() {
+        final map = _sdkworkAsMap(json['settings']);
+        if (map == null) {
+          throw FormatException('CloudEnvironment.settings is required');
+        }
+        return map;
+      })(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudEnvironment.createdAt is required');
+        }
+        return value;
+      })(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudEnvironment.updatedAt is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'environment': environment,
+      'status': status,
+      'settings': settings,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+    };
+  }
+}
+
+class CloudApplication {
+  final String applicationId;
+  final String appKey;
+  final String name;
+  final String description;
+  final String? iconUrl;
+  final String appType;
+  final String status;
+  final List<CloudEnvironment> environments;
+  final String createdBy;
+  final String createdAt;
+  final String updatedAt;
+  final String? disabledAt;
+
+  CloudApplication({
+    required this.applicationId,
+    required this.appKey,
+    required this.name,
+    required this.description,
+    this.iconUrl,
+    required this.appType,
+    required this.status,
+    required this.environments,
+    required this.createdBy,
+    required this.createdAt,
+    required this.updatedAt,
+    this.disabledAt
+  });
+
+  factory CloudApplication.fromJson(Map<String, dynamic> json) {
+    return CloudApplication(
+      applicationId: (() {
+        final value = json['applicationId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.applicationId is required');
+        }
+        return value;
+      })(),
+      appKey: (() {
+        final value = json['appKey']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.appKey is required');
+        }
+        return value;
+      })(),
+      name: (() {
+        final value = json['name']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.name is required');
+        }
+        return value;
+      })(),
+      description: (() {
+        final value = json['description']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.description is required');
+        }
+        return value;
+      })(),
+      iconUrl: json['iconUrl']?.toString(),
+      appType: (() {
+        final value = json['appType']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.appType is required');
+        }
+        return value;
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.status is required');
+        }
+        return value;
+      })(),
+      environments: (() {
+        final list = _sdkworkAsList(json['environments']);
+        if (list == null) {
+          throw FormatException('CloudApplication.environments is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : CloudEnvironment.fromJson(map);
+      })())
+            .whereType<CloudEnvironment>()
+            .toList();
+      })(),
+      createdBy: (() {
+        final value = json['createdBy']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.createdBy is required');
+        }
+        return value;
+      })(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.createdAt is required');
+        }
+        return value;
+      })(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudApplication.updatedAt is required');
+        }
+        return value;
+      })(),
+      disabledAt: json['disabledAt']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'applicationId': applicationId,
+      'appKey': appKey,
+      'name': name,
+      'description': description,
+      'iconUrl': iconUrl,
+      'appType': appType,
+      'status': status,
+      'environments': environments.map((item) => item.toJson()).toList(),
+      'createdBy': createdBy,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+      'disabledAt': disabledAt,
+    };
+  }
+}
+
+class CloudCreateCredentialRequest {
+  final String kind;
+  final String? name;
+  final List<String>? scopes;
+  final String? expiresAt;
+
+  CloudCreateCredentialRequest({
+    required this.kind,
+    this.name,
+    this.scopes,
+    this.expiresAt
+  });
+
+  factory CloudCreateCredentialRequest.fromJson(Map<String, dynamic> json) {
+    return CloudCreateCredentialRequest(
+      kind: (() {
+        final value = json['kind']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCreateCredentialRequest.kind is required');
+        }
+        return value;
+      })(),
+      name: json['name']?.toString(),
+      scopes: (() {
+        final list = _sdkworkAsList(json['scopes']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      expiresAt: json['expiresAt']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'kind': kind,
+      'name': name,
+      'scopes': scopes?.map((item) => item).toList(),
+      'expiresAt': expiresAt,
+    };
+  }
+}
+
+class CloudCredential {
+  final String credentialId;
+  final String applicationId;
+  final String environment;
+  final String kind;
+  final String name;
+  final String secretPrefix;
+  final List<String> scopes;
+  final String status;
+  final String createdBy;
+  final String createdAt;
+  final String? lastUsedAt;
+  final String? expiresAt;
+  final String? revokedAt;
+
+  CloudCredential({
+    required this.credentialId,
+    required this.applicationId,
+    required this.environment,
+    required this.kind,
+    required this.name,
+    required this.secretPrefix,
+    required this.scopes,
+    required this.status,
+    required this.createdBy,
+    required this.createdAt,
+    this.lastUsedAt,
+    this.expiresAt,
+    this.revokedAt
+  });
+
+  factory CloudCredential.fromJson(Map<String, dynamic> json) {
+    return CloudCredential(
+      credentialId: (() {
+        final value = json['credentialId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.credentialId is required');
+        }
+        return value;
+      })(),
+      applicationId: (() {
+        final value = json['applicationId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.applicationId is required');
+        }
+        return value;
+      })(),
+      environment: (() {
+        final value = json['environment']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.environment is required');
+        }
+        return value;
+      })(),
+      kind: (() {
+        final value = json['kind']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.kind is required');
+        }
+        return value;
+      })(),
+      name: (() {
+        final value = json['name']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.name is required');
+        }
+        return value;
+      })(),
+      secretPrefix: (() {
+        final value = json['secretPrefix']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.secretPrefix is required');
+        }
+        return value;
+      })(),
+      scopes: (() {
+        final list = _sdkworkAsList(json['scopes']);
+        if (list == null) {
+          throw FormatException('CloudCredential.scopes is required');
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.status is required');
+        }
+        return value;
+      })(),
+      createdBy: (() {
+        final value = json['createdBy']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.createdBy is required');
+        }
+        return value;
+      })(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredential.createdAt is required');
+        }
+        return value;
+      })(),
+      lastUsedAt: json['lastUsedAt']?.toString(),
+      expiresAt: json['expiresAt']?.toString(),
+      revokedAt: json['revokedAt']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'credentialId': credentialId,
+      'applicationId': applicationId,
+      'environment': environment,
+      'kind': kind,
+      'name': name,
+      'secretPrefix': secretPrefix,
+      'scopes': scopes.map((item) => item).toList(),
+      'status': status,
+      'createdBy': createdBy,
+      'createdAt': createdAt,
+      'lastUsedAt': lastUsedAt,
+      'expiresAt': expiresAt,
+      'revokedAt': revokedAt,
+    };
+  }
+}
+
+class CloudCredentialSecret {
+  final CloudCredential credential;
+  final String secret;
+
+  CloudCredentialSecret({
+    required this.credential,
+    required this.secret
+  });
+
+  factory CloudCredentialSecret.fromJson(Map<String, dynamic> json) {
+    return CloudCredentialSecret(
+      credential: (() {
+        final map = _sdkworkAsMap(json['credential']);
+        if (map == null) {
+          throw FormatException('CloudCredentialSecret.credential is required');
+        }
+        return CloudCredential.fromJson(map);
+      })(),
+      secret: (() {
+        final value = json['secret']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredentialSecret.secret is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'credential': credential.toJson(),
+      'secret': secret,
+    };
+  }
+}
+
+class CloudCreateUserRequest {
+  final String userId;
+  final String? nickname;
+  final String? avatarUrl;
+  final String? gender;
+  final Map<String, dynamic>? profile;
+  final Map<String, dynamic>? customFields;
+  final List<String>? tags;
+  final String? platformUserId;
+
+  CloudCreateUserRequest({
+    required this.userId,
+    this.nickname,
+    this.avatarUrl,
+    this.gender,
+    this.profile,
+    this.customFields,
+    this.tags,
+    this.platformUserId
+  });
+
+  factory CloudCreateUserRequest.fromJson(Map<String, dynamic> json) {
+    return CloudCreateUserRequest(
+      userId: (() {
+        final value = json['userId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCreateUserRequest.userId is required');
+        }
+        return value;
+      })(),
+      nickname: json['nickname']?.toString(),
+      avatarUrl: json['avatarUrl']?.toString(),
+      gender: json['gender']?.toString(),
+      profile: _sdkworkAsMap(json['profile']),
+      customFields: _sdkworkAsMap(json['customFields']),
+      tags: (() {
+        final list = _sdkworkAsList(json['tags']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      platformUserId: json['platformUserId']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'userId': userId,
+      'nickname': nickname,
+      'avatarUrl': avatarUrl,
+      'gender': gender,
+      'profile': profile,
+      'customFields': customFields,
+      'tags': tags?.map((item) => item).toList(),
+      'platformUserId': platformUserId,
+    };
+  }
+}
+
+class CloudUpdateUserRequest {
+  final String? nickname;
+  final String? avatarUrl;
+  final String? gender;
+  final Map<String, dynamic>? profile;
+  final Map<String, dynamic>? customFields;
+  final List<String>? tags;
+  final String? status;
+
+  CloudUpdateUserRequest({
+    this.nickname,
+    this.avatarUrl,
+    this.gender,
+    this.profile,
+    this.customFields,
+    this.tags,
+    this.status
+  });
+
+  factory CloudUpdateUserRequest.fromJson(Map<String, dynamic> json) {
+    return CloudUpdateUserRequest(
+      nickname: json['nickname']?.toString(),
+      avatarUrl: json['avatarUrl']?.toString(),
+      gender: json['gender']?.toString(),
+      profile: _sdkworkAsMap(json['profile']),
+      customFields: _sdkworkAsMap(json['customFields']),
+      tags: (() {
+        final list = _sdkworkAsList(json['tags']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      status: json['status']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'nickname': nickname,
+      'avatarUrl': avatarUrl,
+      'gender': gender,
+      'profile': profile,
+      'customFields': customFields,
+      'tags': tags?.map((item) => item).toList(),
+      'status': status,
+    };
+  }
+}
+
+class CloudUser {
+  final String userId;
+  final String nickname;
+  final String? avatarUrl;
+  final String gender;
+  final Map<String, dynamic> profile;
+  final Map<String, dynamic> customFields;
+  final List<String> tags;
+  final String status;
+  final String? platformUserId;
+  final String createdAt;
+  final String updatedAt;
+  final String? lastActiveAt;
+  final String? deactivatedAt;
+
+  CloudUser({
+    required this.userId,
+    required this.nickname,
+    this.avatarUrl,
+    required this.gender,
+    required this.profile,
+    required this.customFields,
+    required this.tags,
+    required this.status,
+    this.platformUserId,
+    required this.createdAt,
+    required this.updatedAt,
+    this.lastActiveAt,
+    this.deactivatedAt
+  });
+
+  factory CloudUser.fromJson(Map<String, dynamic> json) {
+    return CloudUser(
+      userId: (() {
+        final value = json['userId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUser.userId is required');
+        }
+        return value;
+      })(),
+      nickname: (() {
+        final value = json['nickname']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUser.nickname is required');
+        }
+        return value;
+      })(),
+      avatarUrl: json['avatarUrl']?.toString(),
+      gender: (() {
+        final value = json['gender']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUser.gender is required');
+        }
+        return value;
+      })(),
+      profile: (() {
+        final map = _sdkworkAsMap(json['profile']);
+        if (map == null) {
+          throw FormatException('CloudUser.profile is required');
+        }
+        return map;
+      })(),
+      customFields: (() {
+        final map = _sdkworkAsMap(json['customFields']);
+        if (map == null) {
+          throw FormatException('CloudUser.customFields is required');
+        }
+        return map;
+      })(),
+      tags: (() {
+        final list = _sdkworkAsList(json['tags']);
+        if (list == null) {
+          throw FormatException('CloudUser.tags is required');
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUser.status is required');
+        }
+        return value;
+      })(),
+      platformUserId: json['platformUserId']?.toString(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUser.createdAt is required');
+        }
+        return value;
+      })(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUser.updatedAt is required');
+        }
+        return value;
+      })(),
+      lastActiveAt: json['lastActiveAt']?.toString(),
+      deactivatedAt: json['deactivatedAt']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'userId': userId,
+      'nickname': nickname,
+      'avatarUrl': avatarUrl,
+      'gender': gender,
+      'profile': profile,
+      'customFields': customFields,
+      'tags': tags.map((item) => item).toList(),
+      'status': status,
+      'platformUserId': platformUserId,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+      'lastActiveAt': lastActiveAt,
+      'deactivatedAt': deactivatedAt,
+    };
+  }
+}
+
+class CloudUsageMetric {
+  final String metric;
+  final String quantity;
+
+  CloudUsageMetric({
+    required this.metric,
+    required this.quantity
+  });
+
+  factory CloudUsageMetric.fromJson(Map<String, dynamic> json) {
+    return CloudUsageMetric(
+      metric: (() {
+        final value = json['metric']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUsageMetric.metric is required');
+        }
+        return value;
+      })(),
+      quantity: (() {
+        final value = json['quantity']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUsageMetric.quantity is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'metric': metric,
+      'quantity': quantity,
+    };
+  }
+}
+
+class CloudUsageSummary {
+  final String period;
+  final List<CloudUsageMetric> metrics;
+
+  CloudUsageSummary({
+    required this.period,
+    required this.metrics
+  });
+
+  factory CloudUsageSummary.fromJson(Map<String, dynamic> json) {
+    return CloudUsageSummary(
+      period: (() {
+        final value = json['period']?.toString();
+        if (value == null) {
+          throw FormatException('CloudUsageSummary.period is required');
+        }
+        return value;
+      })(),
+      metrics: (() {
+        final list = _sdkworkAsList(json['metrics']);
+        if (list == null) {
+          throw FormatException('CloudUsageSummary.metrics is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : CloudUsageMetric.fromJson(map);
+      })())
+            .whereType<CloudUsageMetric>()
+            .toList();
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'period': period,
+      'metrics': metrics.map((item) => item.toJson()).toList(),
     };
   }
 }
@@ -4772,6 +5603,52 @@ class ProtocolRegistryRetrieveResponse {
   }
 }
 
+class ProviderPoliciesListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  ProviderPoliciesListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory ProviderPoliciesListResponse.fromJson(Map<String, dynamic> json) {
+    return ProviderPoliciesListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('ProviderPoliciesListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('ProviderPoliciesListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('ProviderPoliciesListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
 class ProviderPoliciesPreviewResponse {
   final int code;
   final dynamic data;
@@ -4895,6 +5772,46 @@ class ProviderRegistryRetrieveResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('ProviderRegistryRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class ControlProviderBindingsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  ControlProviderBindingsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory ControlProviderBindingsListResponse.fromJson(Map<String, dynamic> json) {
+    return ControlProviderBindingsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('ControlProviderBindingsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('ControlProviderBindingsListResponse.traceId is required');
         }
         return value;
       })()
@@ -6223,6 +7140,650 @@ class SocialUserBlocksRetrieveResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('SocialUserBlocksRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendApplicationsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendApplicationsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendApplicationsListResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendApplicationsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendApplicationsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendApplicationsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendApplicationsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendApplicationsCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendApplicationsCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendApplicationsCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return CloudBackendApplicationsCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendApplicationsCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendApplicationsCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendApplicationsCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendApplicationsRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendApplicationsRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendApplicationsRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendApplicationsRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendApplicationsRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendApplicationsRetrieveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendApplicationsRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendApplicationsUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendApplicationsUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendApplicationsUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendApplicationsUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendApplicationsUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendApplicationsUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendApplicationsUpdateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendEnvironmentsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendEnvironmentsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendEnvironmentsListResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendEnvironmentsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendEnvironmentsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendEnvironmentsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendEnvironmentsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendCredentialsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendCredentialsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendCredentialsListResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendCredentialsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendCredentialsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendCredentialsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendCredentialsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendCredentialsCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendCredentialsCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendCredentialsCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return CloudBackendCredentialsCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendCredentialsCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendCredentialsCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendCredentialsCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendCredentialsRevokeResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendCredentialsRevokeResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendCredentialsRevokeResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendCredentialsRevokeResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendCredentialsRevokeResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendCredentialsRevokeResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendCredentialsRevokeResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendCredentialsRotateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendCredentialsRotateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendCredentialsRotateResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendCredentialsRotateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendCredentialsRotateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendCredentialsRotateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendCredentialsRotateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendUsersListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendUsersListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendUsersListResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendUsersListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendUsersListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendUsersListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendUsersListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendUsersCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendUsersCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendUsersCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return CloudBackendUsersCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendUsersCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendUsersCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendUsersCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendUsersRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendUsersRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendUsersRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendUsersRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendUsersRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendUsersRetrieveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendUsersRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendUsersUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendUsersUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendUsersUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendUsersUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendUsersUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendUsersUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendUsersUpdateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudBackendUsageRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudBackendUsageRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudBackendUsageRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return CloudBackendUsageRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudBackendUsageRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudBackendUsageRetrieveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudBackendUsageRetrieveResponse.traceId is required');
         }
         return value;
       })()

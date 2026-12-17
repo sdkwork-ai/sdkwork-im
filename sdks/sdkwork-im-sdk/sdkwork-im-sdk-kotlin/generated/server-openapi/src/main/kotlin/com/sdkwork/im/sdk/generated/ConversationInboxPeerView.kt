@@ -1,8 +1,8 @@
 package com.sdkwork.im.sdk.generated
 
 data class ConversationInboxPeerView(
-    val principalKind: String? = null,
-    val principalId: String? = null,
+    val principalKind: String,
+    val principalId: String,
     val userId: String? = null,
     val chatId: String? = null,
     val displayName: String? = null,

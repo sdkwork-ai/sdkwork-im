@@ -6,6 +6,7 @@ import com.sdkwork.im.backend.api.generated.api.OpsApi;
 import com.sdkwork.im.backend.api.generated.api.AuditApi;
 import com.sdkwork.im.backend.api.generated.api.AutomationApi;
 import com.sdkwork.im.backend.api.generated.api.ControlApi;
+import com.sdkwork.im.backend.api.generated.api.CloudApi;
 
 public class SdkworkImBackendClient {
     private final HttpClient httpClient;
@@ -13,6 +14,7 @@ public class SdkworkImBackendClient {
     private AuditApi audit;
     private AutomationApi automation;
     private ControlApi control;
+    private CloudApi cloud;
 
     public SdkworkImBackendClient(String baseUrl) {
         this.httpClient = new HttpClient(baseUrl);
@@ -20,6 +22,7 @@ public class SdkworkImBackendClient {
         this.audit = new AuditApi(httpClient);
         this.automation = new AutomationApi(httpClient);
         this.control = new ControlApi(httpClient);
+        this.cloud = new CloudApi(httpClient);
     }
 
     public SdkworkImBackendClient(Types.SdkConfig config) {
@@ -28,6 +31,7 @@ public class SdkworkImBackendClient {
         this.audit = new AuditApi(httpClient);
         this.automation = new AutomationApi(httpClient);
         this.control = new ControlApi(httpClient);
+        this.cloud = new CloudApi(httpClient);
     }
 
     public OpsApi getOps() {
@@ -44,6 +48,10 @@ public class SdkworkImBackendClient {
 
     public ControlApi getControl() {
         return this.control;
+    }
+
+    public CloudApi getCloud() {
+        return this.cloud;
     }
     public SdkworkImBackendClient setAuthToken(String token) {
         httpClient.setAuthToken(token);

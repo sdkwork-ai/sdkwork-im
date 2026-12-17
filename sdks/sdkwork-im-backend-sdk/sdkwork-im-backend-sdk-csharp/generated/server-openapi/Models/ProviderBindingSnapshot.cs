@@ -6,6 +6,7 @@ namespace Sdkwork.Im.BackendApi.Generated.Models
 {
     public class ProviderBindingSnapshot
     {
+        public string Status { get; set; }
         public string InterfaceVersion { get; set; }
         public string TenantId { get; set; }
         public List<ProviderBindingItem> EffectiveBindings { get; set; }

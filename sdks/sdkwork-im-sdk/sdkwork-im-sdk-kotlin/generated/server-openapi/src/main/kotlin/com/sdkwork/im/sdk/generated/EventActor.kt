@@ -1,7 +1,7 @@
 package com.sdkwork.im.sdk.generated
 
 data class EventActor(
-    val actorId: String? = null,
-    val actorKind: String? = null,
+    val actorId: String,
+    val actorKind: String,
     val actorSessionId: String? = null
 )

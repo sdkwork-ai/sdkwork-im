@@ -1,8 +1,8 @@
 package com.sdkwork.im.sdk.generated
 
 data class MessageMutationResult(
-    val conversationId: String? = null,
-    val messageId: String? = null,
-    val messageSeq: String? = null,
-    val eventId: String? = null
+    val conversationId: String,
+    val messageId: String,
+    val messageSeq: String,
+    val eventId: String
 )

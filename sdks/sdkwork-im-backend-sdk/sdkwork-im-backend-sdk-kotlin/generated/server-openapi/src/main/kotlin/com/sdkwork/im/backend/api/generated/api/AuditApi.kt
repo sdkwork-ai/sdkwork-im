@@ -15,9 +15,9 @@ class AuditApi(private val client: HttpClient) {
     }
 
     /** List audit records */
-    suspend fun recordsList(afterAuditSeq: String? = null, pageSize: Int? = null): AuditRecordsListResponse? {
+    suspend fun recordsList(cursor: String? = null, pageSize: Int? = null): AuditRecordsListResponse? {
         val query = buildQueryString(listOf(
-            QueryParameterSpec("after_audit_seq", afterAuditSeq, "form", true, false, null),
+            QueryParameterSpec("cursor", cursor, "form", true, false, null),
             QueryParameterSpec("page_size", pageSize, "form", true, false, null)
         ))
         val raw = client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/audit/records"), query))

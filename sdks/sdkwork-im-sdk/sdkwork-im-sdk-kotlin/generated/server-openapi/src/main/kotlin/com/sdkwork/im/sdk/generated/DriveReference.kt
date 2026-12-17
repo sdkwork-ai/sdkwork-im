@@ -1,8 +1,8 @@
 package com.sdkwork.im.sdk.generated
 
 data class DriveReference(
-    val driveUri: String? = null,
-    val spaceId: String? = null,
-    val nodeId: String? = null,
+    val driveUri: String,
+    val spaceId: String,
+    val nodeId: String,
     val nodeVersion: String? = null
 )

@@ -8,6 +8,7 @@ import com.sdkwork.im.sdk.generated.api.CallsApi
 import com.sdkwork.im.sdk.generated.api.SocialApi
 import com.sdkwork.im.sdk.generated.api.ChatApi
 import com.sdkwork.im.sdk.generated.api.SpacesApi
+import com.sdkwork.im.sdk.generated.api.CloudApi
 
 open class SdkworkImClient {
     private val httpClient: HttpClient
@@ -18,6 +19,7 @@ open class SdkworkImClient {
     lateinit var social: SocialApi
     lateinit var chat: ChatApi
     lateinit var spaces: SpacesApi
+    lateinit var cloud: CloudApi
 
     constructor(baseUrl: String) {
         this.httpClient = HttpClient(baseUrl)
@@ -27,6 +29,7 @@ open class SdkworkImClient {
         social = SocialApi(httpClient)
         chat = ChatApi(httpClient)
         spaces = SpacesApi(httpClient)
+        cloud = CloudApi(httpClient)
     }
 
     constructor(config: SdkConfig) {
@@ -37,6 +40,7 @@ open class SdkworkImClient {
         social = SocialApi(httpClient)
         chat = ChatApi(httpClient)
         spaces = SpacesApi(httpClient)
+        cloud = CloudApi(httpClient)
     }
 
     fun setApiKey(apiKey: String): SdkworkImClient {

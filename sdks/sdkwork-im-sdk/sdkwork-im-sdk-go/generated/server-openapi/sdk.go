@@ -13,6 +13,7 @@ type SdkworkImClient struct {
     Social *api.SocialApi
     Chat *api.ChatApi
     Spaces *api.SpacesApi
+    Cloud *api.CloudApi
 }
 
 func NewSdkworkImClient(baseURL string) *SdkworkImClient {
@@ -30,6 +31,7 @@ func NewSdkworkImClientWithConfig(config sdkhttp.Config) *SdkworkImClient {
         Social: api.NewSocialApi(client),
         Chat: api.NewChatApi(client),
         Spaces: api.NewSpacesApi(client),
+        Cloud: api.NewCloudApi(client),
     }
 }
 

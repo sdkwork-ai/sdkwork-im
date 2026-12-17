@@ -65,6 +65,7 @@ client.getHttpClient().setHeader("X-Custom-Header", "value");
 - `client.getAudit()` - audit API
 - `client.getAutomation()` - automation API
 - `client.getControl()` - control API
+- `client.getCloud()` - cloud API
 
 ## Usage Examples
 
@@ -97,6 +98,17 @@ System.out.println(result);
 ```java
 // Read the control-plane protocol governance snapshot.
 ProtocolGovernanceRetrieveResponse result = client.getControl().protocolGovernanceRetrieve();
+System.out.println(result);
+```
+
+### cloud
+
+```java
+// List tenant applications
+Map<String, Object> params = new LinkedHashMap<>();
+params.put("page_size", 1);
+params.put("cursor", "cursor");
+CloudBackendApplicationsListResponse result = client.getCloud().backendApplicationsList(params);
 System.out.println(result);
 ```
 

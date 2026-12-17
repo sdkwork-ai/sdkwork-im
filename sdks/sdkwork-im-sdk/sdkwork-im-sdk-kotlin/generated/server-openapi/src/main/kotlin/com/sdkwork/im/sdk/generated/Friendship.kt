@@ -1,12 +1,12 @@
 package com.sdkwork.im.sdk.generated
 
 data class Friendship(
-    val tenantId: String? = null,
-    val friendshipId: String? = null,
-    val initiatorUserId: String? = null,
-    val userLowId: String? = null,
-    val userHighId: String? = null,
-    val status: String? = null,
+    val tenantId: String,
+    val friendshipId: String,
+    val initiatorUserId: String,
+    val userLowId: String,
+    val userHighId: String,
+    val status: String,
     val establishedAt: String? = null,
-    val updatedAt: String? = null
+    val updatedAt: String
 )

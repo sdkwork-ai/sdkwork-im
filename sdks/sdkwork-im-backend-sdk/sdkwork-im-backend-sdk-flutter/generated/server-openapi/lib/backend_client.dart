@@ -4,6 +4,7 @@ import 'src/api/ops.dart';
 import 'src/api/audit.dart';
 import 'src/api/automation.dart';
 import 'src/api/control.dart';
+import 'src/api/cloud.dart';
 
 class SdkworkImBackendClient {
   final HttpClient _httpClient;
@@ -12,6 +13,7 @@ class SdkworkImBackendClient {
   late final AuditApi audit;
   late final AutomationApi automation;
   late final ControlApi control;
+  late final CloudApi cloud;
 
   SdkworkImBackendClient({
     required SdkConfig config,
@@ -20,6 +22,7 @@ class SdkworkImBackendClient {
     audit = AuditApi(_httpClient);
     automation = AutomationApi(_httpClient);
     control = ControlApi(_httpClient);
+    cloud = CloudApi(_httpClient);
   }
 
   factory SdkworkImBackendClient.withBaseUrl({

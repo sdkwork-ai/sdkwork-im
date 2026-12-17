@@ -39,15 +39,9 @@ class ControlApi(private val client: HttpClient) {
     }
 
     /** Read provider policy history. */
-    suspend fun providerPoliciesList(pageSize: Int? = null, cursor: String? = null, page: Int? = null, q: String? = null): SdkWorkListResponse? {
-        val query = buildQueryString(listOf(
-            QueryParameterSpec("page_size", pageSize, "form", true, false, null),
-            QueryParameterSpec("cursor", cursor, "form", true, false, null),
-            QueryParameterSpec("page", page, "form", true, false, null),
-            QueryParameterSpec("q", q, "form", true, false, null)
-        ))
-        val raw = client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/control/provider_policies"), query))
-        return client.convertValue(raw, object : TypeReference<SdkWorkListResponse>() {})
+    suspend fun providerPoliciesList(): ProviderPoliciesListResponse? {
+        val raw = client.get(ApiPaths.backendPath("/control/provider_policies"))
+        return client.convertValue(raw, object : TypeReference<ProviderPoliciesListResponse>() {})
     }
 
     /** Read provider policy diff between two versions. */
@@ -83,16 +77,12 @@ class ControlApi(private val client: HttpClient) {
     }
 
     /** Read effective provider bindings. */
-    suspend fun providerBindingsList(tenantId: String? = null, pageSize: Int? = null, cursor: String? = null, page: Int? = null, q: String? = null): SdkWorkListResponse? {
+    suspend fun providerBindingsList(tenantId: String? = null): ControlProviderBindingsListResponse? {
         val query = buildQueryString(listOf(
-            QueryParameterSpec("tenant_id", tenantId, "form", true, false, null),
-            QueryParameterSpec("page_size", pageSize, "form", true, false, null),
-            QueryParameterSpec("cursor", cursor, "form", true, false, null),
-            QueryParameterSpec("page", page, "form", true, false, null),
-            QueryParameterSpec("q", q, "form", true, false, null)
+            QueryParameterSpec("tenant_id", tenantId, "form", true, false, null)
         ))
         val raw = client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/control/provider_bindings"), query))
-        return client.convertValue(raw, object : TypeReference<SdkWorkListResponse>() {})
+        return client.convertValue(raw, object : TypeReference<ControlProviderBindingsListResponse>() {})
     }
 
     /** Upsert a provider binding policy. */

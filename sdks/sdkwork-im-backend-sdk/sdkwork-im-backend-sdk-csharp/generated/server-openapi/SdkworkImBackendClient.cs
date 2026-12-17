@@ -13,6 +13,7 @@ namespace Sdkwork.Im.BackendApi.Generated
         public AuditApi Audit { get; }
         public AutomationApi Automation { get; }
         public ControlApi Control { get; }
+        public CloudApi Cloud { get; }
 
         public SdkworkImBackendClient(string baseUrl)
         {
@@ -21,6 +22,7 @@ namespace Sdkwork.Im.BackendApi.Generated
             Audit = new AuditApi(_httpClient);
             Automation = new AutomationApi(_httpClient);
             Control = new ControlApi(_httpClient);
+            Cloud = new CloudApi(_httpClient);
         }
 
         public SdkworkImBackendClient(SdkConfig config)
@@ -30,6 +32,7 @@ namespace Sdkwork.Im.BackendApi.Generated
             Audit = new AuditApi(_httpClient);
             Automation = new AutomationApi(_httpClient);
             Control = new ControlApi(_httpClient);
+            Cloud = new CloudApi(_httpClient);
         }
         public SdkworkImBackendClient SetAuthToken(string token)
         {

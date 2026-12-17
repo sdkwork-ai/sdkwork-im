@@ -1,10 +1,10 @@
 package com.sdkwork.im.backend.api.generated
 
 data class EstablishExternalConnectionRequest(
-    val connectionId: String? = null,
-    val connectionKind: String? = null,
-    val establishedAt: String? = null,
-    val eventId: String? = null,
+    val connectionId: String,
+    val connectionKind: String,
+    val establishedAt: String,
+    val eventId: String,
     val externalOrgName: String? = null,
-    val externalTenantId: String? = null
+    val externalTenantId: String
 )

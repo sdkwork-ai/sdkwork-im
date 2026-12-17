@@ -3,10 +3,19 @@ package com.sdkwork.im.backend.api.generated.model;
 import java.util.List;
 
 public class ProviderBindingSnapshot {
+    private String status;
     private String interfaceVersion;
     private String tenantId;
     private List<ProviderBindingItem> effectiveBindings;
     private List<String> precedence;
+
+    public String getStatus() {
+        return this.status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
 
     public String getInterfaceVersion() {
         return this.interfaceVersion;

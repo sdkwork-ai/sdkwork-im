@@ -1,9 +1,9 @@
 package com.sdkwork.im.backend.api.generated
 
 data class QuotaProfileResponse(
-    val maxConcurrentSessionsPerTenant: String? = null,
-    val maxInflightMessages: String? = null,
-    val maxPayloadBytes: String? = null,
-    val maxSubscriptionsPerSession: String? = null,
-    val profileId: String? = null
+    val maxConcurrentSessionsPerTenant: String,
+    val maxInflightMessages: String,
+    val maxPayloadBytes: String,
+    val maxSubscriptionsPerSession: String,
+    val profileId: String
 )

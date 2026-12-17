@@ -23,7 +23,7 @@ let client = SdkworkImClient(config: config)
 client.setApiKey("your-api-key")
 
 // Use the SDK
-let result = try await client.presence.meRetrieve()
+let result = try await client.cloud.clientMeRetrieve()
 print(result)
 ```
 
@@ -72,6 +72,7 @@ client.setHeader("X-Custom-Header", value: "value")
 - `client.social` - social API
 - `client.chat` - chat API
 - `client.spaces` - spaces API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -136,11 +137,19 @@ let result = try await client.spaces.list(params: params)
 print(result)
 ```
 
+### cloud
+
+```swift
+// Retrieve the current application user
+let result = try await client.cloud.clientMeRetrieve()
+print(result)
+```
+
 ## Error Handling
 
 ```swift
 do {
-    try await client.presence.meRetrieve()
+    try await client.cloud.clientMeRetrieve()
 } catch {
     print("Error: \(error)")
 }

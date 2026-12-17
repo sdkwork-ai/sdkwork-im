@@ -20,7 +20,7 @@ final client = SdkworkImClient.withBaseUrl(baseUrl: 'http://127.0.0.1:18089');
 client.setApiKey('your-api-key');
 
 // Use the SDK
-final result = await client.presence.meRetrieve();
+final result = await client.cloud.clientMeRetrieve();
 print(result);
 ```
 
@@ -66,6 +66,7 @@ client.setHeader('X-Custom-Header', 'value');
 - `client.social` - social API
 - `client.chat` - chat API
 - `client.spaces` - spaces API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -124,11 +125,18 @@ final result = await client.spaces.list(params);
 print(result);
 ```
 
+### cloud
+```dart
+// Retrieve the current application user
+final result = await client.cloud.clientMeRetrieve();
+print(result);
+```
+
 ## Error Handling
 
 ```dart
 try {
-  final result = await client.presence.meRetrieve();
+  final result = await client.cloud.clientMeRetrieve();
   print(result);
 } catch (e) {
   print('Error: $e');

@@ -47,6 +47,7 @@ client.set_header("X-Custom-Header", "value");
 - `client.audit()` - audit API
 - `client.automation()` - automation API
 - `client.control()` - control API
+- `client.cloud()` - cloud API
 
 ## Usage Examples
 
@@ -79,6 +80,18 @@ println!("{result:?}");
 ```rust
 // Read the control-plane protocol governance snapshot.
 let result = client.control().protocol_governance_retrieve().await?;
+println!("{result:?}");
+```
+
+### cloud
+
+```rust
+use std::collections::HashMap;
+// List tenant applications
+let mut query = HashMap::new();
+query.insert("page_size".to_string(), serde_json::json!(1));
+query.insert("cursor".to_string(), serde_json::json!("cursor"));
+let result = client.cloud().backend_applications_list(Some(&query)).await?;
 println!("{result:?}");
 ```
 

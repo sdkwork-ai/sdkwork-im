@@ -34,7 +34,7 @@ public class Main {
         client.setApiKey("your-api-key");
 
         // Use the SDK
-        PresenceMeRetrieveResponse result = client.getPresence().meRetrieve();
+        CloudClientMeRetrieveResponse result = client.getCloud().clientMeRetrieve();
         System.out.println(result);
     }
 }
@@ -85,6 +85,7 @@ client.getHttpClient().setHeader("X-Custom-Header", "value");
 - `client.getSocial()` - social API
 - `client.getChat()` - chat API
 - `client.getSpaces()` - spaces API
+- `client.getCloud()` - cloud API
 
 ## Usage Examples
 
@@ -146,11 +147,19 @@ SpacesListResponse result = client.getSpaces().list(params);
 System.out.println(result);
 ```
 
+### cloud
+
+```java
+// Retrieve the current application user
+CloudClientMeRetrieveResponse result = client.getCloud().clientMeRetrieve();
+System.out.println(result);
+```
+
 ## Error Handling
 
 ```java
 try {
-    PresenceMeRetrieveResponse result = client.getPresence().meRetrieve();
+    CloudClientMeRetrieveResponse result = client.getCloud().clientMeRetrieve();
     System.out.println(result);
 } catch (Exception e) {
     System.err.println("Error: " + e.getMessage());

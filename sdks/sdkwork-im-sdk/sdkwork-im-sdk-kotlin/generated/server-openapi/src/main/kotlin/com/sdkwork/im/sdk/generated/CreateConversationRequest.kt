@@ -2,7 +2,7 @@ package com.sdkwork.im.sdk.generated
 
 data class CreateConversationRequest(
     val conversationId: String? = null,
-    val conversationType: String? = null,
+    val conversationType: String,
     val groupName: String? = null,
     val clientRequestKey: String? = null,
     val initializeKnowledgebase: Boolean? = null,

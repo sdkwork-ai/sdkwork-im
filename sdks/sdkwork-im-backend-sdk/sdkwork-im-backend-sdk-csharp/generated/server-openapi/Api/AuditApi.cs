@@ -26,11 +26,11 @@ namespace Sdkwork.Im.BackendApi.Generated.Api
         /// <summary>
         /// List audit records
         /// </summary>
-        public async Task<Sdkwork.Im.BackendApi.Generated.Models.AuditRecordsListResponse?> RecordsListAsync(string? afterAuditSeq = null, int? pageSize = null)
+        public async Task<Sdkwork.Im.BackendApi.Generated.Models.AuditRecordsListResponse?> RecordsListAsync(string? cursor = null, int? pageSize = null)
         {
             var queryString = BuildQueryString(new[]
             {
-                new QueryParameterSpec("after_audit_seq", afterAuditSeq, "form", true, false, null),
+                new QueryParameterSpec("cursor", cursor, "form", true, false, null),
                 new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
             });
             return await _client.GetAsync<Sdkwork.Im.BackendApi.Generated.Models.AuditRecordsListResponse>(ApiPaths.AppendQueryString(ApiPaths.BackendPath("/audit/records"), queryString));

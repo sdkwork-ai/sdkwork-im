@@ -58,17 +58,11 @@ class ControlApi {
   }
 
   /// Read provider policy history.
-  Future<SdkWorkListResponse?> providerPoliciesList([int? pageSize, String? cursor, int? page, String? q]) async {
-    final query = buildQueryString([
-      QueryParameterSpec('page_size', pageSize, 'form', true, false, null),
-      QueryParameterSpec('cursor', cursor, 'form', true, false, null),
-      QueryParameterSpec('page', page, 'form', true, false, null),
-      QueryParameterSpec('q', q, 'form', true, false, null)
-    ]);
-    final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.backendPath('/control/provider_policies'), query));
+  Future<ProviderPoliciesListResponse?> providerPoliciesList() async {
+    final response = await _client.get(ApiPaths.backendPath('/control/provider_policies'));
     return (() {
       final map = sdkworkResponseAsMap(response);
-      return map == null ? null : SdkWorkListResponse.fromJson(map);
+      return map == null ? null : ProviderPoliciesListResponse.fromJson(map);
     })();
   }
 
@@ -119,18 +113,14 @@ class ControlApi {
   }
 
   /// Read effective provider bindings.
-  Future<SdkWorkListResponse?> providerBindingsList([String? tenantId, int? pageSize, String? cursor, int? page, String? q]) async {
+  Future<ControlProviderBindingsListResponse?> providerBindingsList([String? tenantId]) async {
     final query = buildQueryString([
-      QueryParameterSpec('tenant_id', tenantId, 'form', true, false, null),
-      QueryParameterSpec('page_size', pageSize, 'form', true, false, null),
-      QueryParameterSpec('cursor', cursor, 'form', true, false, null),
-      QueryParameterSpec('page', page, 'form', true, false, null),
-      QueryParameterSpec('q', q, 'form', true, false, null)
+      QueryParameterSpec('tenant_id', tenantId, 'form', true, false, null)
     ]);
     final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.backendPath('/control/provider_bindings'), query));
     return (() {
       final map = sdkworkResponseAsMap(response);
-      return map == null ? null : SdkWorkListResponse.fromJson(map);
+      return map == null ? null : ControlProviderBindingsListResponse.fromJson(map);
     })();
   }
 

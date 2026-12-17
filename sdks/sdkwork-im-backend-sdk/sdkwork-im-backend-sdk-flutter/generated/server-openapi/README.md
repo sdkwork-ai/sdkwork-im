@@ -48,6 +48,7 @@ client.setHeader('X-Custom-Header', 'value');
 - `client.audit` - audit API
 - `client.automation` - automation API
 - `client.control` - control API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -76,6 +77,17 @@ print(result);
 ```dart
 // Read the control-plane protocol governance snapshot.
 final result = await client.control.protocolGovernanceRetrieve();
+print(result);
+```
+
+### cloud
+```dart
+// List tenant applications
+final params = <String, dynamic>{
+  'page_size': 1,
+  'cursor': 'cursor',
+};
+final result = await client.cloud.backendApplicationsList(params);
 print(result);
 ```
 

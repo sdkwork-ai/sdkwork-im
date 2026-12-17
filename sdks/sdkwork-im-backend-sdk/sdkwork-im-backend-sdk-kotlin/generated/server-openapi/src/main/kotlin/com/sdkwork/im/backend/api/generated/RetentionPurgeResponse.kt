@@ -1,8 +1,8 @@
 package com.sdkwork.im.backend.api.generated
 
 data class RetentionPurgeResponse(
-    val generatedAt: String? = null,
-    val batchSize: String? = null,
+    val generatedAt: String,
+    val batchSize: String,
     val commitJournalDeleted: String? = null,
     val conversationMessagesDeleted: String? = null,
     val messageMediaRefsDeleted: String? = null,

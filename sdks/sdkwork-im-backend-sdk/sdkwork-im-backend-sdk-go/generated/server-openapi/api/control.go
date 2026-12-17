@@ -68,19 +68,13 @@ func (a *ControlApi) ProtocolRegistryRetrieve() (sdktypes.ProtocolRegistryRetrie
 }
 
 // Read provider policy history.
-func (a *ControlApi) ProviderPoliciesList(pageSize *int, cursor *string, page *int, q *string) (sdktypes.SdkWorkListResponse, error) {
-    query := BuildQueryString([]QueryParameterSpec{
-        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "page", Value: func() interface{} { if page == nil { return nil }; return *page }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "q", Value: func() interface{} { if q == nil { return nil }; return *q }(), Style: "form", Explode: true, AllowReserved: false},
-    })
-    raw, err := a.client.Get(AppendQueryString(BackendApiPath("/control/provider_policies"), query), nil, nil)
+func (a *ControlApi) ProviderPoliciesList() (sdktypes.ProviderPoliciesListResponse, error) {
+    raw, err := a.client.Get(BackendApiPath("/control/provider_policies"), nil, nil)
     if err != nil {
-        var zero sdktypes.SdkWorkListResponse
+        var zero sdktypes.ProviderPoliciesListResponse
         return zero, err
     }
-    return decodeResult[sdktypes.SdkWorkListResponse](raw)
+    return decodeResult[sdktypes.ProviderPoliciesListResponse](raw)
 }
 
 // Read provider policy diff between two versions.
@@ -132,20 +126,16 @@ func (a *ControlApi) ProviderRegistryRetrieve() (sdktypes.ProviderRegistryRetrie
 }
 
 // Read effective provider bindings.
-func (a *ControlApi) ProviderBindingsList(tenantId *string, pageSize *int, cursor *string, page *int, q *string) (sdktypes.SdkWorkListResponse, error) {
+func (a *ControlApi) ProviderBindingsList(tenantId *string) (sdktypes.ControlProviderBindingsListResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{
         {Name: "tenant_id", Value: func() interface{} { if tenantId == nil { return nil }; return *tenantId }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "page", Value: func() interface{} { if page == nil { return nil }; return *page }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "q", Value: func() interface{} { if q == nil { return nil }; return *q }(), Style: "form", Explode: true, AllowReserved: false},
     })
     raw, err := a.client.Get(AppendQueryString(BackendApiPath("/control/provider_bindings"), query), nil, nil)
     if err != nil {
-        var zero sdktypes.SdkWorkListResponse
+        var zero sdktypes.ControlProviderBindingsListResponse
         return zero, err
     }
-    return decodeResult[sdktypes.SdkWorkListResponse](raw)
+    return decodeResult[sdktypes.ControlProviderBindingsListResponse](raw)
 }
 
 // Upsert a provider binding policy.

@@ -1,9 +1,9 @@
 package com.sdkwork.im.sdk.generated
 
 data class ReadCursorView(
-    val tenantId: String? = null,
-    val conversationId: String? = null,
-    val principalId: String? = null,
-    val readSeq: String? = null,
-    val updatedAt: String? = null
+    val tenantId: String,
+    val conversationId: String,
+    val principalId: String,
+    val readSeq: String,
+    val updatedAt: String
 )

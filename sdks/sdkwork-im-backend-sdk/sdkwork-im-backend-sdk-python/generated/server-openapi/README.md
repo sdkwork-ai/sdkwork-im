@@ -52,6 +52,7 @@ client.set_header('X-Custom-Header', 'value')
 - `client.audit` - audit API
 - `client.automation` - automation API
 - `client.control` - control API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -84,6 +85,18 @@ print(result)
 ```python
 # Read the control-plane protocol governance snapshot.
 result = client.control.protocol_governance.retrieve()
+print(result)
+```
+
+### cloud
+
+```python
+# List tenant applications
+params = {
+    'page_size': 1,
+    'cursor': 'cursor',
+}
+result = client.cloud.cloud_backend.applications.list(params)
 print(result)
 ```
 

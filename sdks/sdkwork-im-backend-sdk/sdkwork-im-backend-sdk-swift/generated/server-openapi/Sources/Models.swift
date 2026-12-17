@@ -881,13 +881,15 @@ public struct ProviderBindingItem: Codable {
 }
 
 public struct ProviderBindingSnapshot: Codable {
+    public let status: String?
     public let interfaceVersion: String?
     public let tenantId: String?
     public let effectiveBindings: [ProviderBindingItem]?
     public let precedence_: [String]?
 
 
-    public init(interfaceVersion: String? = nil, tenantId: String? = nil, effectiveBindings: [ProviderBindingItem]? = nil, precedence_: [String]? = nil) {
+    public init(status: String? = nil, interfaceVersion: String? = nil, tenantId: String? = nil, effectiveBindings: [ProviderBindingItem]? = nil, precedence_: [String]? = nil) {
+        self.status = status
         self.interfaceVersion = interfaceVersion
         self.tenantId = tenantId
         self.effectiveBindings = effectiveBindings
@@ -1060,6 +1062,250 @@ public struct SdkWorkListResponse: Codable {
         self.code = code
         self.data = data
         self.traceId = traceId
+    }
+}
+
+public struct CloudCreateApplicationRequest: Codable {
+    public let appKey: String?
+    public let name: String?
+    public let description: String?
+    public let iconUrl: String?
+    public let appType: String?
+    public let settings: [String: Any]?
+
+
+    public init(appKey: String? = nil, name: String? = nil, description: String? = nil, iconUrl: String? = nil, appType: String? = nil, settings: [String: Any]? = nil) {
+        self.appKey = appKey
+        self.name = name
+        self.description = description
+        self.iconUrl = iconUrl
+        self.appType = appType
+        self.settings = settings
+    }
+}
+
+public struct CloudUpdateApplicationRequest: Codable {
+    public let name: String?
+    public let description: String?
+    public let iconUrl: String?
+    public let appType: String?
+    public let status: String?
+    public let settings: [String: Any]?
+
+
+    public init(name: String? = nil, description: String? = nil, iconUrl: String? = nil, appType: String? = nil, status: String? = nil, settings: [String: Any]? = nil) {
+        self.name = name
+        self.description = description
+        self.iconUrl = iconUrl
+        self.appType = appType
+        self.status = status
+        self.settings = settings
+    }
+}
+
+public struct CloudEnvironment: Codable {
+    public let environment: String?
+    public let status: String?
+    public let settings: [String: Any]?
+    public let createdAt: String?
+    public let updatedAt: String?
+
+
+    public init(environment: String? = nil, status: String? = nil, settings: [String: Any]? = nil, createdAt: String? = nil, updatedAt: String? = nil) {
+        self.environment = environment
+        self.status = status
+        self.settings = settings
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+public struct CloudApplication: Codable {
+    public let applicationId: String?
+    public let appKey: String?
+    public let name: String?
+    public let description: String?
+    public let iconUrl: String?
+    public let appType: String?
+    public let status: String?
+    public let environments: [CloudEnvironment]?
+    public let createdBy: String?
+    public let createdAt: String?
+    public let updatedAt: String?
+    public let disabledAt: String?
+
+
+    public init(applicationId: String? = nil, appKey: String? = nil, name: String? = nil, description: String? = nil, iconUrl: String? = nil, appType: String? = nil, status: String? = nil, environments: [CloudEnvironment]? = nil, createdBy: String? = nil, createdAt: String? = nil, updatedAt: String? = nil, disabledAt: String? = nil) {
+        self.applicationId = applicationId
+        self.appKey = appKey
+        self.name = name
+        self.description = description
+        self.iconUrl = iconUrl
+        self.appType = appType
+        self.status = status
+        self.environments = environments
+        self.createdBy = createdBy
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.disabledAt = disabledAt
+    }
+}
+
+public struct CloudCreateCredentialRequest: Codable {
+    public let kind: String?
+    public let name: String?
+    public let scopes: [String]?
+    public let expiresAt: String?
+
+
+    public init(kind: String? = nil, name: String? = nil, scopes: [String]? = nil, expiresAt: String? = nil) {
+        self.kind = kind
+        self.name = name
+        self.scopes = scopes
+        self.expiresAt = expiresAt
+    }
+}
+
+public struct CloudCredential: Codable {
+    public let credentialId: String?
+    public let applicationId: String?
+    public let environment: String?
+    public let kind: String?
+    public let name: String?
+    public let secretPrefix: String?
+    public let scopes: [String]?
+    public let status: String?
+    public let createdBy: String?
+    public let createdAt: String?
+    public let lastUsedAt: String?
+    public let expiresAt: String?
+    public let revokedAt: String?
+
+
+    public init(credentialId: String? = nil, applicationId: String? = nil, environment: String? = nil, kind: String? = nil, name: String? = nil, secretPrefix: String? = nil, scopes: [String]? = nil, status: String? = nil, createdBy: String? = nil, createdAt: String? = nil, lastUsedAt: String? = nil, expiresAt: String? = nil, revokedAt: String? = nil) {
+        self.credentialId = credentialId
+        self.applicationId = applicationId
+        self.environment = environment
+        self.kind = kind
+        self.name = name
+        self.secretPrefix = secretPrefix
+        self.scopes = scopes
+        self.status = status
+        self.createdBy = createdBy
+        self.createdAt = createdAt
+        self.lastUsedAt = lastUsedAt
+        self.expiresAt = expiresAt
+        self.revokedAt = revokedAt
+    }
+}
+
+public struct CloudCredentialSecret: Codable {
+    public let credential: CloudCredential?
+    public let secret: String?
+
+
+    public init(credential: CloudCredential? = nil, secret: String? = nil) {
+        self.credential = credential
+        self.secret = secret
+    }
+}
+
+public struct CloudCreateUserRequest: Codable {
+    public let userId: String?
+    public let nickname: String?
+    public let avatarUrl: String?
+    public let gender: String?
+    public let profile: [String: Any]?
+    public let customFields: [String: Any]?
+    public let tags: [String]?
+    public let platformUserId: String?
+
+
+    public init(userId: String? = nil, nickname: String? = nil, avatarUrl: String? = nil, gender: String? = nil, profile: [String: Any]? = nil, customFields: [String: Any]? = nil, tags: [String]? = nil, platformUserId: String? = nil) {
+        self.userId = userId
+        self.nickname = nickname
+        self.avatarUrl = avatarUrl
+        self.gender = gender
+        self.profile = profile
+        self.customFields = customFields
+        self.tags = tags
+        self.platformUserId = platformUserId
+    }
+}
+
+public struct CloudUpdateUserRequest: Codable {
+    public let nickname: String?
+    public let avatarUrl: String?
+    public let gender: String?
+    public let profile: [String: Any]?
+    public let customFields: [String: Any]?
+    public let tags: [String]?
+    public let status: String?
+
+
+    public init(nickname: String? = nil, avatarUrl: String? = nil, gender: String? = nil, profile: [String: Any]? = nil, customFields: [String: Any]? = nil, tags: [String]? = nil, status: String? = nil) {
+        self.nickname = nickname
+        self.avatarUrl = avatarUrl
+        self.gender = gender
+        self.profile = profile
+        self.customFields = customFields
+        self.tags = tags
+        self.status = status
+    }
+}
+
+public struct CloudUser: Codable {
+    public let userId: String?
+    public let nickname: String?
+    public let avatarUrl: String?
+    public let gender: String?
+    public let profile: [String: Any]?
+    public let customFields: [String: Any]?
+    public let tags: [String]?
+    public let status: String?
+    public let platformUserId: String?
+    public let createdAt: String?
+    public let updatedAt: String?
+    public let lastActiveAt: String?
+    public let deactivatedAt: String?
+
+
+    public init(userId: String? = nil, nickname: String? = nil, avatarUrl: String? = nil, gender: String? = nil, profile: [String: Any]? = nil, customFields: [String: Any]? = nil, tags: [String]? = nil, status: String? = nil, platformUserId: String? = nil, createdAt: String? = nil, updatedAt: String? = nil, lastActiveAt: String? = nil, deactivatedAt: String? = nil) {
+        self.userId = userId
+        self.nickname = nickname
+        self.avatarUrl = avatarUrl
+        self.gender = gender
+        self.profile = profile
+        self.customFields = customFields
+        self.tags = tags
+        self.status = status
+        self.platformUserId = platformUserId
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.lastActiveAt = lastActiveAt
+        self.deactivatedAt = deactivatedAt
+    }
+}
+
+public struct CloudUsageMetric: Codable {
+    public let metric: String?
+    public let quantity: String?
+
+
+    public init(metric: String? = nil, quantity: String? = nil) {
+        self.metric = metric
+        self.quantity = quantity
+    }
+}
+
+public struct CloudUsageSummary: Codable {
+    public let period: String?
+    public let metrics: [CloudUsageMetric]?
+
+
+    public init(period: String? = nil, metrics: [CloudUsageMetric]? = nil) {
+        self.period = period
+        self.metrics = metrics
     }
 }
 
@@ -1319,6 +1565,19 @@ public struct ProtocolRegistryRetrieveResponse: Codable {
     }
 }
 
+public struct ProviderPoliciesListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
 public struct ProviderPoliciesPreviewResponse: Codable {
     public let code: Int?
     public let data: Any?
@@ -1346,6 +1605,19 @@ public struct ProviderPoliciesRollbackResponse: Codable {
 }
 
 public struct ProviderRegistryRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct ControlProviderBindingsListResponse: Codable {
     public let code: Int?
     public let data: Any?
     public let traceId: String?
@@ -1723,6 +1995,188 @@ public struct SocialUserBlocksCreateResponse201: Codable {
 }
 
 public struct SocialUserBlocksRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendApplicationsListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendApplicationsCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendApplicationsRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendApplicationsUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendEnvironmentsListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendCredentialsListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendCredentialsCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendCredentialsRevokeResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendCredentialsRotateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendUsersListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendUsersCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendUsersRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendUsersUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudBackendUsageRetrieveResponse: Codable {
     public let code: Int?
     public let data: Any?
     public let traceId: String?

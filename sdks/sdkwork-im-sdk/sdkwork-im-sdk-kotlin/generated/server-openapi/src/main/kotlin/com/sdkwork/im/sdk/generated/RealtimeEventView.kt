@@ -1,10 +1,10 @@
 package com.sdkwork.im.sdk.generated
 
 data class RealtimeEventView(
-    val eventId: String? = null,
-    val scope: String? = null,
-    val scopeId: String? = null,
-    val eventType: String? = null,
+    val eventId: String,
+    val scope: String,
+    val scopeId: String,
+    val eventType: String,
     val payload: String? = null,
-    val occurredAt: String? = null
+    val occurredAt: String
 )

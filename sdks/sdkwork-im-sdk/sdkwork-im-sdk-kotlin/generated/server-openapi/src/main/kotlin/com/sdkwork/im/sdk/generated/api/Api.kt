@@ -12,4 +12,5 @@ class Api(private val client: HttpClient) {
     val social: SocialApi = SocialApi(client)
     val chat: ChatApi = ChatApi(client)
     val spaces: SpacesApi = SpacesApi(client)
+    val cloud: CloudApi = CloudApi(client)
 }

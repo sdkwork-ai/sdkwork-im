@@ -58,6 +58,7 @@ const client = new SdkworkImBackendClient({
 - `client.audit` - audit API
 - `client.automation` - automation API
 - `client.control` - control API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -87,6 +88,17 @@ const result = await client.automation.governance.retrieve();
 ```typescript
 // Read the control-plane protocol governance snapshot.
 const result = await client.control.protocolGovernance.retrieve();
+```
+
+### cloud
+
+```typescript
+// List tenant applications
+const params = {
+  page_size: 1,
+  cursor: 'cursor',
+};
+const result = await client.cloud.cloudBackend.applications.list(params);
 ```
 
 ## Error Handling

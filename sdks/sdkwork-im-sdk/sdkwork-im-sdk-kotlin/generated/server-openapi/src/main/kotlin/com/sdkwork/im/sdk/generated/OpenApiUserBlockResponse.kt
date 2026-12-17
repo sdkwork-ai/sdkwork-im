@@ -1,7 +1,7 @@
 package com.sdkwork.im.sdk.generated
 
 data class OpenApiUserBlockResponse(
-    val userBlock: UserBlock? = null,
-    val latestCommit: CommitEnvelopeResponse? = null,
-    val persistence: SocialWritePersistence? = null
+    val userBlock: UserBlock,
+    val latestCommit: CommitEnvelopeResponse,
+    val persistence: SocialWritePersistence
 )

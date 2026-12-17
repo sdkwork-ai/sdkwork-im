@@ -21,7 +21,7 @@ client = SdkworkImClient(config)
 client.set_api_key("your-api-key")
 
 # Use the SDK
-result = client.presence.me.list()
+result = client.cloud.cloud_client.me.retrieve()
 ```
 
 ## Authentication Modes (Mutually Exclusive)
@@ -72,6 +72,7 @@ client.set_header('X-Custom-Header', 'value')
 - `client.social` - social API
 - `client.chat` - chat API
 - `client.spaces` - spaces API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -136,11 +137,19 @@ result = client.spaces.list(params)
 print(result)
 ```
 
+### cloud
+
+```python
+# Retrieve the current application user
+result = client.cloud.cloud_client.me.retrieve()
+print(result)
+```
+
 ## Error Handling
 
 ```python
 try:
-    client.presence.me.list()
+    client.cloud.cloud_client.me.retrieve()
 except Exception as error:
     print(f"Error: {error}")
 ```

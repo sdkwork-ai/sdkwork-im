@@ -5,6 +5,7 @@ from .api.calls import CallsApi
 from .api.social import SocialApi
 from .api.chat import ChatApi
 from .api.spaces import SpacesApi
+from .api.cloud import CloudApi
 
 
 class SdkworkImClient:
@@ -18,6 +19,7 @@ class SdkworkImClient:
         self.social: SocialApi
         self.chat: ChatApi
         self.spaces: SpacesApi
+        self.cloud: CloudApi
 
         # Initialize API modules
         self.presence = PresenceApi(self._client)
@@ -26,6 +28,7 @@ class SdkworkImClient:
         self.social = SocialApi(self._client)
         self.chat = ChatApi(self._client)
         self.spaces = SpacesApi(self._client)
+        self.cloud = CloudApi(self._client)
 
     def set_api_key(self, api_key: str) -> 'SdkworkImClient':
         """Set API key for authentication."""

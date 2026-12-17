@@ -54,6 +54,7 @@ client.SetHeader("X-Custom-Header", "value");
 - `client.Audit` - audit API
 - `client.Automation` - automation API
 - `client.Control` - control API
+- `client.Cloud` - cloud API
 
 ## Usage Examples
 
@@ -86,6 +87,19 @@ Console.WriteLine(result);
 ```csharp
 // Read the control-plane protocol governance snapshot.
 var result = await client.Control.ProtocolGovernanceRetrieveAsync();
+Console.WriteLine(result);
+```
+
+### cloud
+
+```csharp
+// List tenant applications
+var query = new Dictionary<string, object>
+{
+    ["page_size"] = 1,
+    ["cursor"] = "cursor",
+};
+var result = await client.Cloud.BackendApplicationsListAsync(query);
 Console.WriteLine(result);
 ```
 

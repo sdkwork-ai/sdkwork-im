@@ -8,3 +8,5 @@ pub mod automation;
 pub use automation::AutomationApi;
 pub mod control;
 pub use control::ControlApi;
+pub mod cloud;
+pub use cloud::CloudApi;

@@ -8,6 +8,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class ProviderBindingSnapshot:
+    status: str
     interface_version: str
     tenant_id: Optional[str]
     effective_bindings: List[ProviderBindingItem]

@@ -26,7 +26,7 @@ func main() {
     client.SetApiKey("your-api-key")
     
     // Use the SDK
-    result, err := client.Presence.MeRetrieve()
+    result, err := client.Cloud.ClientMeRetrieve()
     if err != nil {
         panic(err)
     }
@@ -79,6 +79,7 @@ client.SetHeader("X-Custom-Header", "value")
 - `client.Social` - social API
 - `client.Chat` - chat API
 - `client.Spaces` - spaces API
+- `client.Cloud` - cloud API
 
 ## Usage Examples
 
@@ -161,10 +162,21 @@ if err != nil {
 fmt.Println(result)
 ```
 
+### cloud
+
+```go
+// Retrieve the current application user
+result, err := client.Cloud.ClientMeRetrieve()
+if err != nil {
+    panic(err)
+}
+fmt.Println(result)
+```
+
 ## Error Handling
 
 ```go
-_, err := client.Presence.MeRetrieve()
+_, err := client.Cloud.ClientMeRetrieve()
 if err != nil {
     // Handle error
     fmt.Println("Error:", err)

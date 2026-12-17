@@ -9,3 +9,4 @@ import com.sdkwork.im.sdk.generated.api.CallsApi;
 import com.sdkwork.im.sdk.generated.api.SocialApi;
 import com.sdkwork.im.sdk.generated.api.ChatApi;
 import com.sdkwork.im.sdk.generated.api.SpacesApi;
+import com.sdkwork.im.sdk.generated.api.CloudApi;

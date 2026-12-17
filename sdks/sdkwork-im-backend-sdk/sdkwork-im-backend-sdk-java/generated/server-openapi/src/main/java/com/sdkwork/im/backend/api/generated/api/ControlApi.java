@@ -44,15 +44,9 @@ public class ControlApi {
     }
 
     /** Read provider policy history. */
-    public SdkWorkListResponse providerPoliciesList(Integer pageSize, String cursor, Integer page, String q) throws Exception {
-        String query = buildQueryString(List.of(
-            new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
-            new QueryParameterSpec("cursor", cursor, "form", true, false, null),
-            new QueryParameterSpec("page", page, "form", true, false, null),
-            new QueryParameterSpec("q", q, "form", true, false, null)
-        ));
-        Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/control/provider_policies"), query));
-        return client.convertValue(raw, new TypeReference<SdkWorkListResponse>() {});
+    public ProviderPoliciesListResponse providerPoliciesList() throws Exception {
+        Object raw = client.get(ApiPaths.backendPath("/control/provider_policies"));
+        return client.convertValue(raw, new TypeReference<ProviderPoliciesListResponse>() {});
     }
 
     /** Read provider policy diff between two versions. */
@@ -88,16 +82,12 @@ public class ControlApi {
     }
 
     /** Read effective provider bindings. */
-    public SdkWorkListResponse providerBindingsList(String tenantId, Integer pageSize, String cursor, Integer page, String q) throws Exception {
+    public ControlProviderBindingsListResponse providerBindingsList(String tenantId) throws Exception {
         String query = buildQueryString(List.of(
-            new QueryParameterSpec("tenant_id", tenantId, "form", true, false, null),
-            new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
-            new QueryParameterSpec("cursor", cursor, "form", true, false, null),
-            new QueryParameterSpec("page", page, "form", true, false, null),
-            new QueryParameterSpec("q", q, "form", true, false, null)
+            new QueryParameterSpec("tenant_id", tenantId, "form", true, false, null)
         ));
         Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/control/provider_bindings"), query));
-        return client.convertValue(raw, new TypeReference<SdkWorkListResponse>() {});
+        return client.convertValue(raw, new TypeReference<ControlProviderBindingsListResponse>() {});
     }
 
     /** Upsert a provider binding policy. */

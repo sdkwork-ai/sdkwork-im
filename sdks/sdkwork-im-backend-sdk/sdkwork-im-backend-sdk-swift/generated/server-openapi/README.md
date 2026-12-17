@@ -52,6 +52,7 @@ client.setHeader("X-Custom-Header", value: "value")
 - `client.audit` - audit API
 - `client.automation` - automation API
 - `client.control` - control API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -84,6 +85,18 @@ print(result)
 ```swift
 // Read the control-plane protocol governance snapshot.
 let result = try await client.control.protocolGovernanceRetrieve()
+print(result)
+```
+
+### cloud
+
+```swift
+// List tenant applications
+let params: [String: Any] = [
+    "page_size": 1,
+    "cursor": "cursor"
+]
+let result = try await client.cloud.backendApplicationsList(params: params)
 print(result)
 ```
 

@@ -33,14 +33,8 @@ public class ControlApi {
     }
 
     /// Read provider policy history.
-    public func providerPoliciesList(pageSize: Int? = nil, cursor: String? = nil, page: Int? = nil, q: String? = nil) async throws -> SdkWorkListResponse? {
-        let query = buildQueryString([
-            QueryParameterSpec(name: "page_size", value: pageSize, style: "form", explode: true, allowReserved: false, contentType: nil),
-            QueryParameterSpec(name: "cursor", value: cursor, style: "form", explode: true, allowReserved: false, contentType: nil),
-            QueryParameterSpec(name: "page", value: page, style: "form", explode: true, allowReserved: false, contentType: nil),
-            QueryParameterSpec(name: "q", value: q, style: "form", explode: true, allowReserved: false, contentType: nil)
-        ])
-        return try await client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/control/provider_policies"), query), responseType: SdkWorkListResponse.self)
+    public func providerPoliciesList() async throws -> ProviderPoliciesListResponse? {
+        return try await client.get(ApiPaths.backendPath("/control/provider_policies"), responseType: ProviderPoliciesListResponse.self)
     }
 
     /// Read provider policy diff between two versions.
@@ -72,15 +66,11 @@ public class ControlApi {
     }
 
     /// Read effective provider bindings.
-    public func providerBindingsList(tenantId: String? = nil, pageSize: Int? = nil, cursor: String? = nil, page: Int? = nil, q: String? = nil) async throws -> SdkWorkListResponse? {
+    public func providerBindingsList(tenantId: String? = nil) async throws -> ControlProviderBindingsListResponse? {
         let query = buildQueryString([
-            QueryParameterSpec(name: "tenant_id", value: tenantId, style: "form", explode: true, allowReserved: false, contentType: nil),
-            QueryParameterSpec(name: "page_size", value: pageSize, style: "form", explode: true, allowReserved: false, contentType: nil),
-            QueryParameterSpec(name: "cursor", value: cursor, style: "form", explode: true, allowReserved: false, contentType: nil),
-            QueryParameterSpec(name: "page", value: page, style: "form", explode: true, allowReserved: false, contentType: nil),
-            QueryParameterSpec(name: "q", value: q, style: "form", explode: true, allowReserved: false, contentType: nil)
+            QueryParameterSpec(name: "tenant_id", value: tenantId, style: "form", explode: true, allowReserved: false, contentType: nil)
         ])
-        return try await client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/control/provider_bindings"), query), responseType: SdkWorkListResponse.self)
+        return try await client.get(ApiPaths.appendQueryString(ApiPaths.backendPath("/control/provider_bindings"), query), responseType: ControlProviderBindingsListResponse.self)
     }
 
     /// Upsert a provider binding policy.

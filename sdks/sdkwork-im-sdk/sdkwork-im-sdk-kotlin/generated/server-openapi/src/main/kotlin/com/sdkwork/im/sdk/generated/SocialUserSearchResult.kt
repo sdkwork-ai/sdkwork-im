@@ -1,11 +1,11 @@
 package com.sdkwork.im.sdk.generated
 
 data class SocialUserSearchResult(
-    val tenantId: String? = null,
-    val userId: String? = null,
-    val chatId: String? = null,
-    val displayName: String? = null,
-    val relationshipState: String? = null,
+    val tenantId: String,
+    val userId: String,
+    val chatId: String,
+    val displayName: String,
+    val relationshipState: String,
     val avatarUrl: String? = null,
     val email: String? = null,
     val phone: String? = null,

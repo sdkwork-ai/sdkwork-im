@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::api::{PresenceApi, RealtimeApi, CallsApi, SocialApi, ChatApi, SpacesApi};
+use crate::api::{PresenceApi, RealtimeApi, CallsApi, SocialApi, ChatApi, SpacesApi, CloudApi};
 use crate::http::{SdkworkConfig, SdkworkError, SdkworkHttpClient};
 
 #[derive(Clone)]
@@ -66,5 +66,9 @@ impl SdkworkImClient {
 
     pub fn spaces(&self) -> SpacesApi {
             SpacesApi::new(Arc::clone(&self.http))
+        }
+
+    pub fn cloud(&self) -> CloudApi {
+            CloudApi::new(Arc::clone(&self.http))
         }
 }

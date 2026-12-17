@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::api::{OpsApi, AuditApi, AutomationApi, ControlApi};
+use crate::api::{OpsApi, AuditApi, AutomationApi, ControlApi, CloudApi};
 use crate::http::{SdkworkConfig, SdkworkError, SdkworkHttpClient};
 
 #[derive(Clone)]
@@ -52,6 +52,10 @@ impl SdkworkImBackendClient {
 
     pub fn control(&self) -> ControlApi {
             ControlApi::new(Arc::clone(&self.http))
+        }
+
+    pub fn cloud(&self) -> CloudApi {
+            CloudApi::new(Arc::clone(&self.http))
         }
 }
 

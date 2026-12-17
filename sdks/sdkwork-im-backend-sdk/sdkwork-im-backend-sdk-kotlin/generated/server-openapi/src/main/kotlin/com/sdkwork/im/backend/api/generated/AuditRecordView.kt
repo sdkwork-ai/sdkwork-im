@@ -1,17 +1,17 @@
 package com.sdkwork.im.backend.api.generated
 
 data class AuditRecordView(
-    val tenantId: String? = null,
-    val recordId: String? = null,
-    val auditSeq: String? = null,
-    val aggregateType: String? = null,
-    val aggregateId: String? = null,
-    val action: String? = null,
-    val actorId: String? = null,
-    val actorKind: String? = null,
+    val tenantId: String,
+    val recordId: String,
+    val auditSeq: String,
+    val aggregateType: String,
+    val aggregateId: String,
+    val action: String,
+    val actorId: String,
+    val actorKind: String,
     val actorSessionId: String? = null,
     val payload: String? = null,
-    val recordedAt: String? = null,
+    val recordedAt: String,
     val chainPrevHash: String? = null,
-    val chainHash: String? = null
+    val chainHash: String
 )

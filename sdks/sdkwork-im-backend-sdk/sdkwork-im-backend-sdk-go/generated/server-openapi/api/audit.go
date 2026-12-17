@@ -28,9 +28,9 @@ func (a *AuditApi) RecordsCreate(body sdktypes.AuditRecordAnchorRequest) (sdktyp
 }
 
 // List audit records
-func (a *AuditApi) RecordsList(afterAuditSeq *string, pageSize *int) (sdktypes.AuditRecordsListResponse, error) {
+func (a *AuditApi) RecordsList(cursor *string, pageSize *int) (sdktypes.AuditRecordsListResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{
-        {Name: "after_audit_seq", Value: func() interface{} { if afterAuditSeq == nil { return nil }; return *afterAuditSeq }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
     })
     raw, err := a.client.Get(AppendQueryString(BackendApiPath("/audit/records"), query), nil, nil)

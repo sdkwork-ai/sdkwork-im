@@ -11,6 +11,7 @@ type SdkworkImBackendClient struct {
     Audit *api.AuditApi
     Automation *api.AutomationApi
     Control *api.ControlApi
+    Cloud *api.CloudApi
 }
 
 func NewSdkworkImBackendClient(baseURL string) *SdkworkImBackendClient {
@@ -26,6 +27,7 @@ func NewSdkworkImBackendClientWithConfig(config sdkhttp.Config) *SdkworkImBacken
         Audit: api.NewAuditApi(client),
         Automation: api.NewAutomationApi(client),
         Control: api.NewControlApi(client),
+        Cloud: api.NewCloudApi(client),
     }
 }
 

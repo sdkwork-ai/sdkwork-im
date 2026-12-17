@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Optional
 from ..http_client import HttpClient
-from ..models import AcceptFriendRequestRequest, ActivateFriendshipRequest, ApplySharedChannelPolicyRequest, BindDirectChatRequest, BindExternalMemberLinkRequest, BlockUserRequest, CancelFriendRequestRequest, ControlProviderBindingsCreateResponse201, DeclineFriendRequestRequest, EstablishExternalConnectionRequest, MigrateRoutesRequest, NodesActivateResponse, NodesDrainResponse, NodesRoutesMigrateResponse, ProtocolGovernanceRetrieveResponse, ProtocolRegistryRetrieveResponse, ProviderPoliciesPreviewResponse, ProviderPoliciesRollbackResponse, ProviderPolicyRollbackRequest, ProviderRegistryRetrieveResponse, RemoveFriendshipRequest, SdkWorkListResponse, SocialDirectChatsBindingsCreateResponse201, SocialDirectChatsRetrieveResponse, SocialExternalConnectionsCreateResponse201, SocialExternalConnectionsRetrieveResponse, SocialExternalMemberLinksCreateResponse201, SocialExternalMemberLinksRetrieveResponse, SocialFriendRequestsAcceptResponse, SocialFriendRequestsCancelResponse, SocialFriendRequestsCreateResponse201, SocialFriendRequestsDeclineResponse, SocialFriendRequestsListResponse, SocialFriendRequestsRetrieveResponse, SocialFriendshipsCreateResponse201, SocialFriendshipsRemoveResponse, SocialFriendshipsRetrieveResponse, SocialRuntimeClaimPendingSharedChannelSyncTargetedCreateResponse201, SocialRuntimeReclaimStalePendingSharedChannelSyncCreateResponse201, SocialRuntimeReleasePendingSharedChannelSyncTargetedCreateResponse201, SocialRuntimeRepairDerivedSnapshotCreateResponse201, SocialRuntimeRepairSharedChannelSyncCreateResponse201, SocialRuntimeRepublishPendingSharedChannelSyncTargetedCreateResponse201, SocialRuntimeRequeueDeadLetterSharedChannelSyncCreateResponse201, SocialRuntimeRequeueDeadLetterSharedChannelSyncTargetedCreateResponse201, SocialRuntimeTakeoverPendingSharedChannelSyncTargetedCreateResponse201, SocialSharedChannelPoliciesCreateResponse201, SocialSharedChannelPoliciesRetrieveResponse, SocialSharedChannelSyncDeadLetterTargetedRequeueRequest, SocialSharedChannelSyncPendingTargetedClaimRequest, SocialSharedChannelSyncPendingTargetedReleaseRequest, SocialSharedChannelSyncPendingTargetedTakeoverRequest, SocialSharedChannelSyncTargetedRepublishRequest, SocialUserBlocksCreateResponse201, SocialUserBlocksRetrieveResponse, SubmitFriendRequestRequest, UpsertProviderBindingPolicyRequest
+from ..models import AcceptFriendRequestRequest, ActivateFriendshipRequest, ApplySharedChannelPolicyRequest, BindDirectChatRequest, BindExternalMemberLinkRequest, BlockUserRequest, CancelFriendRequestRequest, ControlProviderBindingsCreateResponse201, ControlProviderBindingsListResponse, DeclineFriendRequestRequest, EstablishExternalConnectionRequest, MigrateRoutesRequest, NodesActivateResponse, NodesDrainResponse, NodesRoutesMigrateResponse, ProtocolGovernanceRetrieveResponse, ProtocolRegistryRetrieveResponse, ProviderPoliciesListResponse, ProviderPoliciesPreviewResponse, ProviderPoliciesRollbackResponse, ProviderPolicyRollbackRequest, ProviderRegistryRetrieveResponse, RemoveFriendshipRequest, SdkWorkListResponse, SocialDirectChatsBindingsCreateResponse201, SocialDirectChatsRetrieveResponse, SocialExternalConnectionsCreateResponse201, SocialExternalConnectionsRetrieveResponse, SocialExternalMemberLinksCreateResponse201, SocialExternalMemberLinksRetrieveResponse, SocialFriendRequestsAcceptResponse, SocialFriendRequestsCancelResponse, SocialFriendRequestsCreateResponse201, SocialFriendRequestsDeclineResponse, SocialFriendRequestsListResponse, SocialFriendRequestsRetrieveResponse, SocialFriendshipsCreateResponse201, SocialFriendshipsRemoveResponse, SocialFriendshipsRetrieveResponse, SocialRuntimeClaimPendingSharedChannelSyncTargetedCreateResponse201, SocialRuntimeReclaimStalePendingSharedChannelSyncCreateResponse201, SocialRuntimeReleasePendingSharedChannelSyncTargetedCreateResponse201, SocialRuntimeRepairDerivedSnapshotCreateResponse201, SocialRuntimeRepairSharedChannelSyncCreateResponse201, SocialRuntimeRepublishPendingSharedChannelSyncTargetedCreateResponse201, SocialRuntimeRequeueDeadLetterSharedChannelSyncCreateResponse201, SocialRuntimeRequeueDeadLetterSharedChannelSyncTargetedCreateResponse201, SocialRuntimeTakeoverPendingSharedChannelSyncTargetedCreateResponse201, SocialSharedChannelPoliciesCreateResponse201, SocialSharedChannelPoliciesRetrieveResponse, SocialSharedChannelSyncDeadLetterTargetedRequeueRequest, SocialSharedChannelSyncPendingTargetedClaimRequest, SocialSharedChannelSyncPendingTargetedReleaseRequest, SocialSharedChannelSyncPendingTargetedTakeoverRequest, SocialSharedChannelSyncTargetedRepublishRequest, SocialUserBlocksCreateResponse201, SocialUserBlocksRetrieveResponse, SubmitFriendRequestRequest, UpsertProviderBindingPolicyRequest
 
 def _append_query_string(path: str, raw_query_string: str) -> str:
     query = raw_query_string.lstrip('?')
@@ -255,15 +255,9 @@ class ControlProviderPoliciesApi:
         self.diff = ControlProviderPoliciesDiffApi(client)
 
 
-    def list(self, page_size: Optional[int] = None, cursor: Optional[str] = None, page: Optional[int] = None, q: Optional[str] = None) -> SdkWorkListResponse:
+    def list(self) -> ProviderPoliciesListResponse:
         """Read provider policy history."""
-        query = build_query_string([
-            {'name': 'page_size', 'value': page_size, 'style': 'form', 'explode': True, 'allow_reserved': False},
-            {'name': 'cursor', 'value': cursor, 'style': 'form', 'explode': True, 'allow_reserved': False},
-            {'name': 'page', 'value': page, 'style': 'form', 'explode': True, 'allow_reserved': False},
-            {'name': 'q', 'value': q, 'style': 'form', 'explode': True, 'allow_reserved': False},
-        ])
-        return self._client.get(_append_query_string(f"/backend/v3/api/control/provider_policies", query))
+        return self._client.get(f"/backend/v3/api/control/provider_policies")
 
     def preview(self, body: UpsertProviderBindingPolicyRequest) -> ProviderPoliciesPreviewResponse:
         """Preview the effective provider policy result before commit."""
@@ -310,14 +304,10 @@ class ControlProviderBindingsApi:
         self._client = client
 
 
-    def list(self, tenant_id: Optional[str] = None, page_size: Optional[int] = None, cursor: Optional[str] = None, page: Optional[int] = None, q: Optional[str] = None) -> SdkWorkListResponse:
+    def list(self, tenant_id: Optional[str] = None) -> ControlProviderBindingsListResponse:
         """Read effective provider bindings."""
         query = build_query_string([
             {'name': 'tenant_id', 'value': tenant_id, 'style': 'form', 'explode': True, 'allow_reserved': False},
-            {'name': 'page_size', 'value': page_size, 'style': 'form', 'explode': True, 'allow_reserved': False},
-            {'name': 'cursor', 'value': cursor, 'style': 'form', 'explode': True, 'allow_reserved': False},
-            {'name': 'page', 'value': page, 'style': 'form', 'explode': True, 'allow_reserved': False},
-            {'name': 'q', 'value': q, 'style': 'form', 'explode': True, 'allow_reserved': False},
         ])
         return self._client.get(_append_query_string(f"/backend/v3/api/control/provider_bindings", query))
 

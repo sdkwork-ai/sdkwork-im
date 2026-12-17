@@ -19,7 +19,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = SdkworkImClient::new(SdkworkConfig::new("http://127.0.0.1:18089"))?;
     client.set_api_key("your-api-key");
 
-    let result = client.presence().me_retrieve().await?;
+    let result = client.cloud().client_me_retrieve().await?;
     println!("{result:?}");
     Ok(())
 }
@@ -65,6 +65,7 @@ client.set_header("X-Custom-Header", "value");
 - `client.social()` - social API
 - `client.chat()` - chat API
 - `client.spaces()` - spaces API
+- `client.cloud()` - cloud API
 
 ## Usage Examples
 
@@ -131,6 +132,14 @@ let result = client.spaces().list(Some(&query)).await?;
 println!("{result:?}");
 ```
 
+### cloud
+
+```rust
+// Retrieve the current application user
+let result = client.cloud().client_me_retrieve().await?;
+println!("{result:?}");
+```
+
 ## Error Handling
 
 ```rust
@@ -140,7 +149,7 @@ use im_sdk_generated::{SdkworkImClient, SdkworkConfig};
 let client = SdkworkImClient::new(SdkworkConfig::new("http://127.0.0.1:18089"))?;
 
 let outcome: Result<(), _> = async {
-    client.presence().me_retrieve().await?;
+    client.cloud().client_me_retrieve().await?;
     Ok(())
 }.await;
 

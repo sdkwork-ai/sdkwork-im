@@ -22,9 +22,9 @@ class AuditApi {
   }
 
   /// List audit records
-  Future<AuditRecordsListResponse?> recordsList([String? afterAuditSeq, int? pageSize]) async {
+  Future<AuditRecordsListResponse?> recordsList([String? cursor, int? pageSize]) async {
     final query = buildQueryString([
-      QueryParameterSpec('after_audit_seq', afterAuditSeq, 'form', true, false, null),
+      QueryParameterSpec('cursor', cursor, 'form', true, false, null),
       QueryParameterSpec('page_size', pageSize, 'form', true, false, null)
     ]);
     final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.backendPath('/audit/records'), query));

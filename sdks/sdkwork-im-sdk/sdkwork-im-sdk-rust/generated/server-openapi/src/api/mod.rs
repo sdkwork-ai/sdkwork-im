@@ -12,3 +12,5 @@ pub mod chat;
 pub use chat::ChatApi;
 pub mod spaces;
 pub use spaces::SpacesApi;
+pub mod cloud;
+pub use cloud::CloudApi;

@@ -1,11 +1,11 @@
 package com.sdkwork.im.sdk.generated
 
 data class SharedChannelLinkSyncRequest(
-    val conversationId: String? = null,
-    val sharedChannelPolicyId: String? = null,
-    val externalConnectionId: String? = null,
-    val localActorId: String? = null,
-    val localActorKind: String? = null,
-    val externalMemberId: String? = null,
+    val conversationId: String,
+    val sharedChannelPolicyId: String,
+    val externalConnectionId: String,
+    val localActorId: String,
+    val localActorKind: String,
+    val externalMemberId: String,
     val requestKey: String? = null
 )

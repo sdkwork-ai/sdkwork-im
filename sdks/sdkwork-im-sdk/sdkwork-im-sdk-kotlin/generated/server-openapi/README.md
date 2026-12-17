@@ -30,7 +30,7 @@ fun main() = runBlocking {
     client.setApiKey("your-api-key")
 
     // Use the SDK
-    val result = client.presence.meRetrieve()
+    val result = client.cloud.clientMeRetrieve()
     println(result)
 }
 ```
@@ -77,6 +77,7 @@ val client = SdkworkImClient(config)
 - `client.social` - social API
 - `client.chat` - chat API
 - `client.spaces` - spaces API
+- `client.cloud` - cloud API
 
 ## Usage Examples
 
@@ -141,6 +142,14 @@ val result = client.spaces.list(params)
 println(result)
 ```
 
+### cloud
+
+```kotlin
+// Retrieve the current application user
+val result = client.cloud.clientMeRetrieve()
+println(result)
+```
+
 ## Error Handling
 
 ```kotlin
@@ -148,7 +157,7 @@ import kotlinx.coroutines.runBlocking
 
 fun main() = runBlocking {
     try {
-        val result = client.presence.meRetrieve()
+        val result = client.cloud.clientMeRetrieve()
         println(result)
     } catch (e: Exception) {
         println("Error: ${e.message}")
