@@ -1309,6 +1309,23 @@ public struct CloudUsageSummary: Codable {
     }
 }
 
+public struct CloudCredentialRotation: Codable {
+    public let accepted: Bool?
+    public let resourceId: String?
+    public let status: String?
+    public let credential: CloudCredential?
+    public let secret: String?
+
+
+    public init(accepted: Bool? = nil, resourceId: String? = nil, status: String? = nil, credential: CloudCredential? = nil, secret: String? = nil) {
+        self.accepted = accepted
+        self.resourceId = resourceId
+        self.status = status
+        self.credential = credential
+        self.secret = secret
+    }
+}
+
 public struct SdkWorkResourceData: Codable {
     public let item: [String: Any]?
 

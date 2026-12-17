@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::api::paths::backend_path;
 use crate::api::paths::append_query_string;
 use crate::http::{SdkworkError, SdkworkHttpClient};
-use crate::models::{CloudApplication, CloudCreateApplicationRequest, CloudCreateCredentialRequest, CloudCreateUserRequest, CloudCredentialSecret, CloudUpdateApplicationRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser};
+use crate::models::{CloudApplication, CloudCreateApplicationRequest, CloudCreateCredentialRequest, CloudCreateUserRequest, CloudCredentialRotation, CloudCredentialSecret, CloudUpdateApplicationRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser};
 
 #[derive(Clone)]
 pub struct CloudApi {
@@ -68,7 +68,7 @@ impl CloudApi {
     }
 
     /// Rotate an environment credential
-    pub async fn backend_credentials_rotate(&self, application_id: &str, environment: &str, credential_id: &str) -> Result<serde_json::Value, SdkworkError> {
+    pub async fn backend_credentials_rotate(&self, application_id: &str, environment: &str, credential_id: &str) -> Result<CloudCredentialRotation, SdkworkError> {
         let path = backend_path(&format!("/admin/cloud/applications/{}/environments/{}/credentials/{}/rotate", serialize_path_parameter(application_id, PathParameterSpec::new("applicationId", "simple", false)), serialize_path_parameter(environment, PathParameterSpec::new("environment", "simple", false)), serialize_path_parameter(credential_id, PathParameterSpec::new("credentialId", "simple", false))));
         self.client.post(&path, Option::<&serde_json::Value>::None, None, None, None).await
     }

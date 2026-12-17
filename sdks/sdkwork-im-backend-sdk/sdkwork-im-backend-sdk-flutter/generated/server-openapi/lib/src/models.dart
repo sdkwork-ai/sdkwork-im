@@ -4733,6 +4733,60 @@ class CloudUsageSummary {
   }
 }
 
+class CloudCredentialRotation {
+  final bool accepted;
+  final String? resourceId;
+  final String? status;
+  final CloudCredential credential;
+  final String secret;
+
+  CloudCredentialRotation({
+    required this.accepted,
+    this.resourceId,
+    this.status,
+    required this.credential,
+    required this.secret
+  });
+
+  factory CloudCredentialRotation.fromJson(Map<String, dynamic> json) {
+    return CloudCredentialRotation(
+      accepted: (() {
+        final value = json['accepted'];
+        if (value is! bool) {
+          throw FormatException('CloudCredentialRotation.accepted is required');
+        }
+        return value;
+      })(),
+      resourceId: json['resourceId']?.toString(),
+      status: json['status']?.toString(),
+      credential: (() {
+        final map = _sdkworkAsMap(json['credential']);
+        if (map == null) {
+          throw FormatException('CloudCredentialRotation.credential is required');
+        }
+        return CloudCredential.fromJson(map);
+      })(),
+      secret: (() {
+        final value = json['secret']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCredentialRotation.secret is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'accepted': accepted,
+      'resourceId': resourceId,
+      'status': status,
+      'credential': credential.toJson(),
+      'secret': secret,
+    };
+  }
+}
+
 class SdkWorkResourceData {
   final Map<String, dynamic> item;
 
@@ -7543,13 +7597,7 @@ class CloudBackendCredentialsRotateResponse {
         }
         return value;
       })(),
-      data: (() {
-        final map = _sdkworkAsMap(json['data']);
-        if (map == null) {
-          throw FormatException('CloudBackendCredentialsRotateResponse.data is required');
-        }
-        return map;
-      })(),
+      data: json['data'],
       traceId: (() {
         final value = json['traceId']?.toString();
         if (value == null) {

@@ -1,7 +1,7 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CloudApplication, CloudCreateApplicationRequest, CloudCreateCredentialRequest, CloudCreateUserRequest, CloudCredential, CloudCredentialSecret, CloudEnvironment, CloudUpdateApplicationRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser, PageInfo } from '../types';
+import type { CloudApplication, CloudCreateApplicationRequest, CloudCreateCredentialRequest, CloudCreateUserRequest, CloudCredential, CloudCredentialRotation, CloudCredentialSecret, CloudEnvironment, CloudUpdateApplicationRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser, PageInfo } from '../types';
 
 
 export interface CloudCloudBackendUsageRetrieveParams {
@@ -89,8 +89,8 @@ export class CloudCloudBackendCredentialsApi {
   }
 
 /** Rotate an environment credential */
-  async rotate(applicationId: string, environment: string, credentialId: string, requestOptions?: ApiRequestOptions): Promise<{ accepted: true; resourceId?: string; status?: string; }> {
-    return this.client.request<{ accepted: true; resourceId?: string; status?: string; }>(backendApiPath(`/admin/cloud/applications/${serializePathParameter(applicationId, { name: 'applicationId', style: 'simple', explode: false })}/environments/${serializePathParameter(environment, { name: 'environment', style: 'simple', explode: false })}/credentials/${serializePathParameter(credentialId, { name: 'credentialId', style: 'simple', explode: false })}/rotate`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'command' });
+  async rotate(applicationId: string, environment: string, credentialId: string, requestOptions?: ApiRequestOptions): Promise<CloudCredentialRotation> {
+    return this.client.request<CloudCredentialRotation>(backendApiPath(`/admin/cloud/applications/${serializePathParameter(applicationId, { name: 'applicationId', style: 'simple', explode: false })}/environments/${serializePathParameter(environment, { name: 'environment', style: 'simple', explode: false })}/credentials/${serializePathParameter(credentialId, { name: 'credentialId', style: 'simple', explode: false })}/rotate`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'command' });
   }
 }
 

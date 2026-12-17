@@ -186,6 +186,8 @@ pub mod cloud_usage_metric;
 pub use cloud_usage_metric::CloudUsageMetric;
 pub mod cloud_usage_summary;
 pub use cloud_usage_summary::CloudUsageSummary;
+pub mod cloud_credential_rotation;
+pub use cloud_credential_rotation::CloudCredentialRotation;
 pub mod sdk_work_resource_data;
 pub use sdk_work_resource_data::SdkWorkResourceData;
 pub mod sdk_work_command_data;

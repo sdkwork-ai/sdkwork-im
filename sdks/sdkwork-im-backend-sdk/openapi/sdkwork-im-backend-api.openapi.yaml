@@ -4850,18 +4850,7 @@ paths:
                       - data
                     properties:
                       data:
-                        type: object
-                        additionalProperties: false
-                        required:
-                          - accepted
-                        properties:
-                          accepted:
-                            type: boolean
-                            const: true
-                          resourceId:
-                            type: string
-                          status:
-                            type: string
+                        $ref: '#/components/schemas/CloudCredentialRotation'
         '400':
           description: HTTP 400 problem
           content:
@@ -7269,5 +7258,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CloudUsageMetric'
+    CloudCredentialRotation:
+      type: object
+      additionalProperties: false
+      required:
+        - accepted
+        - credential
+        - secret
+      properties:
+        accepted:
+          type: boolean
+          const: true
+        resourceId:
+          type: string
+        status:
+          type: string
+        credential:
+          $ref: '#/components/schemas/CloudCredential'
+        secret:
+          type: string
 x-sdkwork-owner: sdkwork-im
 x-sdkwork-api-authority: sdkwork-im.backend

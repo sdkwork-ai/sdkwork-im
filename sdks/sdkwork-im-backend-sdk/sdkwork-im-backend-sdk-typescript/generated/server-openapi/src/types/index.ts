@@ -94,6 +94,7 @@ export type { CloudUpdateUserRequest } from './cloud-update-user-request';
 export type { CloudUser } from './cloud-user';
 export type { CloudUsageMetric } from './cloud-usage-metric';
 export type { CloudUsageSummary } from './cloud-usage-summary';
+export type { CloudCredentialRotation } from './cloud-credential-rotation';
 export type { SdkWorkResourceData } from './sdk-work-resource-data';
 export type { SdkWorkCommandData } from './sdk-work-command-data';
 export type { SdkWorkResourceResponse } from './sdk-work-resource-response';
