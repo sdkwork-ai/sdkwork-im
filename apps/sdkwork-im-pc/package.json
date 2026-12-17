@@ -88,6 +88,7 @@
     "@sdkwork/im-app-sdk": "workspace:*",
     "@sdkwork/im-backend-sdk": "workspace:*",
     "@sdkwork/im-console-communications": "workspace:*",
+    "@sdkwork/im-console-cloud": "workspace:*",
     "@sdkwork/im-console-core": "workspace:*",
     "@sdkwork/im-console-dashboard": "workspace:*",
     "@sdkwork/im-console-integrations": "workspace:*",

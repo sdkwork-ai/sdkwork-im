@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { 
   LayoutDashboard, Users, MessageSquare, Shield, 
   Search, Bell, LogOut, ChartBar,
-  ShieldCheck, FileText, Store, Package
+  ShieldCheck, FileText, Store, Package, CloudCog
 } from 'lucide-react';
 import { cn, ConsoleContractEmptyState } from '@sdkwork/im-pc-commons';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
@@ -14,6 +14,7 @@ const CONSOLE_MODULE_UNAVAILABLE_TITLE = '控制台模块暂未开放';
 type ConsolePage =
   | 'analytics'
   | 'announcements'
+  | 'cloud'
   | 'dashboard'
   | 'groups'
   | 'integrations'
@@ -47,6 +48,7 @@ export const ConsoleLayout: React.FC<ConsoleLayoutProps> = ({ onSwitchToClient, 
 
   const navItems = useMemo(() => ([
     { id: 'dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard', path: '/console/dashboard' },
+    { id: 'cloud', icon: CloudCog, labelKey: 'nav.cloud', path: '/console/cloud' },
     { id: 'users', icon: Users, labelKey: 'nav.users', path: '/console/users' },
     { id: 'roles', icon: ShieldCheck, labelKey: 'nav.roles', path: '/console/roles' },
     { id: 'groups', icon: MessageSquare, labelKey: 'nav.groups', path: '/console/groups' },
@@ -148,6 +150,7 @@ export const ConsoleLayout: React.FC<ConsoleLayoutProps> = ({ onSwitchToClient, 
             <Routes>
               <Route path="/" element={<Navigate to="/console/dashboard" replace />} />
               <Route path="dashboard" element={routes.dashboard ?? renderMissingConsoleRoute(CONSOLE_MODULE_UNAVAILABLE_TITLE)} />
+              <Route path="cloud" element={routes.cloud ?? renderMissingConsoleRoute(CONSOLE_MODULE_UNAVAILABLE_TITLE)} />
               <Route path="users" element={routes.users ?? renderMissingConsoleRoute(CONSOLE_MODULE_UNAVAILABLE_TITLE)} />
               <Route path="roles" element={routes.roles ?? renderMissingConsoleRoute(CONSOLE_MODULE_UNAVAILABLE_TITLE)} />
               <Route path="groups" element={routes.groups ?? renderMissingConsoleRoute(CONSOLE_MODULE_UNAVAILABLE_TITLE)} />

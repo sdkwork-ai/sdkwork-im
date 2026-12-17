@@ -16,6 +16,9 @@ const AdminLayout = lazy(() =>
 const ConsoleDashboard = lazy(() =>
   import('@sdkwork/im-console-dashboard').then((module) => ({ default: module.ConsoleDashboard })),
 );
+const ConsoleCloud = lazy(() =>
+  import('@sdkwork/im-console-cloud').then((module) => ({ default: module.ConsoleCloud })),
+);
 const TenantUsers = lazy(() =>
   import('@sdkwork/im-console-users').then((module) => ({ default: module.TenantUsers })),
 );
@@ -85,6 +88,7 @@ function ConsoleApp() {
   const routes = useMemo(() => ({
     analytics: <ConsoleAnalytics />,
     announcements: <ConsoleAnnouncements />,
+    cloud: <ConsoleCloud />,
     dashboard: <ConsoleDashboard />,
     groups: <ConsoleGroups />,
     integrations: <ConsoleIntegrations />,

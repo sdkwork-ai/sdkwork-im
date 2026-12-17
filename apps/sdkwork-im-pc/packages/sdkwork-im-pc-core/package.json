@@ -185,6 +185,7 @@
     "@sdkwork/iam-contracts": "workspace:*",
     "@sdkwork/iam-credential-entry": "workspace:*",
     "@sdkwork/im-app-sdk": "workspace:*",
+    "@sdkwork/im-backend-sdk": "workspace:*",
     "@sdkwork/im-pc-commons": "workspace:*",
     "@sdkwork/im-sdk": "workspace:*",
     "@sdkwork/knowledgebase-app-sdk": "workspace:*",

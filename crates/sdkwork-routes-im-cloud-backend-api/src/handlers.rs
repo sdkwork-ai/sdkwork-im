@@ -86,6 +86,20 @@ impl CommandResponse {
     }
 }
 
+/// Credential rotation is a command that also returns the one-time plaintext
+/// of the newly created replacement credential.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CredentialRotationResponse {
+    accepted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resource_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status: Option<String>,
+    credential: CredentialView,
+    secret: String,
+}
+
 fn finish_item<T: Serialize>(ctx: &WebRequestContext, result: Result<T, CloudError>) -> Response {
     finish_api_json(
         ctx,
@@ -341,7 +355,7 @@ async fn rotate_credential(
     Extension(auth): Extension<AppContext>,
     path: Result<Path<(String, String, String)>, PathRejection>,
 ) -> Response {
-    let result: Result<CommandResponse, CloudError> = async {
+    let result: Result<CredentialRotationResponse, CloudError> = async {
         let admin = admin_scope(&auth)?;
         let Path((application_id, environment, credential_id)) = path.map_err(|_| invalid_path())?;
         let actor = auth.user_id.clone();
@@ -356,10 +370,14 @@ async fn rotate_credential(
             )
         })
         .await?;
-        Ok(CommandResponse::accepted(
-            Some(rotated.credential.credential_id),
-            "rotated",
-        ))
+        let resource_id = rotated.credential.credential_id.clone();
+        Ok(CredentialRotationResponse {
+            accepted: true,
+            resource_id: Some(resource_id),
+            status: Some("rotated".to_owned()),
+            credential: rotated.credential,
+            secret: rotated.secret,
+        })
     }
     .await;
     finish_api_json(&ctx, result.map_err(problem))

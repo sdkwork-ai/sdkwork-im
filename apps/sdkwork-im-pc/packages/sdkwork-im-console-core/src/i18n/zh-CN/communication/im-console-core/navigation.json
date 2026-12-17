@@ -16,6 +16,7 @@
     "coreManagement": "核心管理",
     "switchToClient": "切换到客户端",
     "brandTitle": "Sdkwork IM Console",
-    "brandSubtitle": "租户管理台"
+    "brandSubtitle": "租户管理台",
+    "cloud": "IM 云"
   }
 }

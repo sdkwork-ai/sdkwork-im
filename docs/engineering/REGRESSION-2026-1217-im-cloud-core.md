@@ -111,6 +111,38 @@ Local database used by tests: `config/host/postgres.env` values (PostgreSQL
 127.0.0.1:5432, `sdkwork_ai_dev`); tests use random tenant ids and the 0013
 migration is idempotent.
 
+## Console And Deployment Follow-up (2026-12-17, round 2)
+
+- Added `@sdkwork/im-console-cloud`, a console feature package using the
+  generated `@sdkwork/im-backend-sdk` through
+  `getImBackendSdkClientWithSession` (`@sdkwork/im-pc-core`). The page manages
+  applications, environments, credentials (create/rotate/revoke with a
+  one-time secret banner), application users, and usage.
+- Registered the page in `ConsoleLayout` navigation as `/console/cloud`
+  (`nav.cloud` zh-CN/en-US) and in `src/bootstrap/routes.tsx`.
+- `POST /backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials/{credentialId}/rotate`
+  now returns the one-time new secret together with `accepted`, `resourceId`,
+  `status`, and `credential` (new OpenAPI schema `CloudCredentialRotation`,
+  backend SDK regenerated).
+- `deployments/kubernetes/cloud/configmaps-and-secrets.yaml` sets
+  `SDKWORK_DATABASE_AUTO_MIGRATE: "true"` in the shared database secret so the
+  baseline-plus-migrations IM database lifecycle applies migration 0013 when
+  the process installs its shared pool.
+- PC lint was run with `pnpm --dir apps/sdkwork-im-pc lint`; the new
+  console-cloud and SDK-client files report no type errors. The PC-wide
+  typecheck still fails only on pre-existing sibling-repo type errors.
+- Passing gates after the follow-up: `test:component-spec-consistency`,
+  `test:sdkwork-workspace-structure-standard`, `test:kubernetes-release-materializer`,
+  `test:cloud-image-build-contract`, `test:deployment-security-posture`,
+  `test:cloud-runtime-env-contract`, `test:single-http-ingress`.
+
+Still failing from the baseline / environment (unrelated):
+`test:commercial-deployment-contract` (standalone.production env alias assertion),
+`test:sdkwork-im-pc-sdk-integration` and `test:database-naming-standard`
+(@sdkwork/iam-app-sdk Vite facade resolution),
+`test:sdkwork-im-pc-architecture-standard` (pre-existing `@sdkwork/course-pc-console`
+hoist in the app root).
+
 ## Known Issues Not Caused by This Change
 
 The following were already failing before the refactor and remain open:

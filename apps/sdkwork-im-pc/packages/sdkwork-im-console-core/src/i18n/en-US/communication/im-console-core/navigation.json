@@ -16,6 +16,7 @@
     "coreManagement": "Core Management",
     "switchToClient": "Switch to Client",
     "brandTitle": "Sdkwork IM Console",
-    "brandSubtitle": "Tenant Console"
+    "brandSubtitle": "Tenant Console",
+    "cloud": "IM Cloud"
   }
 }
