@@ -72,6 +72,7 @@ or `changelogs/`.
 
 ## Guides And Public Reference
 
+- [IM Cloud developer quickstart](guides/im-cloud-quickstart.md)
 - [Public documentation site](sites/README.md)
 - [Operations manual](operations/OPERATIONS_MANUAL.md)
 - [Disaster recovery](operations/DISASTER_RECOVERY.md)

@@ -54,4 +54,8 @@ entries:
     type: prd
     title: SDKWORK IM Cloud PRD V1.1
     status: active
+  - path: docs/guides/im-cloud-quickstart.md
+    type: guide
+    title: IM Cloud Developer Quickstart
+    status: active
 domains: []
