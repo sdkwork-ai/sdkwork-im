@@ -1,0 +1,2126 @@
+//! Application-scoped conversations, membership, messages, read cursors, and
+//! per-user sync events.
+
+use chrono::{DateTime, Duration, Utc};
+use postgres::GenericClient;
+use serde_json::{Value, json};
+
+use crate::application::{
+    normalize_limit, normalize_name, normalize_object, normalize_optional_text, normalize_token,
+};
+use crate::db::{
+    CloudService, decode_conversation_cursor, decode_id_cursor, encode_cursor, new_id,
+    validate_app_scope, validate_user_scope,
+};
+use crate::error::CloudError;
+use crate::model::{
+    AddMembersRequest, AppScope, ConversationCursor, ConversationMemberView, ConversationPageView,
+    ConversationPreferencesRequest, ConversationPreferencesView, ConversationView,
+    CreateGroupConversationRequest, CursorPage, MarkReadRequest, MessagePageView, MessageView,
+    PageInfo, ReadCursorView, SendMessageRequest, SyncEventPageView, SyncEventView,
+    TransferOwnerRequest, UpdateConversationRequest, UpdateMemberRequest, UserScope,
+};
+use sdkwork_utils_rust::sha256_hash;
+
+const CONVERSATION_COLUMNS: &str = "c.conversation_id, c.conversation_type, c.name, \
+    c.avatar_url, c.announcement, c.owner_user_id, c.member_count, c.max_members, c.status, \
+    c.last_message_id, c.last_message_seq, c.last_message_at, c.last_message_summary, \
+    c.created_at, c.updated_at";
+
+const MESSAGE_COLUMNS: &str = "conversation_id, message_seq, message_id, sender_kind, \
+    sender_user_id, client_msg_id, message_type, payload_json, reply_to_message_id, status, \
+    created_at, updated_at, edited_at, recalled_at";
+
+const MEMBER_COLUMNS: &str = "conversation_id, user_id, role, state, nickname, muted_until, \
+    joined_at";
+
+const MAX_MESSAGE_PAYLOAD_BYTES: usize = 256 * 1024;
+const MAX_GROUP_MEMBERS: i64 = 100_000;
+const DEFAULT_GROUP_MAX_MEMBERS: i64 = 500;
+const MESSAGE_RECALL_WINDOW_SECONDS: i64 = 24 * 60 * 60;
+
+impl CloudService {
+    // -- conversations ----------------------------------------------------
+
+    pub fn create_direct_conversation_sync(
+        &self,
+        user: &UserScope,
+        peer_user_id: &str,
+    ) -> Result<ConversationView, CloudError> {
+        validate_user_scope(user)?;
+        let peer = self.get_user_ref(&user.app, peer_user_id)?;
+        if peer.status != "active" {
+            return Err(CloudError::forbidden("the peer application user is not active"));
+        }
+        if peer.user_id == user.user_id {
+            return Err(CloudError::bad_request(
+                "a direct conversation requires two different users",
+            ));
+        }
+        let (first, second) = if user.user_id <= peer.user_id {
+            (user.user_id.as_str(), peer.user_id.as_str())
+        } else {
+            (peer.user_id.as_str(), user.user_id.as_str())
+        };
+        let direct_key = sha256_hash(format!("{first}\u{1f}{second}").as_bytes());
+        let app = &user.app;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let existing: Option<(String, String)> = tx
+            .query_opt(
+                "SELECT conversation_id, status FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND direct_key = $5 FOR UPDATE",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &direct_key,
+                ],
+            )?
+            .map(|row| (row.get(0), row.get(1)));
+        let conversation_id = match existing {
+            Some((conversation_id, status)) => {
+                if status != "active" {
+                    return Err(CloudError::conflict(
+                        "the direct conversation has been dissolved and cannot be reopened",
+                    ));
+                }
+                for member in [user.user_id.as_str(), peer.user_id.as_str()] {
+                    tx.execute(
+                        "INSERT INTO im_cloud_conversation_members \
+                         (tenant_id, organization_id, application_id, environment, conversation_id, \
+                          user_id, role, state, joined_at) \
+                         VALUES ($1, $2, $3, $4, $5, $6, 'member', 'joined', NOW()) \
+                         ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                                      conversation_id, user_id) \
+                         DO UPDATE SET state = 'joined', updated_at = NOW(), \
+                             joined_at = COALESCE(im_cloud_conversation_members.joined_at, NOW())",
+                        &[
+                            &app.tenant_id,
+                            &app.organization_id,
+                            &app.application_id,
+                            &app.environment,
+                            &conversation_id,
+                            &member,
+                        ],
+                    )?;
+                    tx.execute(
+                        "INSERT INTO im_cloud_read_cursors \
+                         (tenant_id, organization_id, application_id, environment, conversation_id, \
+                          user_id) \
+                         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+                        &[
+                            &app.tenant_id,
+                            &app.organization_id,
+                            &app.application_id,
+                            &app.environment,
+                            &conversation_id,
+                            &member,
+                        ],
+                    )?;
+                }
+                tx.execute(
+                    "UPDATE im_cloud_conversations SET member_count = 2, updated_at = NOW() \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND conversation_id = $5",
+                    &[
+                        &app.tenant_id,
+                        &app.organization_id,
+                        &app.application_id,
+                        &app.environment,
+                        &conversation_id,
+                    ],
+                )?;
+                conversation_id
+            }
+            None => {
+                let conversation_id = new_id("imconv", 24);
+                tx.execute(
+                    "INSERT INTO im_cloud_conversations \
+                     (tenant_id, organization_id, application_id, environment, conversation_id, \
+                      conversation_type, name, member_count, max_members, status, direct_key, \
+                      created_by) \
+                     VALUES ($1, $2, $3, $4, $5, 'direct', '', 2, 2, 'active', $6, $7)",
+                    &[
+                        &app.tenant_id,
+                        &app.organization_id,
+                        &app.application_id,
+                        &app.environment,
+                        &conversation_id,
+                        &direct_key,
+                        &user.user_id,
+                    ],
+                )?;
+                tx.execute(
+                    "INSERT INTO im_cloud_conversation_counters \
+                     (tenant_id, organization_id, application_id, environment, conversation_id) \
+                     VALUES ($1, $2, $3, $4, $5)",
+                    &[
+                        &app.tenant_id,
+                        &app.organization_id,
+                        &app.application_id,
+                        &app.environment,
+                        &conversation_id,
+                    ],
+                )?;
+                for member in [user.user_id.as_str(), peer.user_id.as_str()] {
+                    tx.execute(
+                        "INSERT INTO im_cloud_conversation_members \
+                         (tenant_id, organization_id, application_id, environment, conversation_id, \
+                          user_id, role, state, joined_at) \
+                         VALUES ($1, $2, $3, $4, $5, $6, 'member', 'joined', NOW())",
+                        &[
+                            &app.tenant_id,
+                            &app.organization_id,
+                            &app.application_id,
+                            &app.environment,
+                            &conversation_id,
+                            &member,
+                        ],
+                    )?;
+                    tx.execute(
+                        "INSERT INTO im_cloud_read_cursors \
+                         (tenant_id, organization_id, application_id, environment, conversation_id, \
+                          user_id) \
+                         VALUES ($1, $2, $3, $4, $5, $6)",
+                        &[
+                            &app.tenant_id,
+                            &app.organization_id,
+                            &app.application_id,
+                            &app.environment,
+                            &conversation_id,
+                            &member,
+                        ],
+                    )?;
+                }
+                conversation_id
+            }
+        };
+        tx.commit()?;
+        self.get_conversation_sync(user, &conversation_id)
+    }
+
+    pub fn create_group_conversation_sync(
+        &self,
+        creator: &UserScope,
+        request: &CreateGroupConversationRequest,
+        allow_owner_override: bool,
+    ) -> Result<ConversationView, CloudError> {
+        validate_user_scope(creator)?;
+        let name = normalize_name(&request.name, 128, "group name")?;
+        let avatar_url =
+            normalize_optional_text(request.avatar_url.as_deref(), 2048, "avatar URL")?;
+        let max_members = request.max_members.unwrap_or(DEFAULT_GROUP_MAX_MEMBERS);
+        if !(2..=MAX_GROUP_MEMBERS).contains(&max_members) {
+            return Err(CloudError::bad_request(format!(
+                "maxMembers must be between 2 and {MAX_GROUP_MEMBERS}"
+            )));
+        }
+        let owner_user_id = match request.owner_user_id.as_deref() {
+            Some(value) if allow_owner_override => value.trim().to_owned(),
+            Some(value) if value.trim() != creator.user_id => {
+                return Err(CloudError::forbidden(
+                    "a client can only create groups owned by itself",
+                ));
+            }
+            _ => creator.user_id.clone(),
+        };
+        let owner = self.get_user_ref(&creator.app, &owner_user_id)?;
+        if owner.status != "active" {
+            return Err(CloudError::forbidden("the group owner is not active"));
+        }
+        let mut members: Vec<String> = vec![owner_user_id.clone()];
+        for member in &request.member_user_ids {
+            let member = member.trim();
+            if member.is_empty() {
+                return Err(CloudError::bad_request(
+                    "member user ids must not be empty",
+                ));
+            }
+            if !members.iter().any(|existing| existing == member) {
+                members.push(member.to_owned());
+            }
+        }
+        if members.len() == 1 {
+            return Err(CloudError::bad_request(
+                "a group conversation requires at least two members",
+            ));
+        }
+        if members.len() as i64 > max_members {
+            return Err(CloudError::bad_request(
+                "member count exceeds maxMembers",
+            ));
+        }
+        if members.len() > 500 {
+            return Err(CloudError::bad_request(
+                "at most 500 members can be added when creating a group",
+            ));
+        }
+        for member in &members {
+            let app_user = self.get_user_ref(&creator.app, member)?;
+            if app_user.status != "active" {
+                return Err(CloudError::bad_request(format!(
+                    "application user {member} is not active"
+                )));
+            }
+        }
+        let app = &creator.app;
+        let conversation_id = new_id("imconv", 24);
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        tx.execute(
+            "INSERT INTO im_cloud_conversations \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              conversation_type, name, avatar_url, owner_user_id, member_count, max_members, \
+              status, created_by) \
+             VALUES ($1, $2, $3, $4, $5, 'group', $6, $7, $8, $9, $10, 'active', $11)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &name,
+                &avatar_url,
+                &owner_user_id,
+                &(members.len() as i32),
+                &(max_members as i32),
+                &creator.user_id,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO im_cloud_conversation_counters \
+             (tenant_id, organization_id, application_id, environment, conversation_id) \
+             VALUES ($1, $2, $3, $4, $5)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+            ],
+        )?;
+        for member in &members {
+            let role = if member == &owner_user_id {
+                "owner"
+            } else {
+                "member"
+            };
+            tx.execute(
+                "INSERT INTO im_cloud_conversation_members \
+                 (tenant_id, organization_id, application_id, environment, conversation_id, \
+                  user_id, role, state, joined_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, 'joined', NOW())",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &conversation_id,
+                    member,
+                    &role,
+                ],
+            )?;
+            tx.execute(
+                "INSERT INTO im_cloud_read_cursors \
+                 (tenant_id, organization_id, application_id, environment, conversation_id, \
+                  user_id) \
+                 VALUES ($1, $2, $3, $4, $5, $6)",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &conversation_id,
+                    member,
+                ],
+            )?;
+        }
+        tx.commit()?;
+        let viewer = UserScope::new(creator.app.clone(), owner_user_id);
+        self.get_conversation_sync(&viewer, &conversation_id)
+    }
+
+    pub fn get_conversation_sync(
+        &self,
+        user: &UserScope,
+        conversation_id: &str,
+    ) -> Result<ConversationView, CloudError> {
+        validate_user_scope(user)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let mut client = self.connection()?;
+        let member = joined_member(&mut *client, &user.app, &conversation_id, &user.user_id)?;
+        let view = load_conversation_view(
+            &mut *client,
+            &user.app,
+            &conversation_id,
+            Some(&user.user_id),
+        )?
+        .ok_or_else(|| CloudError::not_found("conversation not found"))?;
+        let _ = member;
+        Ok(view)
+    }
+
+    pub fn list_conversations_sync(
+        &self,
+        user: &UserScope,
+        limit: i64,
+        cursor: Option<&str>,
+    ) -> Result<ConversationPageView, CloudError> {
+        validate_user_scope(user)?;
+        let limit = normalize_limit(limit, 30, 100)?;
+        let cursor = decode_conversation_cursor(cursor)?;
+        let (has_cursor, cursor_at, cursor_id) = match &cursor {
+            Some(cursor) => (true, cursor.at, Some(cursor.id.clone())),
+            None => (false, None, None),
+        };
+        let app = &user.app;
+        let mut client = self.connection()?;
+        let rows = client.query(
+            &format!(
+                "SELECT {CONVERSATION_COLUMNS}, COALESCE(r.read_seq, 0) AS read_seq, \
+                        COALESCE(pinned.pinned, FALSE) AS pinned, \
+                        COALESCE(pinned.muted, FALSE) AS muted \
+                 FROM im_cloud_conversations c \
+                 JOIN im_cloud_conversation_members m \
+                   ON m.tenant_id = c.tenant_id AND m.organization_id = c.organization_id \
+                  AND m.application_id = c.application_id AND m.environment = c.environment \
+                  AND m.conversation_id = c.conversation_id \
+                 LEFT JOIN im_cloud_read_cursors r \
+                   ON r.tenant_id = c.tenant_id AND r.organization_id = c.organization_id \
+                  AND r.application_id = c.application_id AND r.environment = c.environment \
+                  AND r.conversation_id = c.conversation_id AND r.user_id = $5 \
+                 LEFT JOIN im_cloud_conversation_preferences pinned \
+                   ON pinned.tenant_id = c.tenant_id AND pinned.organization_id = c.organization_id \
+                  AND pinned.application_id = c.application_id \
+                  AND pinned.environment = c.environment \
+                  AND pinned.conversation_id = c.conversation_id AND pinned.user_id = $5 \
+                 WHERE c.tenant_id = $1 AND c.organization_id = $2 AND c.application_id = $3 \
+                   AND c.environment = $4 AND m.user_id = $5 AND m.state = 'joined' \
+                   AND c.status = 'active' AND COALESCE(pinned.hidden, FALSE) = FALSE \
+                   AND ($6 = FALSE OR ( \
+                       ($7::timestamptz IS NULL AND c.last_message_at IS NULL \
+                        AND c.conversation_id < $8) \
+                       OR ($7::timestamptz IS NOT NULL AND (c.last_message_at IS NULL \
+                        OR c.last_message_at < $7 \
+                        OR (c.last_message_at = $7 AND c.conversation_id < $8))) \
+                   )) \
+                 ORDER BY c.last_message_at DESC NULLS LAST, c.conversation_id DESC \
+                 LIMIT $9"
+            ),
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &user.user_id,
+                &has_cursor,
+                &cursor_at,
+                &cursor_id,
+                &(limit + 1),
+            ],
+        )?;
+        let has_more = rows.len() as i64 > limit;
+        let mut items = Vec::new();
+        for row in rows.iter().take(limit as usize) {
+            items.push(conversation_from_joined_row(
+                &mut *client,
+                &user.app,
+                row,
+                &user.user_id,
+            )?);
+        }
+        let next_cursor = if has_more {
+            items
+                .last()
+                .map(|view| {
+                    encode_cursor(&ConversationCursor {
+                        at: view.last_message_at,
+                        id: view.conversation_id.clone(),
+                    })
+                })
+                .transpose()?
+        } else {
+            None
+        };
+        Ok(ConversationPageView {
+            items,
+            page_info: PageInfo::cursor(has_more, next_cursor),
+        })
+    }
+
+    pub fn update_conversation_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        request: &UpdateConversationRequest,
+    ) -> Result<ConversationView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        if !matches!(actor_member.role.as_str(), "owner" | "admin") {
+            return Err(CloudError::forbidden(
+                "only the owner or an administrator can update the conversation",
+            ));
+        }
+        let (conversation_type, current_name, current_avatar, current_announcement): (
+            String,
+            String,
+            Option<String>,
+            String,
+        ) = tx
+            .query_one(
+                "SELECT conversation_type, name, avatar_url, announcement \
+                 FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                ],
+            )
+            .map(|row| (row.get(0), row.get(1), row.get(2), row.get(3)))?;
+        if conversation_type != "group" && (request.name.is_some() || request.announcement.is_some()) {
+            return Err(CloudError::bad_request(
+                "only group conversations support name and announcement updates",
+            ));
+        }
+        let name = match request.name.as_deref() {
+            Some(value) => normalize_name(value, 128, "group name")?,
+            None => current_name,
+        };
+        let avatar_url = match &request.avatar_url {
+            Some(value) => normalize_optional_text(Some(value.as_str()), 2048, "avatar URL")?,
+            None => current_avatar,
+        };
+        let announcement = match request.announcement.as_deref() {
+            Some(value) => {
+                if value.chars().count() > 2000 || value.chars().any(char::is_control) {
+                    return Err(CloudError::bad_request(
+                        "announcement must be at most 2000 characters without control characters",
+                    ));
+                }
+                value.trim().to_owned()
+            }
+            None => current_announcement,
+        };
+        tx.execute(
+            "UPDATE im_cloud_conversations \
+             SET name = $6, avatar_url = $7, announcement = $8, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &name,
+                &avatar_url,
+                &announcement,
+            ],
+        )?;
+        append_user_event(
+            &mut tx,
+            &actor.app,
+            &actor.user_id,
+            "conversation.updated",
+            Some(&conversation_id),
+            None,
+            &json!({"conversationId": conversation_id}),
+        )?;
+        tx.commit()?;
+        self.get_conversation_sync(actor, &conversation_id)
+    }
+
+    // -- membership -------------------------------------------------------
+
+    pub fn list_members_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        limit: i64,
+        cursor: Option<&str>,
+    ) -> Result<CursorPage<ConversationMemberView>, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let limit = normalize_limit(limit, 100, 500)?;
+        let fetch_limit = limit + 1;
+        let after = decode_id_cursor(cursor, "Members")?;
+        let mut client = self.connection()?;
+        joined_member(&mut *client, &actor.app, &conversation_id, &actor.user_id)?;
+        let rows = client.query(
+            &format!(
+                "SELECT {MEMBER_COLUMNS} FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND state = 'joined' \
+                   AND ($6::text IS NULL OR user_id > $6) \
+                 ORDER BY user_id ASC LIMIT $7"
+            ),
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &after,
+                &fetch_limit,
+            ],
+        )?;
+        let has_more = rows.len() as i64 > limit;
+        let items: Vec<ConversationMemberView> = rows
+            .iter()
+            .take(limit as usize)
+            .map(member_from_row)
+            .collect();
+        let next_cursor = if has_more {
+            items.last().map(|member| member.user_id.clone())
+        } else {
+            None
+        };
+        Ok(CursorPage {
+            items,
+            page_info: PageInfo::cursor(has_more, next_cursor),
+        })
+    }
+
+    pub fn add_members_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        request: &AddMembersRequest,
+    ) -> Result<ConversationView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let mut targets: Vec<String> = Vec::new();
+        for user_id in &request.user_ids {
+            let user_id = user_id.trim();
+            if user_id.is_empty() {
+                return Err(CloudError::bad_request("member user ids must not be empty"));
+            }
+            if !targets.iter().any(|existing| existing == user_id) {
+                targets.push(user_id.to_owned());
+            }
+        }
+        if targets.is_empty() {
+            return Err(CloudError::bad_request("at least one member is required"));
+        }
+        if targets.len() > 500 {
+            return Err(CloudError::bad_request(
+                "at most 500 members can be added per request",
+            ));
+        }
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let (conversation_type, max_members): (String, i32) = tx
+            .query_one(
+                "SELECT conversation_type, max_members FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                ],
+            )
+            .map(|row| (row.get(0), row.get(1)))?;
+        if conversation_type != "group" {
+            return Err(CloudError::bad_request(
+                "members can only be added to a group conversation",
+            ));
+        }
+        if !matches!(actor_member.role.as_str(), "owner" | "admin") {
+            return Err(CloudError::forbidden(
+                "only the owner or an administrator can add members",
+            ));
+        }
+        let current_joined: i64 = tx
+            .query_one(
+                "SELECT COUNT(*) FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND state = 'joined'",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                ],
+            )?
+            .get(0);
+        let mut to_add = Vec::new();
+        for target in &targets {
+            let target_user = self.get_user_ref(&actor.app, target)?;
+            if target_user.status != "active" {
+                return Err(CloudError::bad_request(format!(
+                    "application user {target} is not active"
+                )));
+            }
+            let state: Option<String> = tx
+                .query_opt(
+                    "SELECT state FROM im_cloud_conversation_members \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND conversation_id = $5 AND user_id = $6",
+                    &[
+                        &actor.app.tenant_id,
+                        &actor.app.organization_id,
+                        &actor.app.application_id,
+                        &actor.app.environment,
+                        &conversation_id,
+                        target,
+                    ],
+                )?
+                .map(|row| row.get(0));
+            if state.as_deref() != Some("joined") {
+                to_add.push(target.clone());
+            }
+        }
+        if current_joined + to_add.len() as i64 > i64::from(max_members) {
+            return Err(CloudError::conflict(
+                "adding these members would exceed the conversation member limit",
+            ));
+        }
+        for target in &to_add {
+            tx.execute(
+                "INSERT INTO im_cloud_conversation_members \
+                 (tenant_id, organization_id, application_id, environment, conversation_id, \
+                  user_id, role, state, invited_by, joined_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, 'member', 'joined', $7, NOW()) \
+                 ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                              conversation_id, user_id) \
+                 DO UPDATE SET state = 'joined', role = 'member', invited_by = EXCLUDED.invited_by, \
+                     joined_at = NOW(), updated_at = NOW()",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                    target,
+                    &actor.user_id,
+                ],
+            )?;
+            tx.execute(
+                "INSERT INTO im_cloud_read_cursors \
+                 (tenant_id, organization_id, application_id, environment, conversation_id, \
+                  user_id) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                    target,
+                ],
+            )?;
+            append_user_event(
+                &mut tx,
+                &actor.app,
+                target,
+                "conversation.member_joined",
+                Some(&conversation_id),
+                None,
+                &json!({"conversationId": conversation_id, "invitedBy": actor.user_id}),
+            )?;
+        }
+        sync_member_count(&mut tx, &actor.app, &conversation_id)?;
+        tx.commit()?;
+        self.get_conversation_sync(actor, &conversation_id)
+    }
+
+    pub fn remove_member_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        target_user_id: &str,
+    ) -> Result<ConversationView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let target_user_id = normalize_user_id(target_user_id)?;
+        if target_user_id == actor.user_id {
+            return Err(CloudError::bad_request(
+                "use leave or transfer ownership instead of removing yourself",
+            ));
+        }
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let target_member = joined_member(&mut tx, &actor.app, &conversation_id, &target_user_id)?;
+        if target_member.role == "owner" {
+            return Err(CloudError::forbidden(
+                "the group owner cannot be removed; transfer ownership first",
+            ));
+        }
+        match actor_member.role.as_str() {
+            "owner" => {}
+            "admin" if target_member.role == "member" => {}
+            _ => {
+                return Err(CloudError::forbidden(
+                    "only the owner or an administrator can remove this member",
+                ));
+            }
+        }
+        tx.execute(
+            "UPDATE im_cloud_conversation_members SET state = 'removed', updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND user_id = $6",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &target_user_id,
+            ],
+        )?;
+        append_user_event(
+            &mut tx,
+            &actor.app,
+            &target_user_id,
+            "conversation.member_removed",
+            Some(&conversation_id),
+            None,
+            &json!({"conversationId": conversation_id, "removedBy": actor.user_id}),
+        )?;
+        sync_member_count(&mut tx, &actor.app, &conversation_id)?;
+        tx.commit()?;
+        self.get_conversation_sync(actor, &conversation_id)
+    }
+
+    pub fn leave_conversation_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+    ) -> Result<(), CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let (conversation_type, member_count): (String, i32) = tx
+            .query_one(
+                "SELECT conversation_type, member_count FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                ],
+            )
+            .map(|row| (row.get(0), row.get(1)))?;
+        if conversation_type == "group"
+            && actor_member.role == "owner"
+            && member_count > 1
+        {
+            return Err(CloudError::bad_request(
+                "the group owner must transfer ownership or dissolve the group before leaving",
+            ));
+        }
+        tx.execute(
+            "UPDATE im_cloud_conversation_members SET state = 'left', updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND user_id = $6",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &actor.user_id,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversations \
+             SET member_count = (SELECT COUNT(*) FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND state = 'joined'), \
+                 updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn dissolve_conversation_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+    ) -> Result<(), CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let conversation_type: String = tx
+            .query_one(
+                "SELECT conversation_type FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                ],
+            )?
+            .get(0);
+        if conversation_type != "group" {
+            return Err(CloudError::bad_request(
+                "only group conversations can be dissolved",
+            ));
+        }
+        if actor_member.role != "owner" {
+            return Err(CloudError::forbidden(
+                "only the group owner can dissolve the group",
+            ));
+        }
+        append_conversation_event(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            "conversation.dissolved",
+            &json!({"conversationId": conversation_id, "dissolvedBy": actor.user_id}),
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversations \
+             SET status = 'dissolved', dissolved_at = NOW(), updated_at = NOW(), \
+                 member_count = 0 \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversation_members SET state = 'left', updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND state = 'joined'",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn transfer_owner_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        request: &TransferOwnerRequest,
+    ) -> Result<ConversationView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let new_owner = normalize_user_id(&request.new_owner_user_id)?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        if actor_member.role != "owner" {
+            return Err(CloudError::forbidden(
+                "only the group owner can transfer ownership",
+            ));
+        }
+        if new_owner == actor.user_id {
+            return Err(CloudError::bad_request(
+                "the new owner must be a different group member",
+            ));
+        }
+        joined_member(&mut tx, &actor.app, &conversation_id, &new_owner)?;
+        tx.execute(
+            "UPDATE im_cloud_conversation_members SET role = 'member', updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND user_id = $6",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &actor.user_id,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversation_members SET role = 'owner', updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND user_id = $6",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &new_owner,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversations SET owner_user_id = $6, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &new_owner,
+            ],
+        )?;
+        append_conversation_event(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            "conversation.owner_transferred",
+            &json!({"conversationId": conversation_id, "newOwnerUserId": new_owner}),
+        )?;
+        tx.commit()?;
+        self.get_conversation_sync(actor, &conversation_id)
+    }
+
+    pub fn update_member_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        target_user_id: &str,
+        request: &UpdateMemberRequest,
+    ) -> Result<ConversationMemberView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let target_user_id = normalize_user_id(target_user_id)?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let target = joined_member(&mut tx, &actor.app, &conversation_id, &target_user_id)?;
+        let is_admin = matches!(actor_member.role.as_str(), "owner" | "admin");
+        if target.role == "owner" && target_user_id != actor.user_id {
+            return Err(CloudError::forbidden("the group owner cannot be modified"));
+        }
+        let role = match request.role.as_deref() {
+            Some("admin" | "member") => {
+                if actor_member.role != "owner" {
+                    return Err(CloudError::forbidden(
+                        "only the group owner can change member roles",
+                    ));
+                }
+                if target.role == "owner" {
+                    return Err(CloudError::bad_request(
+                        "use transfer ownership to change the group owner",
+                    ));
+                }
+                Some(request.role.clone().unwrap_or_default())
+            }
+            Some(_) => {
+                return Err(CloudError::bad_request(
+                    "role must be admin or member; use transfer ownership for the owner",
+                ));
+            }
+            None => None,
+        };
+        let nickname = match &request.nickname {
+            Some(value) => {
+                if target_user_id != actor.user_id && !is_admin {
+                    return Err(CloudError::forbidden(
+                        "only the owner or an administrator can change another member's nickname",
+                    ));
+                }
+                if value.chars().count() > 128 || value.chars().any(char::is_control) {
+                    return Err(CloudError::bad_request(
+                        "nickname must be at most 128 characters without control characters",
+                    ));
+                }
+                Some(value.trim().to_owned())
+            }
+            None => None,
+        };
+        if request.muted_until.is_some() && !is_admin {
+            return Err(CloudError::forbidden(
+                "only the owner or an administrator can mute a member",
+            ));
+        }
+        let row = tx
+            .query_one(
+                "UPDATE im_cloud_conversation_members \
+                 SET role = COALESCE($7, role), nickname = COALESCE($8, nickname), \
+                     muted_until = COALESCE($9, muted_until), updated_at = NOW() \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND user_id = $6 \
+                 RETURNING conversation_id, user_id, role, state, nickname, muted_until, joined_at",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                    &target_user_id,
+                    &role.as_deref(),
+                    &nickname.as_deref(),
+                    &request.muted_until,
+                ],
+            )?;
+        let view = member_from_row(&row);
+        let _ = target;
+        tx.commit()?;
+        Ok(view)
+    }
+
+    // -- conversation preferences ----------------------------------------
+
+    pub fn set_conversation_preferences_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        request: &ConversationPreferencesRequest,
+    ) -> Result<ConversationPreferencesView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let mut client = self.connection()?;
+        joined_member(&mut *client, &actor.app, &conversation_id, &actor.user_id)?;
+        let row = client.query_one(
+            "INSERT INTO im_cloud_conversation_preferences \
+             (tenant_id, organization_id, application_id, environment, conversation_id, user_id, \
+              pinned, muted, hidden) \
+             VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, FALSE), COALESCE($8, FALSE), \
+                     COALESCE($9, FALSE)) \
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                          conversation_id, user_id) \
+             DO UPDATE SET pinned = COALESCE($7, im_cloud_conversation_preferences.pinned), \
+                 muted = COALESCE($8, im_cloud_conversation_preferences.muted), \
+                 hidden = COALESCE($9, im_cloud_conversation_preferences.hidden), \
+                 updated_at = NOW() \
+             RETURNING pinned, muted, hidden",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &actor.user_id,
+                &request.pinned,
+                &request.muted,
+                &request.hidden,
+            ],
+        )?;
+        Ok(ConversationPreferencesView {
+            conversation_id,
+            pinned: row.get(0),
+            muted: row.get(1),
+            hidden: row.get(2),
+        })
+    }
+
+    // -- messages ---------------------------------------------------------
+
+    /// Sends a message into an application conversation. `sender_kind` is
+    /// `user` (requires a joined member) or `system` (requires an active
+    /// conversation only). Client idempotency is enforced by the unique
+    /// client message key; a retry returns the original message.
+    fn send_message_inner_sync(
+        &self,
+        app: &AppScope,
+        conversation_id: &str,
+        sender_kind: &str,
+        sender_user_id: Option<&str>,
+        request: &SendMessageRequest,
+        require_membership: bool,
+    ) -> Result<MessageView, CloudError> {
+        validate_app_scope(app)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let message_type = normalize_token(&request.message_type, 64, "message type")?;
+        let payload = normalize_object(request.payload.clone(), "message payload")?;
+        let payload_bytes = serde_json::to_vec(&payload)
+            .map_err(|error| CloudError::internal(format!("message payload encode failed: {error}")))?;
+        if payload_bytes.len() > MAX_MESSAGE_PAYLOAD_BYTES {
+            return Err(CloudError::bad_request(
+                "message payload exceeds the maximum size",
+            ));
+        }
+        let reply_to = match request.reply_to_message_id.as_deref().map(str::trim) {
+            Some("") | None => None,
+            Some(value) => Some(normalize_resource_id(value, "reply message")?),
+        };
+        let client_msg_id = match request.client_msg_id.as_deref().map(str::trim) {
+            Some("") | None => None,
+            Some(value) => {
+                if value.chars().count() > 128 || value.chars().any(char::is_control) {
+                    return Err(CloudError::bad_request(
+                        "client message id must be at most 128 characters without control characters",
+                    ));
+                }
+                Some(value.to_owned())
+            }
+        };
+        let sender_user_id = match sender_kind {
+            "user" => Some(normalize_user_id(
+                sender_user_id.unwrap_or_default(),
+            )?),
+            "system" => None,
+            _ => {
+                return Err(CloudError::bad_request(
+                    "sender kind must be user or system",
+                ));
+            }
+        };
+        let sender_user_id_for_key = sender_user_id.clone().unwrap_or_default();
+
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let conversation_status: Option<String> = tx
+            .query_opt(
+                "SELECT status FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &conversation_id,
+                ],
+            )?
+            .map(|row| row.get(0));
+        match conversation_status.as_deref() {
+            Some("active") => {}
+            Some(_) => {
+                return Err(CloudError::conflict(
+                    "the conversation is not active",
+                ));
+            }
+            None => return Err(CloudError::not_found("conversation not found")),
+        }
+        if let Some(sender_user_id) = &sender_user_id {
+            if require_membership {
+                joined_member(&mut tx, app, &conversation_id, sender_user_id)?;
+            } else {
+                let sender = self.get_user_sync(app, sender_user_id)?;
+                if sender.status != "active" {
+                    return Err(CloudError::forbidden(
+                        "the sender application user is not active",
+                    ));
+                }
+            }
+        }
+        if let Some(client_msg_id) = &client_msg_id {
+            let existing = tx
+                .query_opt(
+                    &format!(
+                        "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
+                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                           AND environment = $4 AND conversation_id = $5 AND sender_kind = $6 \
+                           AND sender_user_id = $7 AND client_msg_id = $8 \
+                         ORDER BY message_seq ASC LIMIT 1"
+                    ),
+                    &[
+                        &app.tenant_id,
+                        &app.organization_id,
+                        &app.application_id,
+                        &app.environment,
+                        &conversation_id,
+                        &sender_kind,
+                        &sender_user_id_for_key,
+                        &client_msg_id.as_str(),
+                    ],
+                )?;
+            if let Some(row) = existing {
+                return Ok(message_from_row(&row));
+            }
+        }
+        tx.execute(
+            "INSERT INTO im_cloud_conversation_counters \
+             (tenant_id, organization_id, application_id, environment, conversation_id) \
+             VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+            ],
+        )?;
+        let last_seq: i64 = tx
+            .query_one(
+                "SELECT last_seq FROM im_cloud_conversation_counters \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 FOR UPDATE",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &conversation_id,
+                ],
+            )?
+            .get(0);
+        let message_seq = last_seq + 1;
+        tx.execute(
+            "UPDATE im_cloud_conversation_counters SET last_seq = $6, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &message_seq,
+            ],
+        )?;
+        let message_id = new_id("imm", 24);
+        let summary = payload
+            .get("text")
+            .and_then(Value::as_str)
+            .map(|text| text.chars().take(120).collect::<String>())
+            .filter(|text| !text.is_empty())
+            .unwrap_or_else(|| message_type.clone());
+        tx.execute(
+            "INSERT INTO im_cloud_messages \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              message_seq, message_id, sender_kind, sender_user_id, client_msg_id, message_type, \
+              payload_json, reply_to_message_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &message_seq,
+                &message_id,
+                &sender_kind,
+                &sender_user_id_for_key,
+                &client_msg_id,
+                &message_type,
+                &payload,
+                &reply_to,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversations \
+             SET last_message_id = $6, last_message_seq = $7, last_message_at = NOW(), \
+                 last_message_summary = $8, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &message_id,
+                &message_seq,
+                &summary,
+            ],
+        )?;
+        let event_payload = json!({
+            "conversationId": conversation_id,
+            "messageId": message_id,
+            "messageSeq": message_seq.to_string(),
+            "senderKind": sender_kind,
+            "senderUserId": sender_user_id_for_key,
+            "messageType": message_type,
+            "replyToMessageId": reply_to,
+        });
+        append_conversation_event(
+            &mut tx,
+            app,
+            &conversation_id,
+            "message.created",
+            &event_payload,
+        )?;
+        crate::metering::record_usage(&mut tx, app, "message_accepted", 1)?;
+        tx.commit()?;
+        self.get_message_sync(app, &conversation_id, &message_id)
+    }
+
+    /// Sends a message on behalf of an authenticated application user. The
+    /// sender must be an active joined member of the conversation.
+    pub fn send_message_sync(
+        &self,
+        app: &AppScope,
+        conversation_id: &str,
+        sender_kind: &str,
+        sender_user_id: Option<&str>,
+        request: &SendMessageRequest,
+    ) -> Result<MessageView, CloudError> {
+        self.send_message_inner_sync(
+            app,
+            conversation_id,
+            sender_kind,
+            sender_user_id,
+            request,
+            true,
+        )
+    }
+
+    /// Sends a message from the trusted application back end (`system` or a
+    /// named application user). The conversation must be active and a named
+    /// user must exist and be active; no conversation membership is required.
+    pub fn send_message_as_app_sync(
+        &self,
+        app: &AppScope,
+        conversation_id: &str,
+        sender_kind: &str,
+        sender_user_id: Option<&str>,
+        request: &SendMessageRequest,
+    ) -> Result<MessageView, CloudError> {
+        self.send_message_inner_sync(
+            app,
+            conversation_id,
+            sender_kind,
+            sender_user_id,
+            request,
+            false,
+        )
+    }
+
+    pub fn get_message_sync(
+        &self,
+        app: &AppScope,
+        conversation_id: &str,
+        message_id: &str,
+    ) -> Result<MessageView, CloudError> {
+        validate_app_scope(app)?;
+        let mut client = self.connection()?;
+        let row = client
+            .query_opt(
+                &format!(
+                    "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND conversation_id = $5 AND message_id = $6"
+                ),
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &conversation_id,
+                    &message_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("message not found"))?;
+        Ok(message_from_row(&row))
+    }
+
+    fn list_messages_inner_sync(
+        &self,
+        app: &AppScope,
+        conversation_id: &str,
+        actor_user_id: Option<&str>,
+        limit: i64,
+        before_seq: Option<i64>,
+        after_seq: Option<i64>,
+    ) -> Result<MessagePageView, CloudError> {
+        validate_app_scope(app)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let limit = normalize_limit(limit, 30, 100)?;
+        let fetch_limit = limit + 1;
+        if before_seq.is_some() && after_seq.is_some() {
+            return Err(CloudError::bad_request(
+                "beforeSeq and afterSeq cannot be combined",
+            ));
+        }
+        let mut client = self.connection()?;
+        if let Some(actor_user_id) = actor_user_id {
+            joined_member(&mut *client, app, &conversation_id, actor_user_id)?;
+        }
+        let rows = if let Some(after_seq) = after_seq {
+            client.query(
+                &format!(
+                    "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND conversation_id = $5 AND message_seq > $6 \
+                     ORDER BY message_seq ASC LIMIT $7"
+                ),
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &conversation_id,
+                    &after_seq,
+                    &fetch_limit,
+                ],
+            )?
+        } else {
+            match before_seq {
+                Some(before_seq) => client.query(
+                    &format!(
+                        "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
+                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                           AND environment = $4 AND conversation_id = $5 AND message_seq < $6 \
+                         ORDER BY message_seq DESC LIMIT $7"
+                    ),
+                    &[
+                        &app.tenant_id,
+                        &app.organization_id,
+                        &app.application_id,
+                        &app.environment,
+                        &conversation_id,
+                        &before_seq,
+                        &fetch_limit,
+                    ],
+                )?,
+                None => client.query(
+                    &format!(
+                        "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
+                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                           AND environment = $4 AND conversation_id = $5 \
+                         ORDER BY message_seq DESC LIMIT $6"
+                    ),
+                    &[
+                        &app.tenant_id,
+                        &app.organization_id,
+                        &app.application_id,
+                        &app.environment,
+                        &conversation_id,
+                        &fetch_limit,
+                    ],
+                )?,
+            }
+        };
+        let has_more = rows.len() as i64 > limit;
+        let mut items: Vec<MessageView> = rows
+            .iter()
+            .take(limit as usize)
+            .map(message_from_row)
+            .collect();
+        if after_seq.is_none() {
+            items.reverse();
+        }
+        let next_cursor = if after_seq.is_some() {
+            items.last().map(|message| message.message_seq.clone())
+        } else {
+            items.first().map(|message| message.message_seq.clone())
+        };
+        let next_after_seq = items
+            .last()
+            .map(|message| message.message_seq.clone());
+        Ok(MessagePageView {
+            items,
+            page_info: PageInfo::cursor(has_more, next_cursor),
+            next_after_seq,
+        })
+    }
+
+    /// Application-user history: the caller must be a joined member.
+    pub fn list_messages_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        limit: i64,
+        before_seq: Option<i64>,
+        after_seq: Option<i64>,
+    ) -> Result<MessagePageView, CloudError> {
+        validate_user_scope(actor)?;
+        self.list_messages_inner_sync(
+            &actor.app,
+            conversation_id,
+            Some(&actor.user_id),
+            limit,
+            before_seq,
+            after_seq,
+        )
+    }
+
+    /// Server-side history read (no user membership requirement).
+    pub fn list_messages_for_app_sync(
+        &self,
+        app: &AppScope,
+        conversation_id: &str,
+        limit: i64,
+        before_seq: Option<i64>,
+        after_seq: Option<i64>,
+    ) -> Result<MessagePageView, CloudError> {
+        validate_app_scope(app)?;
+        self.list_messages_inner_sync(app, conversation_id, None, limit, before_seq, after_seq)
+    }
+
+    pub fn recall_message_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        message_id: &str,
+    ) -> Result<MessageView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let message_id = normalize_resource_id(message_id, "message")?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let row = tx
+            .query_opt(
+                &format!(
+                    "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND conversation_id = $5 AND message_id = $6"
+                ),
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                    &message_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("message not found"))?;
+        let message = message_from_row(&row);
+        if message.status == "recalled" {
+            tx.commit()?;
+            return Ok(message);
+        }
+        let is_admin = matches!(actor_member.role.as_str(), "owner" | "admin");
+        let is_sender = message.sender_kind == "user" && message.sender_user_id == actor.user_id;
+        if !is_admin {
+            if !is_sender {
+                return Err(CloudError::forbidden(
+                    "only the sender or a group administrator can recall this message",
+                ));
+            }
+            let created_at: DateTime<Utc> = row.get("created_at");
+            if created_at + Duration::seconds(MESSAGE_RECALL_WINDOW_SECONDS) < Utc::now() {
+                return Err(CloudError::forbidden(
+                    "the message recall window has elapsed",
+                ));
+            }
+        }
+        tx.execute(
+            "UPDATE im_cloud_messages \
+             SET status = 'recalled', recalled_at = NOW(), recalled_by = $7, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND message_id = $6",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &message_id,
+                &actor.user_id,
+            ],
+        )?;
+        append_conversation_event(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            "message.recalled",
+            &json!({"conversationId": conversation_id, "messageId": message_id, "recalledBy": actor.user_id}),
+        )?;
+        tx.commit()?;
+        self.get_message_sync(&actor.app, &conversation_id, &message_id)
+    }
+
+    pub fn mark_read_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        request: &MarkReadRequest,
+    ) -> Result<ReadCursorView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let requested_seq = parse_seq(&request.read_seq, "readSeq")?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let last_seq: i64 = tx
+            .query_one(
+                "SELECT last_message_seq FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                ],
+            )?
+            .get(0);
+        let effective_seq = requested_seq.min(last_seq);
+        let row = tx.query_one(
+            "INSERT INTO im_cloud_read_cursors \
+             (tenant_id, organization_id, application_id, environment, conversation_id, user_id, \
+              read_seq) VALUES ($1, $2, $3, $4, $5, $6, $7) \
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                          conversation_id, user_id) \
+             DO UPDATE SET read_seq = GREATEST(im_cloud_read_cursors.read_seq, EXCLUDED.read_seq), \
+                 updated_at = NOW() \
+             RETURNING read_seq, updated_at",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &actor.user_id,
+                &effective_seq,
+            ],
+        )?;
+        append_user_event(
+            &mut tx,
+            &actor.app,
+            &actor.user_id,
+            "conversation.read",
+            Some(&conversation_id),
+            None,
+            &json!({"conversationId": conversation_id, "readSeq": row.get::<_, i64>(0).to_string()}),
+        )?;
+        let read_seq: i64 = row.get(0);
+        let updated_at: DateTime<Utc> = row.get(1);
+        tx.commit()?;
+        Ok(ReadCursorView {
+            conversation_id,
+            user_id: actor.user_id.clone(),
+            read_seq: read_seq.to_string(),
+            updated_at,
+        })
+    }
+
+    pub fn list_sync_events_sync(
+        &self,
+        user: &UserScope,
+        since: i64,
+        limit: i64,
+    ) -> Result<SyncEventPageView, CloudError> {
+        validate_user_scope(user)?;
+        let since = since.max(0);
+        let limit = normalize_limit(limit, 100, 500)?;
+        let mut client = self.connection()?;
+        let rows = client.query(
+            "SELECT event_seq, event_type, conversation_id, message_id, payload_json, created_at \
+             FROM im_cloud_user_events \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = $5 AND event_seq > $6 \
+             ORDER BY event_seq ASC LIMIT $7",
+            &[
+                &user.app.tenant_id,
+                &user.app.organization_id,
+                &user.app.application_id,
+                &user.app.environment,
+                &user.user_id,
+                &since,
+                &limit,
+            ],
+        )?;
+        let items: Vec<SyncEventView> = rows
+            .iter()
+            .map(|row| SyncEventView {
+                event_seq: row.get::<_, i64>("event_seq").to_string(),
+                event_type: row.get("event_type"),
+                conversation_id: row.get("conversation_id"),
+                message_id: row.get("message_id"),
+                payload: row.get("payload_json"),
+                created_at: row.get("created_at"),
+            })
+            .collect();
+        let next_cursor = items
+            .last()
+            .map(|event| event.event_seq.clone())
+            .unwrap_or_else(|| since.to_string());
+        let has_more = items.len() as i64 >= limit;
+        Ok(SyncEventPageView {
+            items,
+            page_info: PageInfo::cursor(has_more, Some(next_cursor)),
+        })
+    }
+
+    // -- server-side app-scoped lookups ----------------------------------
+
+    /// Server-side conversation read (no user membership requirement).
+    pub fn get_conversation_for_app_sync(
+        &self,
+        app: &AppScope,
+        conversation_id: &str,
+    ) -> Result<ConversationView, CloudError> {
+        validate_app_scope(app)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let mut client = self.connection()?;
+        load_conversation_view(&mut *client, app, &conversation_id, None)?
+            .ok_or_else(|| CloudError::not_found("conversation not found"))
+    }
+
+    fn get_user_ref(
+        &self,
+        app: &AppScope,
+        user_id: &str,
+    ) -> Result<crate::model::AppUserView, CloudError> {
+        let user_id = normalize_user_id(user_id)?;
+        self.get_user_sync(app, &user_id)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Row mapping and shared helpers
+// ---------------------------------------------------------------------------
+
+fn message_from_row(row: &postgres::Row) -> MessageView {
+    let status: String = row.get("status");
+    let payload: Value = row.get("payload_json");
+    MessageView {
+        conversation_id: row.get("conversation_id"),
+        message_id: row.get("message_id"),
+        message_seq: row.get::<_, i64>("message_seq").to_string(),
+        sender_kind: row.get("sender_kind"),
+        sender_user_id: row.get("sender_user_id"),
+        client_msg_id: row.get("client_msg_id"),
+        message_type: row.get("message_type"),
+        payload: if matches!(status.as_str(), "recalled" | "deleted") {
+            json!({})
+        } else {
+            payload
+        },
+        reply_to_message_id: row.get("reply_to_message_id"),
+        status,
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+        edited_at: row.get("edited_at"),
+        recalled_at: row.get("recalled_at"),
+    }
+}
+
+fn member_from_row(row: &postgres::Row) -> ConversationMemberView {
+    ConversationMemberView {
+        conversation_id: row.get("conversation_id"),
+        user_id: row.get("user_id"),
+        role: row.get("role"),
+        state: row.get("state"),
+        nickname: row.get("nickname"),
+        muted_until: row.get("muted_until"),
+        joined_at: row.get("joined_at"),
+    }
+}
+
+fn conversation_from_joined_row(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    row: &postgres::Row,
+    viewer_user_id: &str,
+) -> Result<ConversationView, CloudError> {
+    let conversation_type: String = row.get("conversation_type");
+    let conversation_id: String = row.get("conversation_id");
+    let peer_user_id = if conversation_type == "direct" {
+        client
+            .query_opt(
+                "SELECT user_id FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND user_id <> $6 \
+                   AND state = 'joined' ORDER BY user_id ASC LIMIT 1",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &conversation_id,
+                    &viewer_user_id,
+                ],
+            )?
+            .map(|row| row.get(0))
+    } else {
+        None
+    };
+    let read_seq: i64 = row.get("read_seq");
+    let last_message_seq: i64 = row.get("last_message_seq");
+    Ok(ConversationView {
+        conversation_id,
+        conversation_type,
+        name: row.get("name"),
+        avatar_url: row.get("avatar_url"),
+        announcement: row.get("announcement"),
+        owner_user_id: row.get("owner_user_id"),
+        member_count: i64::from(row.get::<_, i32>("member_count")),
+        max_members: i64::from(row.get::<_, i32>("max_members")),
+        status: row.get("status"),
+        peer_user_id,
+        last_message_id: row.get("last_message_id"),
+        last_message_seq: last_message_seq.to_string(),
+        last_message_at: row.get("last_message_at"),
+        last_message_summary: row.get("last_message_summary"),
+        unread_count: (last_message_seq - read_seq).max(0).to_string(),
+        pinned: row.get("pinned"),
+        muted: row.get("muted"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+    })
+}
+
+fn load_conversation_view(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    conversation_id: &str,
+    viewer_user_id: Option<&str>,
+) -> Result<Option<ConversationView>, CloudError> {
+    let viewer = viewer_user_id.unwrap_or("");
+    let row = client.query_opt(
+        &format!(
+            "SELECT {CONVERSATION_COLUMNS}, COALESCE(r.read_seq, 0) AS read_seq, \
+                    COALESCE(p.pinned, FALSE) AS pinned, COALESCE(p.muted, FALSE) AS muted \
+             FROM im_cloud_conversations c \
+             LEFT JOIN im_cloud_read_cursors r \
+               ON r.tenant_id = c.tenant_id AND r.organization_id = c.organization_id \
+              AND r.application_id = c.application_id AND r.environment = c.environment \
+              AND r.conversation_id = c.conversation_id AND r.user_id = $5 \
+             LEFT JOIN im_cloud_conversation_preferences p \
+               ON p.tenant_id = c.tenant_id AND p.organization_id = c.organization_id \
+              AND p.application_id = c.application_id AND p.environment = c.environment \
+              AND p.conversation_id = c.conversation_id AND p.user_id = $5 \
+             WHERE c.tenant_id = $1 AND c.organization_id = $2 AND c.application_id = $3 \
+               AND c.environment = $4 AND c.conversation_id = $6"
+        ),
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &viewer,
+            &conversation_id,
+        ],
+    )?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let conversation_type: String = row.get("conversation_type");
+    let peer_user_id = if conversation_type == "direct" && !viewer.is_empty() {
+        client
+            .query_opt(
+                "SELECT user_id FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND user_id <> $6 \
+                   AND state = 'joined' ORDER BY user_id ASC LIMIT 1",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &conversation_id,
+                    &viewer,
+                ],
+            )?
+            .map(|row| row.get(0))
+    } else {
+        None
+    };
+    let read_seq: i64 = row.get("read_seq");
+    let last_message_seq: i64 = row.get("last_message_seq");
+    Ok(Some(ConversationView {
+        conversation_id: row.get("conversation_id"),
+        conversation_type,
+        name: row.get("name"),
+        avatar_url: row.get("avatar_url"),
+        announcement: row.get("announcement"),
+        owner_user_id: row.get("owner_user_id"),
+        member_count: i64::from(row.get::<_, i32>("member_count")),
+        max_members: i64::from(row.get::<_, i32>("max_members")),
+        status: row.get("status"),
+        peer_user_id,
+        last_message_id: row.get("last_message_id"),
+        last_message_seq: last_message_seq.to_string(),
+        last_message_at: row.get("last_message_at"),
+        last_message_summary: row.get("last_message_summary"),
+        unread_count: if viewer.is_empty() {
+            "0".to_owned()
+        } else {
+            (last_message_seq - read_seq).max(0).to_string()
+        },
+        pinned: row.get("pinned"),
+        muted: row.get("muted"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+    }))
+}
+
+fn joined_member(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    conversation_id: &str,
+    user_id: &str,
+) -> Result<ConversationMemberView, CloudError> {
+    let row = client
+        .query_opt(
+            &format!(
+                "SELECT {MEMBER_COLUMNS} FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND user_id = $6 \
+                   AND state = 'joined'"
+            ),
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &user_id,
+            ],
+        )?
+        .ok_or_else(|| CloudError::forbidden("the user is not a member of this conversation"))?;
+    Ok(member_from_row(&row))
+}
+
+fn sync_member_count(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    conversation_id: &str,
+) -> Result<(), CloudError> {
+    client.execute(
+        "UPDATE im_cloud_conversations \
+         SET member_count = (SELECT COUNT(*) FROM im_cloud_conversation_members \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND state = 'joined'), \
+             updated_at = NOW() \
+         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+           AND environment = $4 AND conversation_id = $5",
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &conversation_id,
+        ],
+    )?;
+    Ok(())
+}
+
+fn append_user_event(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    user_id: &str,
+    event_type: &str,
+    conversation_id: Option<&str>,
+    message_id: Option<&str>,
+    payload: &Value,
+) -> Result<(), CloudError> {
+    let seq: i64 = client
+        .query_one(
+            "INSERT INTO im_cloud_user_event_counters \
+             (tenant_id, organization_id, application_id, environment, user_id, last_seq) \
+             VALUES ($1, $2, $3, $4, $5, 1) \
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id) \
+             DO UPDATE SET last_seq = im_cloud_user_event_counters.last_seq + 1, \
+                 updated_at = NOW() \
+             RETURNING last_seq",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &user_id,
+            ],
+        )?
+        .get(0);
+    client.execute(
+        "INSERT INTO im_cloud_user_events \
+         (tenant_id, organization_id, application_id, environment, user_id, event_seq, \
+          event_type, conversation_id, message_id, payload_json) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &user_id,
+            &seq,
+            &event_type,
+            &conversation_id,
+            &message_id,
+            payload,
+        ],
+    )?;
+    Ok(())
+}
+
+fn append_conversation_event(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    conversation_id: &str,
+    event_type: &str,
+    payload: &Value,
+) -> Result<(), CloudError> {
+    let rows = client.query(
+        "SELECT user_id FROM im_cloud_conversation_members \
+         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+           AND environment = $4 AND conversation_id = $5 AND state = 'joined' \
+         ORDER BY user_id ASC",
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &conversation_id,
+        ],
+    )?;
+    let members: Vec<String> = rows.iter().map(|row| row.get(0)).collect();
+    for user_id in members {
+        append_user_event(
+            client,
+            app,
+            &user_id,
+            event_type,
+            Some(conversation_id),
+            payload.get("messageId").and_then(Value::as_str),
+            payload,
+        )?;
+    }
+    Ok(())
+}
+
+fn normalize_resource_id(value: &str, label: &str) -> Result<String, CloudError> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().count() > 128 {
+        return Err(CloudError::bad_request(format!(
+            "{label} id must be 1 to 128 characters"
+        )));
+    }
+    if value.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(CloudError::bad_request(format!(
+            "{label} id must not contain whitespace or control characters"
+        )));
+    }
+    Ok(value.to_owned())
+}
+
+fn normalize_user_id(value: &str) -> Result<String, CloudError> {
+    normalize_resource_id(value, "user")
+}
+
+fn parse_seq(value: &str, field: &str) -> Result<i64, CloudError> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(0);
+    }
+    let parsed = value
+        .parse::<i64>()
+        .map_err(|_| CloudError::bad_request(format!("{field} must be a decimal int64 string")))?;
+    if parsed < 0 {
+        return Err(CloudError::bad_request(format!(
+            "{field} must not be negative"
+        )));
+    }
+    Ok(parsed)
+}

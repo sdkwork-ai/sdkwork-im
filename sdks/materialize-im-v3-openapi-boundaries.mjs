@@ -117,6 +117,7 @@ function isImStandardPath(pathKey, prefix) {
   const route = pathWithoutPrefix(pathKey, prefix);
   return (
     route.startsWith('chat/')
+    || route.startsWith('cloud/')
     || route.startsWith('calls/')
     || route.startsWith('presence/')
     || route.startsWith('realtime/')

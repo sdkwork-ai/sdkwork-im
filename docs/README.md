@@ -40,6 +40,7 @@ Every capability owner remains responsible for the machine contracts and source 
 | Area | Entry | Purpose |
 | --- | --- | --- |
 | Product | [product/prd/PRD.md](product/prd/PRD.md) | Product scope, users, outcomes, and release posture |
+| Product (IM Cloud) | [product/prd/SDKWORK-IM-Cloud-PRD.md](product/prd/SDKWORK-IM-Cloud-PRD.md) | IM Cloud V1.1 requirements: multi-tenant applications, environments, credentials, console, metering |
 | Technical architecture | [architecture/tech/TECH_ARCHITECTURE.md](architecture/tech/TECH_ARCHITECTURE.md) | Current module, runtime, API, SDK, persistence, and security boundaries |
 
 The Canon describes only the current architecture. Superseded designs remain discoverable through

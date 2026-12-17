@@ -40,8 +40,11 @@ function run(step, args, cwd) {
 const argv = process.argv.slice(2);
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 
-run('materialize-local-openapi-seed.mjs', [
-  path.join(scriptDir, 'materialize-local-openapi-seed.mjs'),
+// The repository OpenAPI authority is the source of truth. The original
+// local seed regenerated the mirror from an embedded snapshot and silently
+// discarded newly authored operations (such as the IM Cloud surface).
+run('sync-openapi-authority-mirror.mjs', [
+  path.join(scriptDir, 'sync-openapi-authority-mirror.mjs'),
 ], path.resolve(scriptDir, '..'));
 
 run('materialize-im-v3-openapi-boundaries.mjs', [

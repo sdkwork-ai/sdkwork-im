@@ -1,6 +1,6 @@
 //! Generated route inventory. Do not edit by hand; run pnpm api:assembly:materialize.
 
-pub const ROUTE_CRATE_COUNT: usize = 15;
+pub const ROUTE_CRATE_COUNT: usize = 17;
 
 #[allow(dead_code)]
 pub const ROUTE_CRATE_PACKAGES: &[&str] = &[
@@ -8,6 +8,8 @@ pub const ROUTE_CRATE_PACKAGES: &[&str] = &[
     "sdkwork-routes-im-automation-app-api",
     "sdkwork-routes-im-calls-open-api",
     "sdkwork-routes-im-chat-open-api",
+    "sdkwork-routes-im-cloud-backend-api",
+    "sdkwork-routes-im-cloud-open-api",
     "sdkwork-routes-im-governance-backend-api",
     "sdkwork-routes-im-knowledgebase-app-api",
     "sdkwork-routes-im-media-app-api",

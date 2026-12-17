@@ -14,17 +14,17 @@ the contract authority; SDK-family OpenAPI under `sdks/` is a deterministic mate
 
 | Surface | Prefix | Operations | Authored authority | SDK authority | SDK family |
 | --- | --- | ---: | --- | --- | --- |
-| Open API | `/im/v3/api` | 134 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
+| Open API | `/im/v3/api` | 167 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
 | App API | `/app/v3/api` | 24 | `apis/app-api/communication/sdkwork-im-app-api.openapi.yaml` | `sdks/sdkwork-im-app-sdk/openapi/sdkwork-im-app-api.openapi.yaml` | `sdkwork-im-app-sdk` |
-| Backend API | `/backend/v3/api` | 58 | `apis/backend-api/communication/sdkwork-im-backend-api.openapi.yaml` | `sdks/sdkwork-im-backend-sdk/openapi/sdkwork-im-backend-api.openapi.yaml` | `sdkwork-im-backend-sdk` |
-| **Total** | - | **216** | - | - | - |
+| Backend API | `/backend/v3/api` | 72 | `apis/backend-api/communication/sdkwork-im-backend-api.openapi.yaml` | `sdks/sdkwork-im-backend-sdk/openapi/sdkwork-im-backend-api.openapi.yaml` | `sdkwork-im-backend-sdk` |
+| **Total** | - | **263** | - | - | - |
 
 ## Operation Inventory
 
 Each row is extracted from the authored OpenAPI `paths` object. Method, path, and `operationId`
 are public contract identifiers and must change at the OpenAPI source before this file is regenerated.
 
-### Open API (134)
+### Open API (167)
 
 | Method | Path | operationId |
 | --- | --- | --- |
@@ -92,6 +92,39 @@ are public contract identifiers and must change at the OpenAPI source before thi
 | `GET` | `/im/v3/api/chat/rooms/{roomId}` | `rooms.retrieve` |
 | `POST` | `/im/v3/api/chat/rooms/{roomId}/enter` | `rooms.enter` |
 | `POST` | `/im/v3/api/chat/rooms/{roomId}/leave` | `rooms.leave` |
+| `GET` | `/im/v3/api/cloud/client/conversations` | `cloudClient.conversations.list` |
+| `GET` | `/im/v3/api/cloud/client/conversations/{conversationId}` | `cloudClient.conversations.retrieve` |
+| `PATCH` | `/im/v3/api/cloud/client/conversations/{conversationId}` | `cloudClient.conversations.update` |
+| `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/dissolve` | `cloudClient.conversations.dissolve` |
+| `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/leave` | `cloudClient.conversations.leave` |
+| `GET` | `/im/v3/api/cloud/client/conversations/{conversationId}/members` | `cloudClient.members.list` |
+| `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/members` | `cloudClient.members.create` |
+| `PATCH` | `/im/v3/api/cloud/client/conversations/{conversationId}/members/{userId}` | `cloudClient.members.update` |
+| `DELETE` | `/im/v3/api/cloud/client/conversations/{conversationId}/members/{userId}` | `cloudClient.members.delete` |
+| `GET` | `/im/v3/api/cloud/client/conversations/{conversationId}/messages` | `cloudClient.messages.list` |
+| `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/messages` | `cloudClient.messages.create` |
+| `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}/recall` | `cloudClient.messages.recall` |
+| `PUT` | `/im/v3/api/cloud/client/conversations/{conversationId}/preferences` | `cloudClient.conversations.preferences.update` |
+| `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/read` | `cloudClient.conversations.read` |
+| `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/transfer` | `cloudClient.conversations.transfer` |
+| `POST` | `/im/v3/api/cloud/client/conversations/direct` | `cloudClient.directConversations.create` |
+| `POST` | `/im/v3/api/cloud/client/conversations/groups` | `cloudClient.groupConversations.create` |
+| `POST` | `/im/v3/api/cloud/client/logout` | `cloudClient.logout` |
+| `GET` | `/im/v3/api/cloud/client/me` | `cloudClient.me.retrieve` |
+| `GET` | `/im/v3/api/cloud/client/me/devices` | `cloudClient.meDevices.list` |
+| `DELETE` | `/im/v3/api/cloud/client/me/devices/{deviceId}` | `cloudClient.meDevices.delete` |
+| `POST` | `/im/v3/api/cloud/client/sessions/{sessionId}/revoke` | `cloudClient.sessions.revoke` |
+| `GET` | `/im/v3/api/cloud/client/sync` | `cloudClient.sync.list` |
+| `GET` | `/im/v3/api/cloud/conversations/{conversationId}` | `cloudConversations.retrieve` |
+| `GET` | `/im/v3/api/cloud/conversations/{conversationId}/messages` | `cloudMessages.list` |
+| `POST` | `/im/v3/api/cloud/conversations/{conversationId}/messages` | `cloudMessages.create` |
+| `POST` | `/im/v3/api/cloud/conversations/groups` | `cloudGroups.create` |
+| `GET` | `/im/v3/api/cloud/usage` | `cloudUsage.retrieve` |
+| `GET` | `/im/v3/api/cloud/users` | `cloudUsers.list` |
+| `POST` | `/im/v3/api/cloud/users` | `cloudUsers.create` |
+| `GET` | `/im/v3/api/cloud/users/{userId}` | `cloudUsers.retrieve` |
+| `PATCH` | `/im/v3/api/cloud/users/{userId}` | `cloudUsers.update` |
+| `POST` | `/im/v3/api/cloud/users/{userId}/tokens` | `cloudUsers.tokens.create` |
 | `POST` | `/im/v3/api/presence/heartbeat` | `presence.heartbeat` |
 | `GET` | `/im/v3/api/presence/me` | `presence.me.retrieve` |
 | `GET` | `/im/v3/api/realtime/events` | `realtime.events.list` |
@@ -192,10 +225,24 @@ are public contract identifiers and must change at the OpenAPI source before thi
 | `GET` | `/app/v3/api/portal/realtime` | `realtime.retrieve` |
 | `GET` | `/app/v3/api/portal/workspace` | `workspace.retrieve` |
 
-### Backend API (58)
+### Backend API (72)
 
 | Method | Path | operationId |
 | --- | --- | --- |
+| `GET` | `/backend/v3/api/admin/cloud/applications` | `cloudBackend.applications.list` |
+| `POST` | `/backend/v3/api/admin/cloud/applications` | `cloudBackend.applications.create` |
+| `GET` | `/backend/v3/api/admin/cloud/applications/{applicationId}` | `cloudBackend.applications.retrieve` |
+| `PATCH` | `/backend/v3/api/admin/cloud/applications/{applicationId}` | `cloudBackend.applications.update` |
+| `GET` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments` | `cloudBackend.environments.list` |
+| `GET` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials` | `cloudBackend.credentials.list` |
+| `POST` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials` | `cloudBackend.credentials.create` |
+| `POST` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials/{credentialId}/revoke` | `cloudBackend.credentials.revoke` |
+| `POST` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials/{credentialId}/rotate` | `cloudBackend.credentials.rotate` |
+| `GET` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/usage` | `cloudBackend.usage.retrieve` |
+| `GET` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/users` | `cloudBackend.users.list` |
+| `POST` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/users` | `cloudBackend.users.create` |
+| `GET` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/users/{userId}` | `cloudBackend.users.retrieve` |
+| `PATCH` | `/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/users/{userId}` | `cloudBackend.users.update` |
 | `GET` | `/backend/v3/api/audit/export` | `audit.export.retrieve` |
 | `GET` | `/backend/v3/api/audit/records` | `audit.records.list` |
 | `POST` | `/backend/v3/api/audit/records` | `audit.records.create` |

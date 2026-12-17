@@ -1,0 +1,859 @@
+//! Application registry, environments, and application credentials.
+
+use chrono::{DateTime, Utc};
+use postgres::GenericClient;
+use serde_json::Value;
+
+use crate::db::{CloudService, decode_id_cursor, new_id, validate_admin_scope};
+use crate::error::CloudError;
+use crate::model::{
+    AdminScope, ApplicationView, CLOUD_ENVIRONMENTS, CreateApplicationRequest,
+    CreateCredentialRequest, CredentialSecretView, CredentialView, CursorPage, EnvironmentView,
+    PageInfo, UpdateApplicationRequest,
+};
+use sdkwork_utils_rust::{
+    base64url_decode, base64url_encode, random_string, secure_compare, sha256_hash,
+};
+
+const APPLICATION_COLUMNS: &str = "application_id, app_key, name, description, icon_url, \
+    app_type, status, created_by, created_at, updated_at, disabled_at";
+
+const ENVIRONMENT_COLUMNS: &str = "environment, status, settings_json, created_at, updated_at";
+
+const CREDENTIAL_COLUMNS: &str = "credential_id, application_id, environment, kind, name, \
+    secret_prefix, scopes_json, status, created_by, created_at, last_used_at, expires_at, revoked_at";
+
+impl CloudService {
+    // -- applications -----------------------------------------------------
+
+    pub fn create_application_sync(
+        &self,
+        admin: &AdminScope,
+        request: &CreateApplicationRequest,
+        created_by: &str,
+    ) -> Result<ApplicationView, CloudError> {
+        validate_admin_scope(admin)?;
+        let app_key = normalize_app_key(&request.app_key)?;
+        let name = normalize_name(&request.name, 120, "application name")?;
+        let description = request.description.clone().unwrap_or_default();
+        let icon_url = normalize_optional_text(request.icon_url.as_deref(), 2048, "icon URL")?;
+        let app_type = request
+            .app_type
+            .as_deref()
+            .map(|value| normalize_token(value, 64, "application type"))
+            .transpose()?
+            .unwrap_or_else(|| "general".to_owned());
+        let settings = normalize_object(request.settings.clone(), "application settings")?;
+
+        let application_id = new_id("imapp", 24);
+        let token_secret = format!("{}{}", random_string(24), random_string(24));
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        tx.execute(
+            "INSERT INTO im_cloud_applications \
+             (tenant_id, organization_id, application_id, app_key, name, description, icon_url, \
+              app_type, settings_json, created_by, token_secret) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+            &[
+                &admin.tenant_id,
+                &admin.organization_id,
+                &application_id,
+                &app_key,
+                &name,
+                &description,
+                &icon_url,
+                &app_type,
+                &settings,
+                &created_by,
+                &token_secret,
+            ],
+        )?;
+        for environment in CLOUD_ENVIRONMENTS {
+            tx.execute(
+                "INSERT INTO im_cloud_application_environments \
+                 (tenant_id, organization_id, application_id, environment) \
+                 VALUES ($1, $2, $3, $4)",
+                &[
+                    &admin.tenant_id,
+                    &admin.organization_id,
+                    &application_id,
+                    &environment,
+                ],
+            )?;
+        }
+        insert_audit(
+            &mut tx,
+            admin,
+            &application_id,
+            "",
+            "application.created",
+            "iam-user",
+            created_by,
+            "application",
+            &application_id,
+        )?;
+        tx.commit()?;
+        self.get_application_sync(admin, &application_id)
+    }
+
+    pub fn list_applications_sync(
+        &self,
+        admin: &AdminScope,
+        limit: i64,
+        cursor: Option<&str>,
+    ) -> Result<CursorPage<ApplicationView>, CloudError> {
+        validate_admin_scope(admin)?;
+        let limit = normalize_limit(limit, 50, 200)?;
+        let after = decode_id_cursor(cursor, "Applications")?;
+        let fetch_limit = limit + 1;
+        let mut client = self.connection()?;
+        let rows = match after {
+            Some(after) => client.query(
+                &format!(
+                    "SELECT {APPLICATION_COLUMNS} FROM im_cloud_applications \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id > $3 \
+                     ORDER BY application_id ASC LIMIT $4"
+                ),
+                &[
+                    &admin.tenant_id,
+                    &admin.organization_id,
+                    &after,
+                    &fetch_limit,
+                ],
+            )?,
+            None => client.query(
+                &format!(
+                    "SELECT {APPLICATION_COLUMNS} FROM im_cloud_applications \
+                     WHERE tenant_id = $1 AND organization_id = $2 \
+                     ORDER BY application_id ASC LIMIT $3"
+                ),
+                &[&admin.tenant_id, &admin.organization_id, &fetch_limit],
+            )?,
+        };
+        let has_more = rows.len() as i64 > limit;
+        let mut applications = Vec::with_capacity(rows.len());
+        for row in rows.iter().take(limit as usize) {
+            let mut view = application_from_row(row);
+            view.environments = load_environments(&mut *client, admin, &view.application_id)?;
+            applications.push(view);
+        }
+        let next_cursor = if has_more {
+            applications.last().map(|app| app.application_id.clone())
+        } else {
+            None
+        };
+        Ok(CursorPage {
+            items: applications,
+            page_info: PageInfo::cursor(has_more, next_cursor),
+        })
+    }
+
+    pub fn get_application_sync(
+        &self,
+        admin: &AdminScope,
+        application_id: &str,
+    ) -> Result<ApplicationView, CloudError> {
+        validate_admin_scope(admin)?;
+        let mut client = self.connection()?;
+        let row = client
+            .query_opt(
+                &format!(
+                    "SELECT {APPLICATION_COLUMNS} FROM im_cloud_applications \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3"
+                ),
+                &[&admin.tenant_id, &admin.organization_id, &application_id],
+            )?
+            .ok_or_else(|| CloudError::not_found("application not found"))?;
+        let mut view = application_from_row(&row);
+        view.environments = load_environments(&mut *client, admin, application_id)?;
+        Ok(view)
+    }
+
+    pub fn update_application_sync(
+        &self,
+        admin: &AdminScope,
+        application_id: &str,
+        request: &UpdateApplicationRequest,
+        actor_id: &str,
+    ) -> Result<ApplicationView, CloudError> {
+        validate_admin_scope(admin)?;
+        let current = self.get_application_sync(admin, application_id)?;
+        let name = match request.name.as_deref() {
+            Some(value) => normalize_name(value, 120, "application name")?,
+            None => current.name.clone(),
+        };
+        let description = request
+            .description
+            .clone()
+            .unwrap_or_else(|| current.description.clone());
+        let icon_url = match &request.icon_url {
+            Some(value) => normalize_optional_text(Some(value.as_str()), 2048, "icon URL")?,
+            None => current.icon_url.clone(),
+        };
+        let app_type = match request.app_type.as_deref() {
+            Some(value) => normalize_token(value, 64, "application type")?,
+            None => current.app_type.clone(),
+        };
+        let status = match request.status.as_deref() {
+            Some(value) => match value {
+                "active" | "disabled" => value.to_owned(),
+                _ => {
+                    return Err(CloudError::bad_request(
+                        "application status must be active or disabled",
+                    ));
+                }
+            },
+            None => current.status.clone(),
+        };
+        let settings = match &request.settings {
+            Some(value) => normalize_object(Some(value.clone()), "application settings")?,
+            None => {
+                let mut client = self.connection()?;
+                client
+                    .query_one(
+                        "SELECT settings_json FROM im_cloud_applications \
+                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3",
+                        &[&admin.tenant_id, &admin.organization_id, &application_id],
+                    )?
+                    .get::<_, Value>(0)
+            }
+        };
+
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        tx.execute(
+            "UPDATE im_cloud_applications \
+             SET name = $4, description = $5, icon_url = $6, app_type = $7, status = $8, \
+                 settings_json = $9, updated_at = NOW(), \
+                 disabled_at = CASE WHEN $8 = 'disabled' THEN COALESCE(disabled_at, NOW()) ELSE NULL END \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3",
+            &[
+                &admin.tenant_id,
+                &admin.organization_id,
+                &application_id,
+                &name,
+                &description,
+                &icon_url,
+                &app_type,
+                &status,
+                &settings,
+            ],
+        )?;
+        insert_audit(
+            &mut tx,
+            admin,
+            application_id,
+            "",
+            "application.updated",
+            "iam-user",
+            actor_id,
+            "application",
+            application_id,
+        )?;
+        tx.commit()?;
+        self.get_application_sync(admin, application_id)
+    }
+
+    pub fn list_environments_sync(
+        &self,
+        admin: &AdminScope,
+        application_id: &str,
+    ) -> Result<Vec<EnvironmentView>, CloudError> {
+        validate_admin_scope(admin)?;
+        self.get_application_sync(admin, application_id)?;
+        let mut client = self.connection()?;
+        load_environments(&mut *client, admin, application_id)
+    }
+
+    // -- credentials ------------------------------------------------------
+
+    pub fn create_credential_sync(
+        &self,
+        admin: &AdminScope,
+        application_id: &str,
+        environment: &str,
+        request: &CreateCredentialRequest,
+        created_by: &str,
+    ) -> Result<CredentialSecretView, CloudError> {
+        validate_admin_scope(admin)?;
+        let environment = normalize_environment(environment)?;
+        let app = self.get_application_sync(admin, application_id)?;
+        if app.status != "active" {
+            return Err(CloudError::conflict(
+                "cannot create credentials for a disabled application",
+            ));
+        }
+        let kind = match request.kind.as_str() {
+            "client" | "server" => request.kind.as_str(),
+            _ => {
+                return Err(CloudError::bad_request(
+                    "credential kind must be client or server",
+                ));
+            }
+        };
+        let name = request
+            .name
+            .as_deref()
+            .map(|value| normalize_name(value, 120, "credential name"))
+            .transpose()?
+            .unwrap_or_else(|| match kind {
+                "server" => "server key".to_owned(),
+                _ => "client credential".to_owned(),
+            });
+        let scopes = match &request.scopes {
+            Some(values) if !values.is_empty() => values.clone(),
+            _ => match kind {
+                "server" => vec!["im.server".to_owned()],
+                _ => vec!["im.client".to_owned()],
+            },
+        };
+        for scope in &scopes {
+            normalize_token(scope, 64, "credential scope")?;
+        }
+        if let Some(expires_at) = request.expires_at
+            && expires_at <= Utc::now()
+        {
+            return Err(CloudError::bad_request(
+                "credential expiry must be in the future",
+            ));
+        }
+
+        let prefix_marker = match kind {
+            "server" => "imsk",
+            _ => "imck",
+        };
+        // The lookup prefix carries the resolved tenant/organization scope
+        // (base64url, '~'-separated) so credential resolution can bind both
+        // scope columns instead of scanning across organizations.
+        let tenant_segment = base64url_encode(admin.tenant_id.as_bytes());
+        let organization_segment = base64url_encode(admin.organization_id.as_bytes());
+        let secret_prefix = format!(
+            "{prefix_marker}_{tenant_segment}~{organization_segment}~{}",
+            random_string(12)
+        );
+        let raw_secret = format!("{secret_prefix}.{}", random_string(40));
+        let secret_hash = sha256_hash(raw_secret.as_bytes());
+        let credential_id = new_id("imcred", 24);
+        let scopes_json = serde_json::to_value(&scopes)
+            .map_err(|error| CloudError::internal(format!("scope encode failed: {error}")))?;
+
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let env_row = tx
+            .query_opt(
+                "SELECT status FROM im_cloud_application_environments \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4",
+                &[
+                    &admin.tenant_id,
+                    &admin.organization_id,
+                    &application_id,
+                    &environment,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("application environment not found"))?;
+        let env_status: String = env_row.get(0);
+        if env_status != "active" {
+            return Err(CloudError::conflict(
+                "cannot create credentials for a disabled environment",
+            ));
+        }
+        tx.execute(
+            "INSERT INTO im_cloud_credentials \
+             (tenant_id, organization_id, application_id, environment, credential_id, kind, name, \
+              secret_prefix, secret_hash, scopes_json, created_by, expires_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+            &[
+                &admin.tenant_id,
+                &admin.organization_id,
+                &application_id,
+                &environment,
+                &credential_id,
+                &kind,
+                &name,
+                &secret_prefix,
+                &secret_hash,
+                &scopes_json,
+                &created_by,
+                &request.expires_at,
+            ],
+        )?;
+        insert_audit(
+            &mut tx,
+            admin,
+            application_id,
+            &environment,
+            "credential.created",
+            "iam-user",
+            created_by,
+            "credential",
+            &credential_id,
+        )?;
+        tx.commit()?;
+
+        let credential = self.get_credential_sync(admin, application_id, &environment, &credential_id)?;
+        Ok(CredentialSecretView {
+            credential,
+            secret: raw_secret,
+        })
+    }
+
+    pub fn list_credentials_sync(
+        &self,
+        admin: &AdminScope,
+        application_id: &str,
+        environment: &str,
+    ) -> Result<Vec<CredentialView>, CloudError> {
+        validate_admin_scope(admin)?;
+        let environment = normalize_environment(environment)?;
+        self.get_application_sync(admin, application_id)?;
+        let mut client = self.connection()?;
+        let rows = client.query(
+            &format!(
+                "SELECT {CREDENTIAL_COLUMNS} FROM im_cloud_credentials \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 \
+                 ORDER BY created_at DESC, credential_id DESC"
+            ),
+            &[
+                &admin.tenant_id,
+                &admin.organization_id,
+                &application_id,
+                &environment,
+            ],
+        )?;
+        Ok(rows.iter().map(credential_from_row).collect())
+    }
+
+    pub fn get_credential_sync(
+        &self,
+        admin: &AdminScope,
+        application_id: &str,
+        environment: &str,
+        credential_id: &str,
+    ) -> Result<CredentialView, CloudError> {
+        let mut client = self.connection()?;
+        let row = client
+            .query_opt(
+                &format!(
+                    "SELECT {CREDENTIAL_COLUMNS} FROM im_cloud_credentials \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND credential_id = $5"
+                ),
+                &[
+                    &admin.tenant_id,
+                    &admin.organization_id,
+                    &application_id,
+                    &environment,
+                    &credential_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("credential not found"))?;
+        Ok(credential_from_row(&row))
+    }
+
+    pub fn revoke_credential_sync(
+        &self,
+        admin: &AdminScope,
+        application_id: &str,
+        environment: &str,
+        credential_id: &str,
+        actor_id: &str,
+    ) -> Result<CredentialView, CloudError> {
+        validate_admin_scope(admin)?;
+        let environment = normalize_environment(environment)?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let updated = tx.execute(
+            "UPDATE im_cloud_credentials \
+             SET status = 'revoked', revoked_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND credential_id = $5 AND status = 'active'",
+            &[
+                &admin.tenant_id,
+                &admin.organization_id,
+                &application_id,
+                &environment,
+                &credential_id,
+            ],
+        )?;
+        if updated > 0 {
+            insert_audit(
+                &mut tx,
+                admin,
+                application_id,
+                &environment,
+                "credential.revoked",
+                "iam-user",
+                actor_id,
+                "credential",
+                credential_id,
+            )?;
+        }
+        tx.commit()?;
+        self.get_credential_sync(admin, application_id, &environment, credential_id)
+    }
+
+    pub fn rotate_credential_sync(
+        &self,
+        admin: &AdminScope,
+        application_id: &str,
+        environment: &str,
+        credential_id: &str,
+        created_by: &str,
+    ) -> Result<CredentialSecretView, CloudError> {
+        validate_admin_scope(admin)?;
+        let environment = normalize_environment(environment)?;
+        let current = self.get_credential_sync(admin, application_id, &environment, credential_id)?;
+        if current.status != "active" {
+            return Err(CloudError::conflict(
+                "only an active credential can be rotated",
+            ));
+        }
+        let request = CreateCredentialRequest {
+            kind: current.kind.clone(),
+            name: Some(current.name.clone()),
+            scopes: Some(current.scopes.clone()),
+            expires_at: None,
+        };
+        let created = self.create_credential_sync(
+            admin,
+            application_id,
+            &environment,
+            &request,
+            created_by,
+        )?;
+        self.revoke_credential_sync(
+            admin,
+            application_id,
+            &environment,
+            credential_id,
+            created_by,
+        )?;
+        Ok(created)
+    }
+
+    // -- credential verification (server keys) ---------------------------
+
+    /// Resolves an application server key (`imsk_...`) to its exact
+    /// application/environment scope. Client credentials never authenticate
+    /// server API calls. The application and environment must be active.
+    pub fn verify_server_key_sync(
+        &self,
+        raw_key: &str,
+    ) -> Result<crate::model::VerifiedServerCredential, CloudError> {
+        let raw_key = raw_key.trim();
+        let (prefix, _) = raw_key
+            .split_once('.')
+            .ok_or_else(|| CloudError::unauthorized("invalid server key"))?;
+        let scope_segments = prefix
+            .strip_prefix("imsk_")
+            .ok_or_else(|| CloudError::unauthorized("invalid server key"))?;
+        let mut segments = scope_segments.split('~');
+        let tenant_segment = segments
+            .next()
+            .ok_or_else(|| CloudError::unauthorized("invalid server key"))?;
+        let organization_segment = segments
+            .next()
+            .ok_or_else(|| CloudError::unauthorized("invalid server key"))?;
+        let random_segment = segments
+            .next()
+            .ok_or_else(|| CloudError::unauthorized("invalid server key"))?;
+        if segments.next().is_some() || random_segment.is_empty() {
+            return Err(CloudError::unauthorized("invalid server key"));
+        }
+        let tenant_id = String::from_utf8(
+            base64url_decode(tenant_segment)
+                .ok_or_else(|| CloudError::unauthorized("invalid server key"))?,
+        )
+        .map_err(|_| CloudError::unauthorized("invalid server key"))?;
+        let organization_id = String::from_utf8(
+            base64url_decode(organization_segment)
+                .ok_or_else(|| CloudError::unauthorized("invalid server key"))?,
+        )
+        .map_err(|_| CloudError::unauthorized("invalid server key"))?;
+        if tenant_id.trim().is_empty() || organization_id.trim().is_empty() {
+            return Err(CloudError::unauthorized("invalid server key"));
+        }
+        let mut client = self.connection()?;
+        let row = client
+            .query_opt(
+                "SELECT c.tenant_id, c.organization_id, c.application_id, c.environment, \
+                        c.credential_id, c.kind, c.secret_hash, c.scopes_json, c.status, \
+                        c.expires_at, a.status AS app_status, e.status AS env_status \
+                 FROM im_cloud_credentials c \
+                 JOIN im_cloud_applications a \
+                   ON a.tenant_id = c.tenant_id AND a.organization_id = c.organization_id \
+                  AND a.application_id = c.application_id \
+                 JOIN im_cloud_application_environments e \
+                   ON e.tenant_id = c.tenant_id AND e.organization_id = c.organization_id \
+                  AND e.application_id = c.application_id AND e.environment = c.environment \
+                 WHERE c.secret_prefix = $1 AND c.tenant_id = $2 \
+                   AND c.organization_id = $3 AND c.kind = 'server'",
+                &[&prefix, &tenant_id, &organization_id],
+            )?
+            .ok_or_else(|| CloudError::unauthorized("invalid server key"))?;
+        let secret_hash: String = row.get("secret_hash");
+        let expected = sha256_hash(raw_key.as_bytes());
+        if !secure_compare(&secret_hash, &expected) {
+            return Err(CloudError::unauthorized("invalid server key"));
+        }
+        let status: String = row.get("status");
+        let app_status: String = row.get("app_status");
+        let env_status: String = row.get("env_status");
+        let expires_at: Option<DateTime<Utc>> = row.get("expires_at");
+        if status != "active" {
+            return Err(CloudError::unauthorized("server key has been revoked"));
+        }
+        if let Some(expires_at) = expires_at
+            && expires_at <= Utc::now()
+        {
+            return Err(CloudError::unauthorized("server key has expired"));
+        }
+        if app_status != "active" || env_status != "active" {
+            return Err(CloudError::forbidden(
+                "the application or environment is disabled",
+            ));
+        }
+        let scopes_json: Value = row.get("scopes_json");
+        let scopes: Vec<String> = serde_json::from_value(scopes_json).unwrap_or_default();
+        let credential_id: String = row.get("credential_id");
+        client.execute(
+            "UPDATE im_cloud_credentials SET last_used_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND credential_id = $5",
+            &[
+                &row.get::<_, String>("tenant_id"),
+                &row.get::<_, String>("organization_id"),
+                &row.get::<_, String>("application_id"),
+                &row.get::<_, String>("environment"),
+                &credential_id,
+            ],
+        )?;
+        Ok(crate::model::VerifiedServerCredential {
+            scope: crate::model::AppScope {
+                tenant_id: row.get("tenant_id"),
+                organization_id: row.get("organization_id"),
+                application_id: row.get("application_id"),
+                environment: row.get("environment"),
+            },
+            credential_id,
+            scopes,
+        })
+    }
+}
+
+pub(crate) fn insert_audit<C: GenericClient>(
+    client: &mut C,
+    admin: &AdminScope,
+    application_id: &str,
+    environment: &str,
+    action: &str,
+    actor_kind: &str,
+    actor_id: &str,
+    target_type: &str,
+    target_id: &str,
+) -> Result<(), CloudError> {
+    client.execute(
+        "INSERT INTO im_cloud_audit_records \
+         (tenant_id, organization_id, application_id, environment, audit_id, action, \
+          actor_kind, actor_id, target_type, target_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        &[
+            &admin.tenant_id,
+            &admin.organization_id,
+            &application_id,
+            &environment,
+            &new_id("imaudit", 24),
+            &action,
+            &actor_kind,
+            &actor_id,
+            &target_type,
+            &target_id,
+        ],
+    )?;
+    Ok(())
+}
+
+fn load_environments<C: GenericClient>(
+    client: &mut C,
+    admin: &AdminScope,
+    application_id: &str,
+) -> Result<Vec<EnvironmentView>, CloudError> {
+    let rows = client.query(
+        &format!(
+            "SELECT {ENVIRONMENT_COLUMNS} FROM im_cloud_application_environments \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+             ORDER BY CASE environment WHEN 'development' THEN 1 WHEN 'test' THEN 2 ELSE 3 END"
+        ),
+        &[&admin.tenant_id, &admin.organization_id, &application_id],
+    )?;
+    Ok(rows.iter().map(environment_from_row).collect())
+}
+
+fn application_from_row(row: &postgres::Row) -> ApplicationView {
+    ApplicationView {
+        application_id: row.get("application_id"),
+        app_key: row.get("app_key"),
+        name: row.get("name"),
+        description: row.get("description"),
+        icon_url: row.get("icon_url"),
+        app_type: row.get("app_type"),
+        status: row.get("status"),
+        environments: Vec::new(),
+        created_by: row.get("created_by"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+        disabled_at: row.get("disabled_at"),
+    }
+}
+
+fn environment_from_row(row: &postgres::Row) -> EnvironmentView {
+    EnvironmentView {
+        environment: row.get("environment"),
+        status: row.get("status"),
+        settings: row.get("settings_json"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+    }
+}
+
+fn credential_from_row(row: &postgres::Row) -> CredentialView {
+    let scopes_json: Value = row.get("scopes_json");
+    CredentialView {
+        credential_id: row.get("credential_id"),
+        application_id: row.get("application_id"),
+        environment: row.get("environment"),
+        kind: row.get("kind"),
+        name: row.get("name"),
+        secret_prefix: row.get("secret_prefix"),
+        scopes: serde_json::from_value(scopes_json).unwrap_or_default(),
+        status: row.get("status"),
+        created_by: row.get("created_by"),
+        created_at: row.get("created_at"),
+        last_used_at: row.get("last_used_at"),
+        expires_at: row.get("expires_at"),
+        revoked_at: row.get("revoked_at"),
+    }
+}
+
+pub(crate) fn normalize_environment(value: &str) -> Result<String, CloudError> {
+    let normalized = value.trim().to_ascii_lowercase();
+    if !crate::model::is_cloud_environment(&normalized) {
+        return Err(CloudError::bad_request(
+            "environment must be development, test, or production",
+        ));
+    }
+    Ok(normalized)
+}
+
+pub(crate) fn normalize_limit(
+    limit: i64,
+    default: i64,
+    max: i64,
+) -> Result<i64, CloudError> {
+    if limit == 0 {
+        return Ok(default);
+    }
+    if limit < 0 || limit > max {
+        return Err(CloudError::bad_request(format!(
+            "limit must be between 1 and {max}"
+        )));
+    }
+    Ok(limit)
+}
+
+pub(crate) fn normalize_app_key(value: &str) -> Result<String, CloudError> {
+    let value = value.trim();
+    if !(3..=64).contains(&value.len()) {
+        return Err(CloudError::bad_request(
+            "app key must be 3 to 64 characters",
+        ));
+    }
+    let mut chars = value.chars();
+    let first = chars.next().unwrap_or_default();
+    if !first.is_ascii_lowercase()
+        || !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+    {
+        return Err(CloudError::bad_request(
+            "app key must start with a lowercase letter and contain only lowercase letters, digits, underscores, or hyphens",
+        ));
+    }
+    Ok(value.to_owned())
+}
+
+pub(crate) fn normalize_name(
+    value: &str,
+    max: usize,
+    field: &str,
+) -> Result<String, CloudError> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().count() > max {
+        return Err(CloudError::bad_request(format!(
+            "{field} must be 1 to {max} characters"
+        )));
+    }
+    if value.chars().any(char::is_control) {
+        return Err(CloudError::bad_request(format!(
+            "{field} must not contain control characters"
+        )));
+    }
+    Ok(value.to_owned())
+}
+
+pub(crate) fn normalize_optional_text(
+    value: Option<&str>,
+    max: usize,
+    field: &str,
+) -> Result<Option<String>, CloudError> {
+    match value {
+        None => Ok(None),
+        Some(value) => {
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                return Ok(None);
+            }
+            if trimmed.chars().count() > max || trimmed.chars().any(char::is_control) {
+                return Err(CloudError::bad_request(format!(
+                    "{field} must be at most {max} characters without control characters"
+                )));
+            }
+            Ok(Some(trimmed.to_owned()))
+        }
+    }
+}
+
+pub(crate) fn normalize_object(
+    value: Option<Value>,
+    field: &str,
+) -> Result<Value, CloudError> {
+    match value {
+        None => Ok(serde_json::json!({})),
+        Some(Value::Object(_)) => Ok(value.unwrap_or_else(|| serde_json::json!({}))),
+        Some(_) => Err(CloudError::bad_request(format!(
+            "{field} must be a JSON object"
+        ))),
+    }
+}
+
+pub(crate) fn normalize_token(
+    value: &str,
+    max: usize,
+    field: &str,
+) -> Result<String, CloudError> {
+    let value = value.trim();
+    if value.is_empty() || value.len() > max {
+        return Err(CloudError::bad_request(format!(
+            "{field} must be 1 to {max} characters"
+        )));
+    }
+    if !value
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-' | '.'))
+    {
+        return Err(CloudError::bad_request(format!(
+            "{field} may contain only lowercase letters, digits, underscores, hyphens, and dots"
+        )));
+    }
+    Ok(value.to_owned())
+}

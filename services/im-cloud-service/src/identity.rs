@@ -1,0 +1,684 @@
+//! Application end users, devices, sessions, and IM-issued user tokens.
+//!
+//! Application users are communication identities owned by the customer
+//! application. They are not SDKWork IAM accounts and never authenticate
+//! console operations.
+
+use chrono::{Duration, Utc};
+use serde_json::Value;
+
+use crate::application::{
+    normalize_limit, normalize_name, normalize_object, normalize_optional_text,
+};
+use crate::db::{
+    CloudService, decode_id_cursor, new_id, validate_app_scope, validate_user_scope,
+};
+use crate::error::CloudError;
+use crate::model::{
+    AppScope, AppUserView, CreateUserRequest, CursorPage, DeviceView, IssueTokenRequest,
+    PageInfo, TokenPayload, TokenView, UpdateUserRequest, UserScope, VerifiedUserSession,
+};
+use sdkwork_utils_rust::{
+    base64url_decode, base64url_encode, hmac_sha256_base64url, secure_compare,
+};
+
+const USER_COLUMNS: &str = "user_id, nickname, avatar_url, gender, profile_json, \
+    custom_fields_json, tags_json, status, platform_user_id, created_at, updated_at, \
+    last_active_at, deactivated_at";
+
+const DEVICE_COLUMNS: &str = "device_id, user_id, device_name, device_type, os_version, \
+    client_version, status, created_at, last_active_at, revoked_at";
+
+const MAX_TOKEN_LIFETIME_SECONDS: i64 = 90 * 24 * 60 * 60;
+const DEFAULT_TOKEN_LIFETIME_SECONDS: i64 = 7 * 24 * 60 * 60;
+
+impl CloudService {
+    // -- users ------------------------------------------------------------
+
+    pub fn create_user_sync(
+        &self,
+        app: &AppScope,
+        request: &CreateUserRequest,
+    ) -> Result<AppUserView, CloudError> {
+        validate_app_scope(app)?;
+        let user_id = normalize_user_id(&request.user_id)?;
+        let nickname = match request.nickname.as_deref() {
+            Some(value) => normalize_name(value, 128, "nickname")?,
+            None => String::new(),
+        };
+        let avatar_url = normalize_optional_text(request.avatar_url.as_deref(), 2048, "avatar URL")?;
+        let gender = normalize_gender(request.gender.as_deref())?;
+        let profile = normalize_object(request.profile.clone(), "user profile")?;
+        let custom_fields = normalize_object(request.custom_fields.clone(), "custom fields")?;
+        let tags = normalize_tags(request.tags.clone())?;
+        let tags_json = serde_json::json!(tags);
+
+        let mut client = self.connection()?;
+        client.execute(
+            "INSERT INTO im_cloud_users \
+             (tenant_id, organization_id, application_id, environment, user_id, nickname, \
+              avatar_url, gender, profile_json, custom_fields_json, tags_json, platform_user_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &user_id,
+                &nickname,
+                &avatar_url,
+                &gender,
+                &profile,
+                &custom_fields,
+                &tags_json,
+                &request.platform_user_id,
+            ],
+        )
+        .map_err(|error| map_user_insert_error(error, &user_id))?;
+        self.get_user_sync(app, &user_id)
+    }
+
+    pub fn get_user_sync(
+        &self,
+        app: &AppScope,
+        user_id: &str,
+    ) -> Result<AppUserView, CloudError> {
+        validate_app_scope(app)?;
+        let user_id = normalize_user_id(user_id)?;
+        let mut client = self.connection()?;
+        let row = client
+            .query_opt(
+                &format!(
+                    "SELECT {USER_COLUMNS} FROM im_cloud_users \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND user_id = $5"
+                ),
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &user_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("application user not found"))?;
+        Ok(user_from_row(&row))
+    }
+
+    pub fn list_users_sync(
+        &self,
+        app: &AppScope,
+        limit: i64,
+        cursor: Option<&str>,
+        status: Option<&str>,
+    ) -> Result<CursorPage<AppUserView>, CloudError> {
+        validate_app_scope(app)?;
+        let limit = normalize_limit(limit, 50, 200)?;
+        let fetch_limit = limit + 1;
+        let after = decode_id_cursor(cursor, "Users")?;
+        let status = match status.map(str::trim).filter(|value| !value.is_empty()) {
+            Some(value) => Some(normalize_status(value)?),
+            None => None,
+        };
+        let mut client = self.connection()?;
+        let rows = client.query(
+            &format!(
+                "SELECT {USER_COLUMNS} FROM im_cloud_users \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 \
+                   AND ($5::text IS NULL OR status = $5) \
+                   AND ($6::text IS NULL OR user_id > $6) \
+                 ORDER BY user_id ASC LIMIT $7"
+            ),
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &status,
+                &after,
+                &fetch_limit,
+            ],
+        )?;
+        let has_more = rows.len() as i64 > limit;
+        let items: Vec<AppUserView> = rows
+            .iter()
+            .take(limit as usize)
+            .map(user_from_row)
+            .collect();
+        let next_cursor = if has_more {
+            items.last().map(|user| user.user_id.clone())
+        } else {
+            None
+        };
+        Ok(CursorPage {
+            items,
+            page_info: PageInfo::cursor(has_more, next_cursor),
+        })
+    }
+
+    pub fn update_user_sync(
+        &self,
+        app: &AppScope,
+        user_id: &str,
+        request: &UpdateUserRequest,
+    ) -> Result<AppUserView, CloudError> {
+        validate_app_scope(app)?;
+        let user_id = normalize_user_id(user_id)?;
+        let current = self.get_user_sync(app, &user_id)?;
+        let nickname = match request.nickname.as_deref() {
+            Some(value) => normalize_name(value, 128, "nickname")?,
+            None => current.nickname.clone(),
+        };
+        let avatar_url = match &request.avatar_url {
+            Some(value) => normalize_optional_text(Some(value.as_str()), 2048, "avatar URL")?,
+            None => current.avatar_url.clone(),
+        };
+        let gender = match request.gender.as_deref() {
+            Some(value) => normalize_gender(Some(value))?,
+            None => current.gender.clone(),
+        };
+        let profile = match &request.profile {
+            Some(value) => normalize_object(Some(value.clone()), "user profile")?,
+            None => current.profile.clone(),
+        };
+        let custom_fields = match &request.custom_fields {
+            Some(value) => normalize_object(Some(value.clone()), "custom fields")?,
+            None => current.custom_fields.clone(),
+        };
+        let tags = match &request.tags {
+            Some(value) => normalize_tags(Some(value.clone()))?,
+            None => current
+                .tags
+                .clone(),
+        };
+        let status = match request.status.as_deref() {
+            Some(value) => normalize_status(value)?,
+            None => current.status.clone(),
+        };
+        let tags_json = serde_json::json!(tags);
+
+        let mut client = self.connection()?;
+        client.execute(
+            "UPDATE im_cloud_users \
+             SET nickname = $6, avatar_url = $7, gender = $8, profile_json = $9, \
+                 custom_fields_json = $10, tags_json = $11, status = $12, updated_at = NOW(), \
+                 deactivated_at = CASE WHEN $12 = 'deactivated' \
+                     THEN COALESCE(deactivated_at, NOW()) ELSE NULL END \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = $5",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &user_id,
+                &nickname,
+                &avatar_url,
+                &gender,
+                &profile,
+                &custom_fields,
+                &tags_json,
+                &status,
+            ],
+        )?;
+        self.get_user_sync(app, &user_id)
+    }
+
+    // -- tokens -----------------------------------------------------------
+
+    pub fn issue_user_token_sync(
+        &self,
+        app: &AppScope,
+        user_id: &str,
+        request: &IssueTokenRequest,
+    ) -> Result<TokenView, CloudError> {
+        validate_app_scope(app)?;
+        let user_id = normalize_user_id(user_id)?;
+        let user = self.get_user_sync(app, &user_id)?;
+        if user.status != "active" {
+            return Err(CloudError::forbidden("the application user is not active"));
+        }
+        let device_id = match request
+            .device_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            Some(value) => normalize_user_id(value)?,
+            None => new_id("dev", 24),
+        };
+        let device_name = request.device_name.clone().unwrap_or_default();
+        let device_type = request.device_type.clone().unwrap_or_else(|| "unknown".to_owned());
+        let os_version = request.os_version.clone().unwrap_or_default();
+        let client_version = request.client_version.clone().unwrap_or_default();
+        for (value, field, max) in [
+            (&device_name, "device name", 128usize),
+            (&device_type, "device type", 64usize),
+            (&os_version, "OS version", 64usize),
+            (&client_version, "client version", 64usize),
+        ] {
+            if value.chars().count() > max || value.chars().any(char::is_control) {
+                return Err(CloudError::bad_request(format!(
+                    "{field} is too long or contains control characters"
+                )));
+            }
+        }
+        let lifetime = request
+            .expires_in_seconds
+            .unwrap_or(DEFAULT_TOKEN_LIFETIME_SECONDS)
+            .clamp(60, MAX_TOKEN_LIFETIME_SECONDS);
+        let expires_at = Utc::now() + Duration::seconds(lifetime);
+        let session_id = new_id("imsess", 24);
+
+        let mut client = self.connection()?;
+        let token_secret: String = client
+            .query_one(
+                "SELECT token_secret FROM im_cloud_applications \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3",
+                &[&app.tenant_id, &app.organization_id, &app.application_id],
+            )
+            .map(|row| row.get(0))?;
+
+        let payload = TokenPayload {
+            v: 1,
+            sid: session_id.clone(),
+            uid: user_id.clone(),
+            aid: app.application_id.clone(),
+            tid: app.tenant_id.clone(),
+            oid: app.organization_id.clone(),
+            env: app.environment.clone(),
+            exp: expires_at.timestamp(),
+        };
+        let token = mint_user_token(&payload, &token_secret)?;
+
+        let mut tx = client.transaction()?;
+        tx.execute(
+            "INSERT INTO im_cloud_devices \
+             (tenant_id, organization_id, application_id, environment, user_id, device_id, \
+              device_name, device_type, os_version, client_version, status, last_active_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', NOW()) \
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id, device_id) \
+             DO UPDATE SET device_name = EXCLUDED.device_name, device_type = EXCLUDED.device_type, \
+                 os_version = EXCLUDED.os_version, client_version = EXCLUDED.client_version, \
+                 status = 'active', revoked_at = NULL, last_active_at = NOW()",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &user_id,
+                &device_id,
+                &device_name,
+                &device_type,
+                &os_version,
+                &client_version,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO im_cloud_user_sessions \
+             (tenant_id, organization_id, application_id, environment, session_id, user_id, \
+              device_id, expires_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &session_id,
+                &user_id,
+                &device_id,
+                &expires_at,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_users SET last_active_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = $5",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &user_id,
+            ],
+        )?;
+        tx.commit()?;
+
+        Ok(TokenView {
+            user_id,
+            session_id,
+            device_id,
+            token,
+            expires_at,
+        })
+    }
+
+    /// Verifies an IM-issued user token and its backing session, device, user,
+    /// application, and environment rows. Any missing or disabled row fails
+    /// closed.
+    pub fn verify_user_token_sync(&self, raw_token: &str) -> Result<VerifiedUserSession, CloudError> {
+        let invalid = || CloudError::unauthorized("invalid or expired application user token");
+        let raw_token = raw_token.trim();
+        let rest = raw_token.strip_prefix("imut.").ok_or_else(invalid)?;
+        let (payload_b64, signature) = rest.split_once('.').ok_or_else(invalid)?;
+        let payload_bytes = base64url_decode(payload_b64).ok_or_else(invalid)?;
+        let payload: TokenPayload = serde_json::from_slice(&payload_bytes).map_err(|_| invalid())?;
+        if payload.v != 1 {
+            return Err(invalid());
+        }
+        if payload.exp <= Utc::now().timestamp() {
+            return Err(CloudError::unauthorized("application user token has expired"));
+        }
+        let mut client = self.connection()?;
+        let app_row = client
+            .query_opt(
+                "SELECT tenant_id, organization_id, application_id, status, token_secret \
+                 FROM im_cloud_applications \
+                 WHERE application_id = $1 AND tenant_id = $2 AND organization_id = $3",
+                &[&payload.aid, &payload.tid, &payload.oid],
+            )?
+            .ok_or_else(invalid)?;
+        let token_secret: String = app_row.get("token_secret");
+        let expected = hmac_sha256_base64url(payload_b64.as_bytes(), token_secret.as_bytes());
+        if !secure_compare(&expected, signature) {
+            return Err(invalid());
+        }
+        let tenant_id: String = app_row.get("tenant_id");
+        let organization_id: String = app_row.get("organization_id");
+        let application_id: String = app_row.get("application_id");
+        let app_status: String = app_row.get("status");
+        if tenant_id != payload.tid
+            || organization_id != payload.oid
+            || application_id != payload.aid
+        {
+            return Err(invalid());
+        }
+        if !crate::model::is_cloud_environment(payload.env.as_str()) {
+            return Err(invalid());
+        }
+        let environment = payload.env.clone();
+        if app_status != "active" {
+            return Err(CloudError::forbidden("the application is not active"));
+        }
+        let env_status: Option<String> = client
+            .query_opt(
+                "SELECT status FROM im_cloud_application_environments \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4",
+                &[&tenant_id, &organization_id, &application_id, &environment],
+            )?
+            .map(|row| row.get(0));
+        if env_status.as_deref() != Some("active") {
+            return Err(CloudError::forbidden("the application environment is not active"));
+        }
+        let session = client
+            .query_opt(
+                "SELECT user_id, device_id, expires_at, revoked_at FROM im_cloud_user_sessions \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND session_id = $5",
+                &[
+                    &tenant_id,
+                    &organization_id,
+                    &application_id,
+                    &environment,
+                    &payload.sid,
+                ],
+            )?
+            .ok_or_else(invalid)?;
+        let session_user_id: String = session.get("user_id");
+        let device_id: String = session.get("device_id");
+        let session_expires: chrono::DateTime<Utc> = session.get("expires_at");
+        let revoked_at: Option<chrono::DateTime<Utc>> = session.get("revoked_at");
+        if session_user_id != payload.uid || revoked_at.is_some() || session_expires <= Utc::now() {
+            return Err(invalid());
+        }
+        let user_status: Option<String> = client
+            .query_opt(
+                "SELECT status FROM im_cloud_users \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND user_id = $5",
+                &[
+                    &tenant_id,
+                    &organization_id,
+                    &application_id,
+                    &environment,
+                    &payload.uid,
+                ],
+            )?
+            .map(|row| row.get(0));
+        if user_status.as_deref() != Some("active") {
+            return Err(CloudError::forbidden("the application user is not active"));
+        }
+        let device_status: Option<String> = client
+            .query_opt(
+                "SELECT status FROM im_cloud_devices \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND user_id = $5 AND device_id = $6",
+                &[
+                    &tenant_id,
+                    &organization_id,
+                    &application_id,
+                    &environment,
+                    &payload.uid,
+                    &device_id,
+                ],
+            )?
+            .map(|row| row.get(0));
+        if device_status.as_deref() != Some("active") {
+            return Err(CloudError::forbidden("the device session has been revoked"));
+        }
+        Ok(VerifiedUserSession {
+            scope: UserScope {
+                app: AppScope {
+                    tenant_id,
+                    organization_id,
+                    application_id,
+                    environment,
+                },
+                user_id: payload.uid,
+            },
+            session_id: payload.sid,
+            device_id,
+        })
+    }
+
+    // -- devices and sessions --------------------------------------------
+
+    pub fn list_devices_sync(&self, user: &UserScope) -> Result<Vec<DeviceView>, CloudError> {
+        validate_user_scope(user)?;
+        let mut client = self.connection()?;
+        let rows = client.query(
+            &format!(
+                "SELECT {DEVICE_COLUMNS} FROM im_cloud_devices \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND user_id = $5 \
+                 ORDER BY last_active_at DESC, device_id ASC"
+            ),
+            &[
+                &user.app.tenant_id,
+                &user.app.organization_id,
+                &user.app.application_id,
+                &user.app.environment,
+                &user.user_id,
+            ],
+        )?;
+        Ok(rows.iter().map(device_from_row).collect())
+    }
+
+    pub fn revoke_device_sync(&self, user: &UserScope, device_id: &str) -> Result<(), CloudError> {
+        validate_user_scope(user)?;
+        let device_id = normalize_user_id(device_id)?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let updated = tx.execute(
+            "UPDATE im_cloud_devices \
+             SET status = 'revoked', revoked_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = $5 AND device_id = $6 AND status = 'active'",
+            &[
+                &user.app.tenant_id,
+                &user.app.organization_id,
+                &user.app.application_id,
+                &user.app.environment,
+                &user.user_id,
+                &device_id,
+            ],
+        )?;
+        if updated == 0 {
+            return Err(CloudError::not_found("device not found"));
+        }
+        tx.execute(
+            "UPDATE im_cloud_user_sessions SET revoked_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = $5 AND device_id = $6 AND revoked_at IS NULL",
+            &[
+                &user.app.tenant_id,
+                &user.app.organization_id,
+                &user.app.application_id,
+                &user.app.environment,
+                &user.user_id,
+                &device_id,
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn revoke_session_sync(
+        &self,
+        user: &UserScope,
+        session_id: &str,
+    ) -> Result<(), CloudError> {
+        validate_user_scope(user)?;
+        let session_id = normalize_user_id(session_id)?;
+        let mut client = self.connection()?;
+        let updated = client.execute(
+            "UPDATE im_cloud_user_sessions SET revoked_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = $5 AND session_id = $6 AND revoked_at IS NULL",
+            &[
+                &user.app.tenant_id,
+                &user.app.organization_id,
+                &user.app.application_id,
+                &user.app.environment,
+                &user.user_id,
+                &session_id,
+            ],
+        )?;
+        if updated == 0 {
+            return Err(CloudError::not_found("session not found"));
+        }
+        Ok(())
+    }
+}
+
+fn mint_user_token(payload: &TokenPayload, secret: &str) -> Result<String, CloudError> {
+    let bytes = serde_json::to_vec(payload)
+        .map_err(|error| CloudError::internal(format!("token payload encode failed: {error}")))?;
+    let payload_b64 = base64url_encode(&bytes);
+    let signature = hmac_sha256_base64url(payload_b64.as_bytes(), secret.as_bytes());
+    Ok(format!("imut.{payload_b64}.{signature}"))
+}
+
+fn normalize_user_id(value: &str) -> Result<String, CloudError> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().count() > 128 {
+        return Err(CloudError::bad_request(
+            "user id must be 1 to 128 characters",
+        ));
+    }
+    if value
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(CloudError::bad_request(
+            "user id must not contain whitespace or control characters",
+        ));
+    }
+    Ok(value.to_owned())
+}
+
+fn normalize_gender(value: Option<&str>) -> Result<String, CloudError> {
+    match value.map(str::trim).filter(|value| !value.is_empty()) {
+        None => Ok("unknown".to_owned()),
+        Some(value) if matches!(value, "male" | "female" | "unknown") => Ok(value.to_owned()),
+        Some(_) => Err(CloudError::bad_request(
+            "gender must be male, female, or unknown",
+        )),
+    }
+}
+
+fn normalize_tags(tags: Option<Vec<String>>) -> Result<Vec<String>, CloudError> {
+    let Some(tags) = tags else {
+        return Ok(Vec::new());
+    };
+    if tags.len() > 32 {
+        return Err(CloudError::bad_request("at most 32 user tags are allowed"));
+    }
+    let mut normalized = Vec::with_capacity(tags.len());
+    for tag in tags {
+        let tag = tag.trim();
+        if tag.is_empty() || tag.chars().count() > 64 || tag.chars().any(char::is_control) {
+            return Err(CloudError::bad_request(
+                "each user tag must be 1 to 64 characters without control characters",
+            ));
+        }
+        normalized.push(tag.to_owned());
+    }
+    normalized.sort();
+    normalized.dedup();
+    Ok(normalized)
+}
+
+fn normalize_status(value: &str) -> Result<String, CloudError> {
+    match value.trim() {
+        "active" | "disabled" | "deactivated" => Ok(value.trim().to_owned()),
+        _ => Err(CloudError::bad_request(
+            "user status must be active, disabled, or deactivated",
+        )),
+    }
+}
+
+fn map_user_insert_error(error: postgres::Error, user_id: &str) -> CloudError {
+    if let Some(db_error) = error.as_db_error()
+        && db_error.code().code() == "23505"
+    {
+        return CloudError::conflict(format!("application user {user_id} already exists"));
+    }
+    CloudError::from(error)
+}
+
+fn user_from_row(row: &postgres::Row) -> AppUserView {
+    let tags_json: Value = row.get("tags_json");
+    AppUserView {
+        user_id: row.get("user_id"),
+        nickname: row.get("nickname"),
+        avatar_url: row.get("avatar_url"),
+        gender: row.get("gender"),
+        profile: row.get("profile_json"),
+        custom_fields: row.get("custom_fields_json"),
+        tags: serde_json::from_value(tags_json).unwrap_or_default(),
+        status: row.get("status"),
+        platform_user_id: row.get("platform_user_id"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+        last_active_at: row.get("last_active_at"),
+        deactivated_at: row.get("deactivated_at"),
+    }
+}
+
+fn device_from_row(row: &postgres::Row) -> DeviceView {
+    DeviceView {
+        device_id: row.get("device_id"),
+        user_id: row.get("user_id"),
+        device_name: row.get("device_name"),
+        device_type: row.get("device_type"),
+        os_version: row.get("os_version"),
+        client_version: row.get("client_version"),
+        status: row.get("status"),
+        created_at: row.get("created_at"),
+        last_active_at: row.get("last_active_at"),
+        revoked_at: row.get("revoked_at"),
+    }
+}

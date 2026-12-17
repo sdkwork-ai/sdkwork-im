@@ -221,6 +221,15 @@ pub async fn assemble_api_router_with_realtime_bootstrap(
 
     router = router.merge(sdkwork_routes_im_stream_app_api::gateway_mount());
 
+    // IM Cloud: application-scoped, multi-tenant communication surface.
+    let cloud_service = im_cloud_service::CloudService::from_env()?;
+    router = router.merge(
+        sdkwork_routes_im_cloud_open_api::gateway_mount_with_service(cloud_service.clone()),
+    );
+    router = router.merge(
+        sdkwork_routes_im_cloud_backend_api::gateway_mount_with_service(cloud_service),
+    );
+
     let mut readiness_checks =
         vec![sdkwork_im_service_readiness::resolve_im_service_readiness_check().await];
     if let Some(bootstrap) = realtime_bootstrap {
@@ -272,6 +281,8 @@ fn build_route_manifest() -> HttpRouteManifest {
         sdkwork_routes_im_social_open_api::gateway_route_manifest(),
         sdkwork_routes_im_space_open_api::gateway_route_manifest(),
         sdkwork_routes_im_stream_app_api::gateway_route_manifest(),
+        sdkwork_routes_im_cloud_open_api::gateway_route_manifest(),
+        sdkwork_routes_im_cloud_backend_api::gateway_route_manifest(),
     ];
     HttpRouteManifest::from_owned_routes(
         manifests

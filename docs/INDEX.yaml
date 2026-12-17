@@ -40,4 +40,18 @@ entries:
   - path: docs/runbooks/RUNBOOK-audit-log-investigation.md
     type: runbook
     title: Audit Log Investigation
+  - id: REQ-2026-1217
+    path: docs/product/requirements/REQ-2026-1217-im-cloud-multi-tenant.md
+    layer: work
+    audience: [product, engineering, operations]
+    status: ready
+  - id: ADR-20261217
+    path: docs/architecture/decisions/ADR-20261217-im-cloud-application-scope.md
+    layer: work
+    audience: [engineering, operations]
+    status: accepted
+  - path: docs/product/prd/SDKWORK-IM-Cloud-PRD.md
+    type: prd
+    title: SDKWORK IM Cloud PRD V1.1
+    status: active
 domains: []

@@ -33,7 +33,7 @@ use sdkwork_web_bootstrap::SecurityPolicy;
 use sdkwork_web_core::{
     DomainContextInjector, EnforcePrincipalTenantIsolationPolicy, HttpMetricsDimensions,
     HttpMetricsRegistry, HttpRouteManifest, WebApiSurface, WebEnvironment, WebRequestContext,
-    WebRequestContextProfile,
+    WebRequestContextProfile, WebRequestContextResolver,
 };
 
 static SHARED_IAM_WEB_REQUEST_CONTEXT_RESOLVER: OnceLock<IamWebRequestContextResolver> =
@@ -258,6 +258,36 @@ pub fn wrap_im_open_api_service_router_with_resolver(
     router: Router,
 ) -> Router {
     wrap_im_open_api_service_router_inner(resolver, route_manifest, router)
+}
+
+/// Wraps a router with the canonical IM interceptor pipeline and an
+/// application-owned credential resolver.
+///
+/// IM Cloud's open API authenticates customer application server keys and
+/// application-user tokens, not SDKWork IAM session tokens. The resolver still
+/// receives the same framework request-context, route-manifest, authorization,
+/// tenant-isolation, metrics, and error pipeline as every other IM surface.
+pub fn wrap_im_cloud_service_router_with_resolver<R>(
+    resolver: R,
+    route_manifest: HttpRouteManifest,
+    router: Router,
+) -> Router
+where
+    R: WebRequestContextResolver,
+{
+    let environment = resolve_web_environment_from_process_env();
+    let security_policy = im_service_security_policy(&environment);
+    let authorization_policy = Arc::new(IamAuthorizationPolicy::new(route_manifest.clone()));
+    let tenant_isolation_policy = Arc::new(EnforcePrincipalTenantIsolationPolicy);
+    let layer = WebFrameworkLayer::new(resolver)
+        .with_profile(im_service_context_profile())
+        .with_security_policy(security_policy)
+        .with_route_manifest(route_manifest)
+        .with_authorization_policy(authorization_policy)
+        .with_tenant_isolation_policy(tenant_isolation_policy)
+        .with_domain_injector(Arc::new(ImAppContextInjector))
+        .with_metrics(im_service_http_metrics());
+    with_web_request_context(router, layer)
 }
 
 /// Bootstrap from environment (cloud service processes with IAM database lookup).

@@ -7,6 +7,32 @@ Specs: `DOMAIN_SPEC.md`, `API_SPEC.md`, `SDK_SPEC.md`, `DATABASE_SPEC.md`, `SECU
 `APP_COMPOSITION_SPEC.md`, `DEPLOYMENT_SPEC.md`, `DOCUMENTATION_SPEC.md`,
 `ARCHITECTURE_DECISION_SPEC.md`
 
+## 0. IM Cloud Application-Scope Refactor (2026-12-17)
+
+The product now has an application-scoped cloud core in addition to the original
+organisation-chat implementation:
+
+- `im-cloud-service` (`services/im-cloud-service`) owns applications, environments,
+  application credentials, application users/devices/sessions, direct and group
+  conversations, messages, read cursors, per-user sync events, usage, and audit.
+- `sdkwork-routes-im-cloud-open-api` exposes `/im/v3/api/cloud/**` for customer
+  server integration (`X-API-Key: imsk_...`) and application-user SDKs
+  (`Authorization: Bearer imut_...`).
+- `sdkwork-routes-im-cloud-backend-api` exposes `/backend/v3/api/admin/cloud/**`
+  for the developer console, protected by the SDKWork IAM dual token.
+- PostgreSQL tables `im_cloud_*` are created by migration
+  `database/migrations/postgres/0013_im_cloud_core.up.sql`. Every table and query
+  is bound by the verified `tenant_id`, `organization_id`, `application_id`, and
+  `environment`; there is no ambient or wildcard fallback.
+
+The design authority is
+[ADR-20261217](../decisions/ADR-20261217-im-cloud-application-scope.md) and
+[REQ-2026-1217](../../product/requirements/REQ-2026-1217-im-cloud-multi-tenant.md).
+The original `/im/v3/api/chat/*`, `/im/v3/api/social/*`, and `/im/v3/api/space/*`
+surfaces belong to the pre-cloud internal chat model and are not part of the IM
+Cloud application contract; their retirement from the cloud composition is tracked
+separately.
+
 ## 1. Architecture Overview
 
 SDKWork IM is a contract-first, multi-surface communication application. PostgreSQL normalized

@@ -1,0 +1,813 @@
+//! PostgreSQL-backed integration tests for the IM Cloud core.
+//!
+//! Run from the repository root with the local PostgreSQL profile exported:
+//! `cargo test -p im-cloud-service`.
+//!
+//! Every test uses a fresh random tenant id so the suite can run concurrently
+//! against one database without cross-test interference.
+
+use std::sync::Once;
+
+use chrono::{Duration, Utc};
+use im_cloud_service::{
+    AdminScope, AppScope, CloudService, CreateApplicationRequest, CreateCredentialRequest,
+    CreateGroupConversationRequest, CreateUserRequest, IssueTokenRequest, MarkReadRequest,
+    SendMessageRequest, TransferOwnerRequest, UpdateApplicationRequest, UpdateConversationRequest,
+    UpdateMemberRequest, UpdateUserRequest, UserScope, VerifiedServerCredential,
+};
+use serde_json::json;
+
+fn database_url() -> String {
+    if let Ok(url) = std::env::var("SDKWORK_IM_CLOUD_TEST_DATABASE_URL")
+        && !url.trim().is_empty()
+    {
+        return url;
+    }
+    if let Ok(url) = std::env::var("SDKWORK_DATABASE_URL")
+        && !url.trim().is_empty()
+    {
+        return url;
+    }
+    let host = std::env::var("SDKWORK_DATABASE_HOST").unwrap_or_else(|_| "127.0.0.1".to_owned());
+    let port = std::env::var("SDKWORK_DATABASE_PORT").unwrap_or_else(|_| "5432".to_owned());
+    let name = std::env::var("SDKWORK_DATABASE_NAME")
+        .expect("SDKWORK_DATABASE_NAME is required for cloud integration tests");
+    let user = std::env::var("SDKWORK_DATABASE_USERNAME")
+        .expect("SDKWORK_DATABASE_USERNAME is required for cloud integration tests");
+    let password = std::env::var("SDKWORK_DATABASE_PASSWORD").unwrap_or_default();
+    format!("postgres://{user}:{password}@{host}:{port}/{name}?sslmode=disable")
+}
+
+fn service() -> CloudService {
+    let service = CloudService::from_database_url(&database_url())
+        .expect("test PostgreSQL URL must produce a pool");
+    static SCHEMA: Once = Once::new();
+    SCHEMA.call_once(|| {
+        service
+            .ensure_cloud_schema()
+            .expect("cloud schema migration must apply");
+    });
+    service
+}
+
+fn new_tenant() -> String {
+    format!("imcloudtest{}", sdkwork_utils_rust::random_string(18).to_ascii_lowercase())
+}
+
+fn admin_for(tenant: &str) -> AdminScope {
+    AdminScope::new(tenant, "0")
+}
+
+fn create_app(service: &CloudService, admin: &AdminScope, key: &str) -> im_cloud_service::ApplicationView {
+    service
+        .create_application_sync(
+            admin,
+            &CreateApplicationRequest {
+                app_key: key.to_owned(),
+                name: format!("Test App {key}"),
+                ..Default::default()
+            },
+            "tester",
+        )
+        .expect("application creation")
+}
+
+fn create_server_key(
+    service: &CloudService,
+    admin: &AdminScope,
+    app_id: &str,
+    environment: &str,
+) -> im_cloud_service::CredentialSecretView {
+    service
+        .create_credential_sync(
+            admin,
+            app_id,
+            environment,
+            &CreateCredentialRequest {
+                kind: "server".to_owned(),
+                name: Some("test server key".to_owned()),
+                scopes: None,
+                expires_at: None,
+            },
+            "tester",
+        )
+        .expect("server key creation")
+}
+
+fn app_scope_from_credential(credential: &VerifiedServerCredential) -> AppScope {
+    credential.scope.clone()
+}
+
+fn create_user(service: &CloudService, app: &AppScope, user_id: &str) -> im_cloud_service::AppUserView {
+    service
+        .create_user_sync(
+            app,
+            &CreateUserRequest {
+                user_id: user_id.to_owned(),
+                nickname: Some(format!("User {user_id}")),
+                ..Default::default()
+            },
+        )
+        .expect("user creation")
+}
+
+fn issue_token(service: &CloudService, app: &AppScope, user_id: &str) -> im_cloud_service::TokenView {
+    service
+        .issue_user_token_sync(
+            app,
+            user_id,
+            &IssueTokenRequest {
+                device_name: Some("test device".to_owned()),
+                device_type: Some("web".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("token issuance")
+}
+
+fn user_scope(app: &AppScope, user_id: &str) -> UserScope {
+    UserScope::new(app.clone(), user_id)
+}
+
+#[test]
+fn application_lifecycle_environments_and_credentials_are_scoped() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app = create_app(&service, &admin, "chat");
+    assert_eq!(app.status, "active");
+    assert_eq!(app.environments.len(), 3);
+    let env_names: Vec<&str> = app.environments.iter().map(|e| e.environment.as_str()).collect();
+    assert_eq!(env_names, vec!["development", "test", "production"]);
+
+    // Application keys are unique inside the tenant/org scope.
+    let duplicate = service.create_application_sync(
+        &admin,
+        &CreateApplicationRequest {
+            app_key: "chat".to_owned(),
+            name: "Duplicate".to_owned(),
+            ..Default::default()
+        },
+        "tester",
+    );
+    assert!(duplicate.is_err());
+
+    let credential = create_server_key(&service, &admin, &app.application_id, "development");
+    assert!(credential.secret.starts_with("imsk_"));
+    assert_eq!(credential.credential.kind, "server");
+    assert_eq!(credential.credential.status, "active");
+
+    // List must never expose the plaintext secret or its hash.
+    let listed = service
+        .list_credentials_sync(&admin, &app.application_id, "development")
+        .expect("credential list");
+    assert_eq!(listed.len(), 1);
+    let serialized = serde_json::to_string(&listed).expect("serialize credential list");
+    assert!(!serialized.contains(&credential.secret));
+    assert!(!serialized.contains("secretHash"));
+
+    // The server key resolves to exactly app + environment.
+    let verified = service
+        .verify_server_key_sync(&credential.secret)
+        .expect("valid server key");
+    assert_eq!(verified.scope.application_id, app.application_id);
+    assert_eq!(verified.scope.environment, "development");
+    assert_eq!(verified.scope.tenant_id, tenant);
+
+    // Client credentials never authenticate server API calls.
+    let client_credential = service
+        .create_credential_sync(
+            &admin,
+            &app.application_id,
+            "development",
+            &CreateCredentialRequest {
+                kind: "client".to_owned(),
+                ..Default::default()
+            },
+            "tester",
+        )
+        .expect("client credential creation");
+    assert!(client_credential.secret.starts_with("imck_"));
+    assert!(service.verify_server_key_sync(&client_credential.secret).is_err());
+    assert!(service.verify_server_key_sync("imsk_wrong.secret").is_err());
+
+    // Rotation activates a new key and revokes the old key.
+    let rotated = service
+        .rotate_credential_sync(
+            &admin,
+            &app.application_id,
+            "development",
+            &credential.credential.credential_id,
+            "tester",
+        )
+        .expect("credential rotation");
+    assert_ne!(rotated.secret, credential.secret);
+    assert!(
+        service.verify_server_key_sync(&credential.secret).is_err(),
+        "old key must be revoked after rotation"
+    );
+    assert!(service.verify_server_key_sync(&rotated.secret).is_ok());
+
+    // Revocation takes effect immediately.
+    service
+        .revoke_credential_sync(
+            &admin,
+            &app.application_id,
+            "development",
+            &rotated.credential.credential_id,
+            "tester",
+        )
+        .expect("revoke");
+    assert!(service.verify_server_key_sync(&rotated.secret).is_err());
+
+    // Updates cannot escape the application scope and disabling is explicit.
+    let updated = service
+        .update_application_sync(
+            &admin,
+            &app.application_id,
+            &UpdateApplicationRequest {
+                name: Some("Renamed".to_owned()),
+                status: Some("disabled".to_owned()),
+                ..Default::default()
+            },
+            "tester",
+        )
+        .expect("application update");
+    assert_eq!(updated.name, "Renamed");
+    assert_eq!(updated.status, "disabled");
+    assert!(updated.disabled_at.is_some());
+
+    // Another tenant cannot see this application.
+    let other_tenant = new_tenant();
+    let other_admin = admin_for(&other_tenant);
+    assert!(service.get_application_sync(&other_admin, &app.application_id).is_err());
+}
+
+#[test]
+fn application_users_tokens_devices_and_sessions_fail_closed() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app = create_app(&service, &admin, "app");
+    let credential = create_server_key(&service, &admin, &app.application_id, "production");
+    let app = app_scope_from_credential(
+        &service.verify_server_key_sync(&credential.secret).expect("verify"),
+    );
+
+    let user = create_user(&service, &app, "user-1");
+    assert_eq!(user.user_id, "user-1");
+    assert_eq!(user.status, "active");
+    // Same business id is allowed in another application.
+    let app2 = create_app(&service, &admin, "app2");
+    let app2_scope = AppScope::new(&tenant, "0", &app2.application_id, "production");
+    assert!(create_user(&service, &app2_scope, "user-1").status == "active");
+
+    let token = issue_token(&service, &app, "user-1");
+    assert!(token.token.starts_with("imut."));
+    let verified = service
+        .verify_user_token_sync(&token.token)
+        .expect("valid user token");
+    assert_eq!(verified.scope.user_id, "user-1");
+    assert_eq!(verified.scope.app.application_id, app.application_id);
+    assert_eq!(verified.session_id, token.session_id);
+
+    // A token is bound to its device; revoking one device kills its sessions.
+    let second = issue_token_with_device(&service, &app, "user-1", "device-2");
+    assert_ne!(second.device_id, token.device_id);
+    assert!(service.verify_user_token_sync(&second.token).is_ok());
+    service
+        .revoke_device_sync(&user_scope(&app, "user-1"), &second.device_id)
+        .expect("revoke device");
+    assert!(service.verify_user_token_sync(&second.token).is_err());
+    assert!(service.verify_user_token_sync(&token.token).is_ok());
+
+    // Session revocation is independent of the device.
+    service
+        .revoke_session_sync(&user_scope(&app, "user-1"), &token.session_id)
+        .expect("revoke session");
+    assert!(service.verify_user_token_sync(&token.token).is_err());
+
+    // Disabled users cannot receive new tokens or keep using old ones.
+    let fresh = issue_token(&service, &app, "user-1");
+    assert!(service.verify_user_token_sync(&fresh.token).is_ok());
+    service
+        .update_user_sync(
+            &app,
+            "user-1",
+            &UpdateUserRequest {
+                status: Some("disabled".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("disable user");
+    assert!(service.verify_user_token_sync(&fresh.token).is_err());
+    assert!(service.issue_user_token_sync(&app, "user-1", &IssueTokenRequest::default()).is_err());
+
+    // A token minted for one application cannot be used for another.
+    let other_scope = AppScope::new(&tenant, "0", &app2.application_id, "production");
+    let app2_user = create_user(&service, &other_scope, "user-2");
+    let app2_token = issue_token(&service, &other_scope, &app2_user.user_id);
+    let verified_other = service
+        .verify_user_token_sync(&app2_token.token)
+        .expect("token for other app");
+    assert_eq!(verified_other.scope.app.application_id, app2.application_id);
+    assert!(verified_other.scope.user_id == "user-2");
+
+    // Tampering with the payload invalidates the signature.
+    let tampered = format!("{}x", fresh.token);
+    assert!(service.verify_user_token_sync(&tampered).is_err());
+    assert!(service.verify_user_token_sync("not-a-token").is_err());
+}
+
+fn issue_token_with_device(
+    service: &CloudService,
+    app: &AppScope,
+    user_id: &str,
+    device_id: &str,
+) -> im_cloud_service::TokenView {
+    service
+        .issue_user_token_sync(
+            app,
+            user_id,
+            &IssueTokenRequest {
+                device_id: Some(device_id.to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("token issuance with device")
+}
+
+#[test]
+fn direct_conversation_messages_idempotency_unread_and_sync() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "imapp");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "test");
+    let app = app_scope_from_credential(
+        &service.verify_server_key_sync(&credential.secret).expect("verify"),
+    );
+    create_user(&service, &app, "alice");
+    create_user(&service, &app, "bob");
+    let alice = user_scope(&app, "alice");
+    let bob = user_scope(&app, "bob");
+
+    let first = service
+        .create_direct_conversation_sync(&alice, "bob")
+        .expect("direct conversation");
+    let again = service
+        .create_direct_conversation_sync(&alice, "bob")
+        .expect("direct conversation is idempotent");
+    assert_eq!(first.conversation_id, again.conversation_id);
+    assert_eq!(first.conversation_type, "direct");
+    assert_eq!(first.peer_user_id.as_deref(), Some("bob"));
+    assert_eq!(again.peer_user_id.as_deref(), Some("bob"));
+    assert!(service.create_direct_conversation_sync(&alice, "alice").is_err());
+
+    let send = SendMessageRequest {
+        message_type: "text".to_owned(),
+        payload: Some(json!({"text": "hello bob"})),
+        client_msg_id: Some("client-1".to_owned()),
+        ..Default::default()
+    };
+    let message = service
+        .send_message_sync(&app, &first.conversation_id, "user", Some("alice"), &send)
+        .expect("send message");
+    assert_eq!(message.message_seq, "1");
+    assert_eq!(message.status, "accepted");
+    let retried = service
+        .send_message_sync(&app, &first.conversation_id, "user", Some("alice"), &send)
+        .expect("idempotent retry");
+    assert_eq!(retried.message_id, message.message_id);
+    assert_eq!(retried.message_seq, "1");
+
+    let bob_inbox = service
+        .list_conversations_sync(&bob, 30, None)
+        .expect("inbox");
+    assert_eq!(bob_inbox.items.len(), 1);
+    assert_eq!(bob_inbox.items[0].unread_count, "1");
+    assert_eq!(bob_inbox.items[0].last_message_id.as_deref(), Some(message.message_id.as_str()));
+    let alice_inbox = service.list_conversations_sync(&alice, 30, None).expect("inbox");
+    assert_eq!(alice_inbox.items[0].unread_count, "1");
+
+    let read = service
+        .mark_read_sync(
+            &bob,
+            &first.conversation_id,
+            &MarkReadRequest {
+                read_seq: "1".to_owned(),
+            },
+        )
+        .expect("mark read");
+    assert_eq!(read.read_seq, "1");
+    let bob_inbox = service.list_conversations_sync(&bob, 30, None).expect("inbox");
+    assert_eq!(bob_inbox.items[0].unread_count, "0");
+
+    // The sender can page history; the idempotent retry did not create a row.
+    let page = service
+        .list_messages_sync(&alice, &first.conversation_id, 30, None, None)
+        .expect("history");
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.items[0].message_id, message.message_id);
+
+    // Per-user sync events let a second device catch up.
+    let events = service.list_sync_events_sync(&bob, 0, 100).expect("sync events");
+    assert!(events.items.iter().any(|event| event.event_type == "message.created"));
+    assert!(events.items.iter().any(|event| event.event_type == "conversation.read"));
+    let next = service.list_sync_events_sync(&bob, 100, 100).expect("sync events");
+    assert!(next.items.is_empty());
+    assert_eq!(next.page_info.next_cursor.as_deref(), Some("100"));
+
+    // Pinning/muting is per-user and returns to the inbox view.
+    let prefs = service
+        .set_conversation_preferences_sync(
+            &alice,
+            &first.conversation_id,
+            &im_cloud_service::ConversationPreferencesRequest {
+                pinned: Some(true),
+                muted: Some(true),
+                hidden: None,
+            },
+        )
+        .expect("preferences");
+    assert!(prefs.pinned && prefs.muted);
+    let inbox = service.list_conversations_sync(&alice, 30, None).expect("inbox");
+    assert!(inbox.items[0].pinned);
+    assert!(inbox.items[0].muted);
+
+    // Hidden conversations leave the inbox but remain addressable.
+    service
+        .set_conversation_preferences_sync(
+            &alice,
+            &first.conversation_id,
+            &im_cloud_service::ConversationPreferencesRequest {
+                hidden: Some(true),
+                ..Default::default()
+            },
+        )
+        .expect("hide");
+    let inbox = service.list_conversations_sync(&alice, 30, None).expect("inbox");
+    assert!(inbox.items.is_empty());
+    assert!(service.get_conversation_sync(&alice, &first.conversation_id).is_ok());
+
+    // Recall by sender hides the payload in views.
+    let recalled = service
+        .recall_message_sync(&alice, &first.conversation_id, &message.message_id)
+        .expect("recall");
+    assert_eq!(recalled.status, "recalled");
+    assert_eq!(recalled.payload, json!({}));
+    let page = service
+        .list_messages_sync(&alice, &first.conversation_id, 30, None, None)
+        .expect("history");
+    assert_eq!(page.items[0].payload, json!({}));
+    let events = service.list_sync_events_sync(&bob, 0, 100).expect("sync events");
+    assert!(events.items.iter().any(|event| event.event_type == "message.recalled"));
+
+    // Usage counts one accepted message even though the send was retried.
+    let usage = service
+        .usage_summary_sync(&app, Some(&Utc::now().format("%Y-%m").to_string()))
+        .expect("usage");
+    let accepted = usage
+        .metrics
+        .iter()
+        .find(|metric| metric.metric == "message_accepted")
+        .expect("message usage metric");
+    assert_eq!(accepted.quantity, "1");
+}
+
+#[test]
+fn group_membership_rules_and_role_enforcement() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "group");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "development");
+    let app = app_scope_from_credential(
+        &service.verify_server_key_sync(&credential.secret).expect("verify"),
+    );
+    for user in ["owner", "admin", "member", "outsider"] {
+        create_user(&service, &app, user);
+    }
+    let owner = user_scope(&app, "owner");
+
+    // Client creation cannot forge a different owner.
+    let forged = service.create_group_conversation_sync(
+        &owner,
+        &CreateGroupConversationRequest {
+            name: "Squad".to_owned(),
+            member_user_ids: vec!["member".to_owned()],
+            owner_user_id: Some("member".to_owned()),
+            ..Default::default()
+        },
+        false,
+    );
+    assert!(forged.is_err());
+
+    let group = service
+        .create_group_conversation_sync(
+            &owner,
+            &CreateGroupConversationRequest {
+                name: "Squad".to_owned(),
+                member_user_ids: vec!["member".to_owned()],
+                ..Default::default()
+            },
+            false,
+        )
+        .expect("group creation");
+    assert_eq!(group.conversation_type, "group");
+    assert_eq!(group.owner_user_id.as_deref(), Some("owner"));
+    assert_eq!(group.member_count, 2);
+
+    // A regular member cannot add members or update the group.
+    let member = user_scope(&app, "member");
+    assert!(
+        service
+            .add_members_sync(
+                &member,
+                &group.conversation_id,
+                &im_cloud_service::AddMembersRequest {
+                    user_ids: vec!["outsider".to_owned()],
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .update_conversation_sync(
+                &member,
+                &group.conversation_id,
+                &UpdateConversationRequest {
+                    name: Some("Hacked".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+
+    // The owner adds a member and promotes them to admin.
+    let updated = service
+        .add_members_sync(
+            &owner,
+            &group.conversation_id,
+            &im_cloud_service::AddMembersRequest {
+                user_ids: vec!["admin".to_owned()],
+            },
+        )
+        .expect("add member");
+    assert_eq!(updated.member_count, 3);
+    service
+        .update_member_sync(
+            &owner,
+            &group.conversation_id,
+            "admin",
+            &UpdateMemberRequest {
+                role: Some("admin".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("promote admin");
+    let admin_scope = user_scope(&app, "admin");
+    let updated = service
+        .add_members_sync(
+            &admin_scope,
+            &group.conversation_id,
+            &im_cloud_service::AddMembersRequest {
+                user_ids: vec!["outsider".to_owned()],
+            },
+        )
+        .expect("admin can add members");
+    assert_eq!(updated.member_count, 4);
+    // An admin cannot remove another admin.
+    assert!(
+        service
+            .remove_member_sync(&admin_scope, &group.conversation_id, "admin")
+            .is_err()
+    );
+    // An admin cannot remove the owner.
+    assert!(
+        service
+            .remove_member_sync(&admin_scope, &group.conversation_id, "owner")
+            .is_err()
+    );
+
+    // The owner cannot leave without transferring ownership or dissolving.
+    assert!(service.leave_conversation_sync(&owner, &group.conversation_id).is_err());
+    service
+        .transfer_owner_sync(
+            &owner,
+            &group.conversation_id,
+            &TransferOwnerRequest {
+                new_owner_user_id: "member".to_owned(),
+            },
+        )
+        .expect("transfer ownership");
+    let transferred = service
+        .get_conversation_sync(&owner, &group.conversation_id)
+        .expect("conversation");
+    assert_eq!(transferred.owner_user_id.as_deref(), Some("member"));
+
+    // Old owner can now leave; member can dissolve as new owner.
+    service
+        .leave_conversation_sync(&owner, &group.conversation_id)
+        .expect("leave after transfer");
+    let member_scope = user_scope(&app, "member");
+    service
+        .dissolve_conversation_sync(&member_scope, &group.conversation_id)
+        .expect("dissolve as owner");
+    assert!(service.list_conversations_sync(&member_scope, 30, None).expect("inbox").items.is_empty());
+    assert!(
+        service
+            .send_message_sync(
+                &app,
+                &group.conversation_id,
+                "system",
+                None,
+                &SendMessageRequest {
+                    message_type: "text".to_owned(),
+                    payload: Some(json!({"text": "after dissolve"})),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn application_and_environment_isolation_is_strict() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_a = create_app(&service, &admin, "appa");
+    let app_b = create_app(&service, &admin, "appb");
+    let key_a = create_server_key(&service, &admin, &app_a.application_id, "development");
+    let key_b = create_server_key(&service, &admin, &app_b.application_id, "development");
+    let key_a_prod = create_server_key(&service, &admin, &app_a.application_id, "production");
+    let scope_a = service.verify_server_key_sync(&key_a.secret).expect("verify a").scope;
+    let scope_b = service.verify_server_key_sync(&key_b.secret).expect("verify b").scope;
+    let scope_a_prod = service
+        .verify_server_key_sync(&key_a_prod.secret)
+        .expect("verify a prod")
+        .scope;
+    assert_ne!(scope_a.application_id, scope_b.application_id);
+
+    create_user(&service, &scope_a, "shared-id");
+    create_user(&service, &scope_b, "shared-id");
+    create_user(&service, &scope_a_prod, "shared-id");
+    let list_a = service.list_users_sync(&scope_a, 50, None, None).expect("list a");
+    assert_eq!(list_a.items.len(), 1);
+    let list_b = service.list_users_sync(&scope_b, 50, None, None).expect("list b");
+    assert_eq!(list_b.items.len(), 1);
+    let list_prod = service
+        .list_users_sync(&scope_a_prod, 50, None, None)
+        .expect("list prod");
+    assert_eq!(list_prod.items.len(), 1);
+
+    create_user(&service, &scope_a, "alice");
+    create_user(&service, &scope_a, "bob");
+    let alice_a = user_scope(&scope_a, "alice");
+    let conversation = service
+        .create_direct_conversation_sync(&alice_a, "bob")
+        .expect("conversation in a");
+    service
+        .send_message_sync(
+            &scope_a,
+            &conversation.conversation_id,
+            "user",
+            Some("alice"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "only in a"})),
+                ..Default::default()
+            },
+        )
+        .expect("send in a");
+
+    // The same conversation id does not resolve under another app or env.
+    let alice_b = UserScope::new(scope_b.clone(), "alice");
+    assert!(
+        service
+            .get_conversation_sync(&alice_b, &conversation.conversation_id)
+            .is_err()
+    );
+    let alice_a_prod = UserScope::new(scope_a_prod.clone(), "alice");
+    assert!(
+        service
+            .get_conversation_sync(&alice_a_prod, &conversation.conversation_id)
+            .is_err()
+    );
+    assert!(
+        service
+            .get_message_sync(&scope_b, &conversation.conversation_id, "any")
+            .is_err()
+    );
+    assert!(
+        service
+            .get_conversation_for_app_sync(&scope_b, &conversation.conversation_id)
+            .is_err()
+    );
+
+    // Usage is isolated by scope.
+    let usage = service
+        .usage_summary_sync(&scope_a, Some(&Utc::now().format("%Y-%m").to_string()))
+        .expect("usage a");
+    assert_eq!(
+        usage
+            .metrics
+            .iter()
+            .find(|metric| metric.metric == "message_accepted")
+            .map(|metric| metric.quantity.as_str()),
+        Some("1")
+    );
+    let usage_b = service
+        .usage_summary_sync(&scope_b, Some(&Utc::now().format("%Y-%m").to_string()))
+        .expect("usage b");
+    assert!(usage_b.metrics.is_empty());
+}
+
+#[test]
+fn user_updates_validation_and_list_cursor() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "users");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "test");
+    let app = service.verify_server_key_sync(&credential.secret).expect("verify").scope;
+
+    create_user(&service, &app, "u1");
+    create_user(&service, &app, "u2");
+    create_user(&service, &app, "u3");
+
+    let page_one = service.list_users_sync(&app, 2, None, None).expect("page one");
+    assert_eq!(page_one.items.len(), 2);
+    let cursor = sdkwork_utils_rust::base64url_encode(
+        serde_json::to_vec(&json!({"id": page_one.items[1].user_id}))
+            .expect("cursor json")
+            .as_slice(),
+    );
+    let page_two = service
+        .list_users_sync(&app, 2, Some(&cursor), None)
+        .expect("page two");
+    assert_eq!(page_two.items.len(), 1);
+    assert_eq!(page_two.items[0].user_id, "u3");
+
+    let updated = service
+        .update_user_sync(
+            &app,
+            "u1",
+            &UpdateUserRequest {
+                nickname: Some("New name".to_owned()),
+                tags: Some(vec!["vip".to_owned(), "beta".to_owned()]),
+                profile: Some(json!({"city": "Shanghai"})),
+                ..Default::default()
+            },
+        )
+        .expect("update user");
+    assert_eq!(updated.nickname, "New name");
+    assert_eq!(updated.tags, vec!["beta".to_owned(), "vip".to_owned()]);
+    assert_eq!(updated.profile, json!({"city": "Shanghai"}));
+
+    // Invalid values are rejected with client errors.
+    assert!(
+        service
+            .create_user_sync(
+                &app,
+                &CreateUserRequest {
+                    user_id: "bad user id".to_owned(),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    assert!(service.update_user_sync(&app, "u1", &UpdateUserRequest {
+        status: Some("deleted".to_owned()),
+        ..Default::default()
+    })
+    .is_err());
+
+    // Deactivation is a terminal status for new token issuance.
+    service
+        .update_user_sync(
+            &app,
+            "u2",
+            &UpdateUserRequest {
+                status: Some("deactivated".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("deactivate");
+    assert!(service.issue_user_token_sync(&app, "u2", &IssueTokenRequest::default()).is_err());
+
+    // Expired credential can be created only in the future and enforces expiry.
+    let expired = service.create_credential_sync(
+        &admin,
+        &app_record.application_id,
+        "test",
+        &CreateCredentialRequest {
+            kind: "server".to_owned(),
+            expires_at: Some(Utc::now() - Duration::hours(1)),
+            ..Default::default()
+        },
+        "tester",
+    );
+    assert!(expired.is_err());
+}

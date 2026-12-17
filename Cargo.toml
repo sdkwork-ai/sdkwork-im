@@ -20,6 +20,8 @@ members = [
     "crates/sdkwork-routes-im-social-backend-api",
     "crates/sdkwork-routes-im-space-open-api",
     "crates/sdkwork-routes-im-chat-open-api",
+    "crates/sdkwork-routes-im-cloud-open-api",
+    "crates/sdkwork-routes-im-cloud-backend-api",
     "crates/sdkwork-routes-im-knowledgebase-app-api",
     "crates/sdkwork-routes-im-realtime-open-api",
     "crates/sdkwork-routes-im-media-app-api",
@@ -82,6 +84,7 @@ members = [
     "services/governance-service-bin",
     "services/sdkwork-comms-conversation-service",
     "services/sdkwork-comms-conversation-service-bin",
+    "services/im-cloud-service",
     "services/media-service",
     "services/media-service-bin",
     "services/portal-service",
@@ -370,6 +373,9 @@ sdkwork-routes-im-chat-open-api = { path = "crates/sdkwork-routes-im-chat-open-a
 sdkwork-routes-im-governance-backend-api = { path = "crates/sdkwork-routes-im-governance-backend-api" }
 sdkwork-routes-im-knowledgebase-app-api = { path = "crates/sdkwork-routes-im-knowledgebase-app-api" }
 sdkwork-routes-im-media-app-api = { path = "crates/sdkwork-routes-im-media-app-api" }
+sdkwork-routes-im-cloud-open-api = { path = "crates/sdkwork-routes-im-cloud-open-api" }
+sdkwork-routes-im-cloud-backend-api = { path = "crates/sdkwork-routes-im-cloud-backend-api" }
+im-cloud-service = { path = "services/im-cloud-service" }
 sdkwork-routes-im-notification-app-api = { path = "crates/sdkwork-routes-im-notification-app-api" }
 sdkwork-routes-im-ops-backend-api = { path = "crates/sdkwork-routes-im-ops-backend-api" }
 sdkwork-routes-im-portal-app-api = { path = "crates/sdkwork-routes-im-portal-app-api" }
@@ -393,4 +399,3 @@ strip = true
 opt-level = 3
 # RUST_CODE_SPEC.md §13: arithmetic overflow aborts instead of wrapping.
 overflow-checks = true
-

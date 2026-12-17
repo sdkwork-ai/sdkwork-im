@@ -51,12 +51,34 @@
       "sourceRef": "crates/sdkwork-routes-im-chat-open-api/Cargo.toml"
     },
     {
+      "packageName": "sdkwork-routes-im-cloud-backend-api",
+      "memberDir": "crates/sdkwork-routes-im-cloud-backend-api",
+      "libName": "sdkwork_routes_im_cloud_backend_api",
+      "surface": "backend-api",
+      "pathPrefix": null,
+      "mountOrder": 4,
+      "componentRef": "crates/sdkwork-routes-im-cloud-backend-api/specs/component.spec.json",
+      "routeManifestRef": "crates/sdkwork-routes-im-cloud-backend-api/src/manifest.rs",
+      "sourceRef": "crates/sdkwork-routes-im-cloud-backend-api/Cargo.toml"
+    },
+    {
+      "packageName": "sdkwork-routes-im-cloud-open-api",
+      "memberDir": "crates/sdkwork-routes-im-cloud-open-api",
+      "libName": "sdkwork_routes_im_cloud_open_api",
+      "surface": "open-api",
+      "pathPrefix": null,
+      "mountOrder": 5,
+      "componentRef": "crates/sdkwork-routes-im-cloud-open-api/specs/component.spec.json",
+      "routeManifestRef": "crates/sdkwork-routes-im-cloud-open-api/src/manifest.rs",
+      "sourceRef": "crates/sdkwork-routes-im-cloud-open-api/Cargo.toml"
+    },
+    {
       "packageName": "sdkwork-routes-im-governance-backend-api",
       "memberDir": "crates/sdkwork-routes-im-governance-backend-api",
       "libName": "sdkwork_routes_im_governance_backend_api",
       "surface": "backend-api",
       "pathPrefix": null,
-      "mountOrder": 4,
+      "mountOrder": 6,
       "componentRef": "crates/sdkwork-routes-im-governance-backend-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-governance-backend-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-governance-backend-api/Cargo.toml"
@@ -67,7 +89,7 @@
       "libName": "sdkwork_routes_im_knowledgebase_app_api",
       "surface": "app-api",
       "pathPrefix": null,
-      "mountOrder": 5,
+      "mountOrder": 7,
       "componentRef": "crates/sdkwork-routes-im-knowledgebase-app-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-knowledgebase-app-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-knowledgebase-app-api/Cargo.toml"
@@ -78,7 +100,7 @@
       "libName": "sdkwork_routes_im_media_app_api",
       "surface": "app-api",
       "pathPrefix": null,
-      "mountOrder": 6,
+      "mountOrder": 8,
       "componentRef": "crates/sdkwork-routes-im-media-app-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-media-app-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-media-app-api/Cargo.toml"
@@ -89,7 +111,7 @@
       "libName": "sdkwork_routes_im_notification_app_api",
       "surface": "app-api",
       "pathPrefix": null,
-      "mountOrder": 7,
+      "mountOrder": 9,
       "componentRef": "crates/sdkwork-routes-im-notification-app-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-notification-app-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-notification-app-api/Cargo.toml"
@@ -100,7 +122,7 @@
       "libName": "sdkwork_routes_im_ops_backend_api",
       "surface": "backend-api",
       "pathPrefix": null,
-      "mountOrder": 8,
+      "mountOrder": 10,
       "componentRef": "crates/sdkwork-routes-im-ops-backend-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-ops-backend-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-ops-backend-api/Cargo.toml"
@@ -111,7 +133,7 @@
       "libName": "sdkwork_routes_im_portal_app_api",
       "surface": "app-api",
       "pathPrefix": null,
-      "mountOrder": 9,
+      "mountOrder": 11,
       "componentRef": "crates/sdkwork-routes-im-portal-app-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-portal-app-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-portal-app-api/Cargo.toml"
@@ -122,7 +144,7 @@
       "libName": "sdkwork_routes_im_realtime_open_api",
       "surface": "open-api",
       "pathPrefix": null,
-      "mountOrder": 10,
+      "mountOrder": 12,
       "componentRef": "crates/sdkwork-routes-im-realtime-open-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-realtime-open-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-realtime-open-api/Cargo.toml"
@@ -133,7 +155,7 @@
       "libName": "sdkwork_routes_im_social_backend_api",
       "surface": "backend-api",
       "pathPrefix": null,
-      "mountOrder": 11,
+      "mountOrder": 13,
       "componentRef": "crates/sdkwork-routes-im-social-backend-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-social-backend-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-social-backend-api/Cargo.toml"
@@ -144,7 +166,7 @@
       "libName": "sdkwork_routes_im_social_open_api",
       "surface": "open-api",
       "pathPrefix": null,
-      "mountOrder": 12,
+      "mountOrder": 14,
       "componentRef": "crates/sdkwork-routes-im-social-open-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-social-open-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-social-open-api/Cargo.toml"
@@ -155,7 +177,7 @@
       "libName": "sdkwork_routes_im_space_open_api",
       "surface": "open-api",
       "pathPrefix": null,
-      "mountOrder": 13,
+      "mountOrder": 15,
       "componentRef": "crates/sdkwork-routes-im-space-open-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-space-open-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-space-open-api/Cargo.toml"
@@ -166,7 +188,7 @@
       "libName": "sdkwork_routes_im_stream_app_api",
       "surface": "app-api",
       "pathPrefix": null,
-      "mountOrder": 14,
+      "mountOrder": 16,
       "componentRef": "crates/sdkwork-routes-im-stream-app-api/specs/component.spec.json",
       "routeManifestRef": "crates/sdkwork-routes-im-stream-app-api/src/manifest.rs",
       "sourceRef": "crates/sdkwork-routes-im-stream-app-api/Cargo.toml"
