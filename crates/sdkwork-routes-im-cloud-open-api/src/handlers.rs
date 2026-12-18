@@ -9,10 +9,10 @@ use im_cloud_service::{
     AddMembersRequest, AppScope, AppUserView, CloudError, CloudErrorKind, CloudService,
     ConversationMemberView, ConversationPreferencesRequest, ConversationPreferencesView,
     ConversationView, CreateDirectConversationRequest, CreateGroupConversationRequest,
-    CreateUserRequest, CursorPage, DeviceView, IssueTokenRequest, MarkReadRequest,
-    MessagePageView, MessageView, PageInfo, SendMessageRequest, SyncEventPageView, TokenView,
-    TransferOwnerRequest, UpdateConversationRequest, UpdateMemberRequest, UpdateUserRequest,
-    UsageSummaryView, UserScope, spawn_cloud,
+    CreateUserRequest, CursorPage, DeviceView, EditMessageRequest, IssueTokenRequest,
+    MarkReadRequest, MessagePageView, MessageView, PageInfo, SendMessageRequest,
+    SyncEventPageView, TokenView, TransferOwnerRequest, UpdateConversationRequest,
+    UpdateMemberRequest, UpdateUserRequest, UsageSummaryView, UserScope, spawn_cloud,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -51,6 +51,10 @@ pub fn build_api_router(service: CloudService) -> Router {
         .route(
             paths::CLIENT_CONVERSATION_MESSAGES,
             get(list_client_messages).post(send_client_message),
+        )
+        .route(
+            paths::CLIENT_CONVERSATION_MESSAGE,
+            axum::routing::patch(edit_message),
         )
         .route(paths::CLIENT_MESSAGE_RECALL, post(recall_message))
         .route(paths::CLIENT_CONVERSATION_READ, post(mark_read))
@@ -670,6 +674,27 @@ async fn send_client_message(
     }
     .await;
     finish_created(&ctx, result)
+}
+
+async fn edit_message(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    path: Result<Path<(String, String)>, PathRejection>,
+    payload: Result<axum::Json<EditMessageRequest>, JsonRejection>,
+) -> Response {
+    let result: Result<MessageView, CloudError> = async {
+        let user = client_user(&ctx)?;
+        let Path((conversation_id, message_id)) = path.map_err(|_| invalid_path())?;
+        let axum::Json(request) = payload.map_err(|_| invalid_body())?;
+        let service = service.clone();
+        let message = spawn_cloud(move || {
+            service.edit_message_sync(&user, &conversation_id, &message_id, &request)
+        })
+        .await?;
+        Ok(message)
+    }
+    .await;
+    finish_item(&ctx, result)
 }
 
 async fn recall_message(

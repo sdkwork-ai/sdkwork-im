@@ -78,6 +78,9 @@ The generated client family exposes:
 - `GET /im/v3/api/cloud/client/conversations` (inbox ordered by last message)
 - `GET|POST /im/v3/api/cloud/client/conversations/{conversationId}/messages`
   (`messageType`, `payload`, optional `clientMsgId`, `replyToMessageId`)
+- `PATCH /im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}`
+  edits the sender's own message content within 15 minutes (`status: edited`,
+  `editedAt` set; the message type is immutable)
 - `POST .../messages/{messageId}/recall`, `POST .../read`
 - `GET|POST .../members`, `PATCH|DELETE .../members/{userId}`,
   `POST .../leave`, `POST .../dissolve`, `POST .../transfer`,

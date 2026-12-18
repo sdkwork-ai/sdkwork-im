@@ -9184,6 +9184,30 @@ class CloudUsageSummary {
   }
 }
 
+class CloudEditMessageRequest {
+  final String? messageType;
+  final Map<String, dynamic>? payload;
+
+  CloudEditMessageRequest({
+    this.messageType,
+    this.payload
+  });
+
+  factory CloudEditMessageRequest.fromJson(Map<String, dynamic> json) {
+    return CloudEditMessageRequest(
+      messageType: json['messageType']?.toString(),
+      payload: _sdkworkAsMap(json['payload'])
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'messageType': messageType,
+      'payload': payload,
+    };
+  }
+}
+
 class PresenceHeartbeatResponse {
   final int code;
   final dynamic data;
@@ -15333,6 +15357,52 @@ class CloudClientMessagesCreateResponse201 {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('CloudClientMessagesCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudClientMessagesUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudClientMessagesUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudClientMessagesUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return CloudClientMessagesUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudClientMessagesUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudClientMessagesUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudClientMessagesUpdateResponse.traceId is required');
         }
         return value;
       })()

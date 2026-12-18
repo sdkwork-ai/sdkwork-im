@@ -420,6 +420,15 @@ pub struct SendMessageRequest {
     pub conversation_id: Option<String>,
 }
 
+#[derive(Clone, Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct EditMessageRequest {
+    /// Editing changes content only; when supplied it must equal the current
+    /// message type.
+    pub message_type: Option<String>,
+    pub payload: Option<Value>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MessagePageView {

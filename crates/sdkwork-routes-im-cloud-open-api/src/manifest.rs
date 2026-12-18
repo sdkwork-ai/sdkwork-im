@@ -1,4 +1,4 @@
-﻿//! IM Cloud Open API route inventory and auth profiles.
+//! IM Cloud Open API route inventory and auth profiles.
 //!
 //! Every route uses the open-api flexible profile so the framework resolves
 //! either an `X-API-Key` application server key or an `Authorization: Bearer`
@@ -88,6 +88,11 @@ pub const ROUTES: &[HttpRoute] = &[
         HttpMethod::Post,
         paths::CLIENT_CONVERSATION_MESSAGES,
         "cloudClient.messages.create",
+    ),
+    route(
+        HttpMethod::Patch,
+        paths::CLIENT_CONVERSATION_MESSAGE,
+        "cloudClient.messages.update",
     ),
     route(
         HttpMethod::Post,

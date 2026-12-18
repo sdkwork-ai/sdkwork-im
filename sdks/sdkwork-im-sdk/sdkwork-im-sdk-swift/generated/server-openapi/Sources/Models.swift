@@ -2782,6 +2782,17 @@ public struct CloudUsageSummary: Codable {
     }
 }
 
+public struct CloudEditMessageRequest: Codable {
+    public let messageType: String?
+    public let payload: [String: Any]?
+
+
+    public init(messageType: String? = nil, payload: [String: Any]? = nil) {
+        self.messageType = messageType
+        self.payload = payload
+    }
+}
+
 public struct PresenceHeartbeatResponse: Codable {
     public let code: Int?
     public let data: Any?
@@ -4512,6 +4523,19 @@ public struct CloudClientMessagesListResponse: Codable {
 }
 
 public struct CloudClientMessagesCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientMessagesUpdateResponse: Codable {
     public let code: Int?
     public let data: Any?
     public let traceId: String?

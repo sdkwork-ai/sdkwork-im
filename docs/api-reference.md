@@ -14,17 +14,17 @@ the contract authority; SDK-family OpenAPI under `sdks/` is a deterministic mate
 
 | Surface | Prefix | Operations | Authored authority | SDK authority | SDK family |
 | --- | --- | ---: | --- | --- | --- |
-| Open API | `/im/v3/api` | 167 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
+| Open API | `/im/v3/api` | 168 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
 | App API | `/app/v3/api` | 24 | `apis/app-api/communication/sdkwork-im-app-api.openapi.yaml` | `sdks/sdkwork-im-app-sdk/openapi/sdkwork-im-app-api.openapi.yaml` | `sdkwork-im-app-sdk` |
 | Backend API | `/backend/v3/api` | 72 | `apis/backend-api/communication/sdkwork-im-backend-api.openapi.yaml` | `sdks/sdkwork-im-backend-sdk/openapi/sdkwork-im-backend-api.openapi.yaml` | `sdkwork-im-backend-sdk` |
-| **Total** | - | **263** | - | - | - |
+| **Total** | - | **264** | - | - | - |
 
 ## Operation Inventory
 
 Each row is extracted from the authored OpenAPI `paths` object. Method, path, and `operationId`
 are public contract identifiers and must change at the OpenAPI source before this file is regenerated.
 
-### Open API (167)
+### Open API (168)
 
 | Method | Path | operationId |
 | --- | --- | --- |
@@ -103,6 +103,7 @@ are public contract identifiers and must change at the OpenAPI source before thi
 | `DELETE` | `/im/v3/api/cloud/client/conversations/{conversationId}/members/{userId}` | `cloudClient.members.delete` |
 | `GET` | `/im/v3/api/cloud/client/conversations/{conversationId}/messages` | `cloudClient.messages.list` |
 | `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/messages` | `cloudClient.messages.create` |
+| `PATCH` | `/im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}` | `cloudClient.messages.update` |
 | `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}/recall` | `cloudClient.messages.recall` |
 | `PUT` | `/im/v3/api/cloud/client/conversations/{conversationId}/preferences` | `cloudClient.conversations.preferences.update` |
 | `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/read` | `cloudClient.conversations.read` |

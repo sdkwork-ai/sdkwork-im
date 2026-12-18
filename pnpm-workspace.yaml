@@ -319,5 +319,64 @@ catalog:
   signature_pad: ^5.1.3
   tiptap-markdown: ^0.9.0
 overrides:
+  i18next: 26.5.3
+  "@sdkwork/agents-app-sdk": workspace:*
+  "@sdkwork/skills-app-sdk": workspace:*
+  "@sdkwork/aiot-app-sdk": workspace:*
+  "@sdkwork/aiot-backend-sdk": workspace:*
+  "@sdkwork/iam-app-sdk": workspace:*
+  "@sdkwork/iam-backend-sdk": workspace:*
+  "@sdkwork/appbase-pc-react": workspace:*
+  "@sdkwork/auth-pc-react": workspace:*
+  "@sdkwork/auth-runtime-pc-react": workspace:*
+  "@sdkwork/core-pc-react": workspace:*
+  "@sdkwork/catalog-app-sdk": workspace:*
+  "@sdkwork/shop-app-sdk": workspace:*
+  "@sdkwork/order-app-sdk": workspace:*
+  "@sdkwork/order-backend-sdk": workspace:*
+  "@sdkwork/order-sdk-ports": workspace:*
+  "@sdkwork/order-service": workspace:*
+  "@sdkwork/order-pc-checkout": workspace:*
+  "@sdkwork/order-pc-recharge": workspace:*
+  "@sdkwork/membership-pc-membership": workspace:*
+  "@sdkwork/membership-pc-subscription": workspace:*
+  "@sdkwork/promotion-contracts": workspace:*
+  "@sdkwork/promotion-sdk-ports": workspace:*
+  "@sdkwork/promotion-service": workspace:*
+  "@sdkwork/promotion-pc-core": workspace:*
+  "@sdkwork/promotion-pc-coupon": workspace:*
+  "@sdkwork/mail-app-sdk": workspace:*
+  "@sdkwork/community-app-sdk": workspace:*
+  "@sdkwork/company-app-sdk": workspace:*
+  "@sdkwork/company-contracts": workspace:*
+  "@sdkwork/company-mobile-react-enterprise": workspace:*
+  "@sdkwork/company-runtime": workspace:*
+  "@sdkwork/company-sdk-ports": workspace:*
+  "@sdkwork/company-service": workspace:*
+  "@sdkwork/course-app-sdk": workspace:*
+  "@sdkwork/course-backend-sdk": workspace:*
+  "@sdkwork/drive-app-sdk": workspace:*
+  "@sdkwork/voice-app-sdk": workspace:*
+  "@sdkwork/drive-pc-drive": link:../sdkwork-drive/apps/sdkwork-drive-pc/packages/sdkwork-drive-pc-drive
+  "@sdkwork/knowledgebase-app-sdk": workspace:*
+  "@sdkwork/knowledgebase-backend-sdk": workspace:*
+  "@sdkwork/i18n-pc-react": workspace:*
+  "@sdkwork/iam-contracts": workspace:*
+  "@sdkwork/iam-sdk-adapter": workspace:*
+  "@sdkwork/iam-runtime": workspace:*
+  "@sdkwork/iam-sdk-ports": workspace:*
+  "@sdkwork/iam-service": workspace:*
+  "@sdkwork/im-sdk": workspace:*
+  "@sdkwork/notary-app-sdk": workspace:*
+  "@sdkwork/rtc-sdk": workspace:*
+  "@sdkwork/rtc-sdk-provider-volcengine": workspace:*
+  "@sdkwork/runtime-bootstrap": workspace:*
+  "@sdkwork/ui-pc-react": workspace:*
+  "@sdkwork/utils": workspace:*
+  "@sdkwork/im-app-sdk": workspace:*
+  "@sdkwork/im-backend-sdk": workspace:*
+  "@sdkwork/sdk-common": workspace:*
   react: 19.3.1
   react-dom: 19.3.1
+allowBuilds:
+  esbuild: true

@@ -381,6 +381,47 @@ fn direct_conversation_messages_idempotency_unread_and_sync() {
     assert_eq!(retried.message_id, message.message_id);
     assert_eq!(retried.message_seq, "1");
 
+    // The sender can edit the message inside the edit window.
+    let edited = service
+        .edit_message_sync(
+            &alice,
+            &first.conversation_id,
+            &message.message_id,
+            &im_cloud_service::EditMessageRequest {
+                message_type: Some("text".to_owned()),
+                payload: Some(json!({"text": "hello bob (edited)"})),
+            },
+        )
+        .expect("edit message");
+    assert_eq!(edited.status, "edited");
+    assert_eq!(edited.payload, json!({"text": "hello bob (edited)"}));
+    assert!(edited.edited_at.is_some());
+    // Another member cannot edit someone else's message.
+    assert!(
+        service
+            .edit_message_sync(
+                &bob,
+                &first.conversation_id,
+                &message.message_id,
+                &im_cloud_service::EditMessageRequest {
+                    message_type: None,
+                    payload: Some(json!({"text": "hijacked"})),
+                },
+            )
+            .is_err()
+    );
+    // Edit requires a payload and cannot change the message type.
+    assert!(
+        service
+            .edit_message_sync(
+                &alice,
+                &first.conversation_id,
+                &message.message_id,
+                &im_cloud_service::EditMessageRequest::default(),
+            )
+            .is_err()
+    );
+
     let bob_inbox = service
         .list_conversations_sync(&bob, 30, None)
         .expect("inbox");
@@ -413,6 +454,7 @@ fn direct_conversation_messages_idempotency_unread_and_sync() {
     // Per-user sync events let a second device catch up.
     let events = service.list_sync_events_sync(&bob, 0, 100).expect("sync events");
     assert!(events.items.iter().any(|event| event.event_type == "message.created"));
+    assert!(events.items.iter().any(|event| event.event_type == "message.edited"));
     assert!(events.items.iter().any(|event| event.event_type == "conversation.read"));
     let next = service.list_sync_events_sync(&bob, 100, 100).expect("sync events");
     assert!(next.items.is_empty());

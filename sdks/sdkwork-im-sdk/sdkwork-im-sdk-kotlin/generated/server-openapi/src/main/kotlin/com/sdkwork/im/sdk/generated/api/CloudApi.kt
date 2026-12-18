@@ -138,6 +138,12 @@ class CloudApi(private val client: HttpClient) {
         return client.convertValue(raw, object : TypeReference<CloudClientMessagesCreateResponse201>() {})
     }
 
+    /** Edit a message sent by the current user */
+    suspend fun clientMessagesUpdate(conversationId: String, messageId: String, body: CloudEditMessageRequest): CloudClientMessagesUpdateResponse? {
+        val raw = client.patch(ApiPaths.imPath("/cloud/client/conversations/${serializePathParameter(conversationId, PathParameterSpec("conversationId", "simple", false))}/messages/${serializePathParameter(messageId, PathParameterSpec("messageId", "simple", false))}"), body, null, null, "application/json")
+        return client.convertValue(raw, object : TypeReference<CloudClientMessagesUpdateResponse>() {})
+    }
+
     /** Recall a message */
     suspend fun clientMessagesRecall(conversationId: String, messageId: String): CloudClientMessagesRecallResponse? {
         val raw = client.post(ApiPaths.imPath("/cloud/client/conversations/${serializePathParameter(conversationId, PathParameterSpec("conversationId", "simple", false))}/messages/${serializePathParameter(messageId, PathParameterSpec("messageId", "simple", false))}/recall"), null)

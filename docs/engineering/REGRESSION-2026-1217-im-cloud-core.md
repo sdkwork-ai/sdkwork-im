@@ -143,6 +143,19 @@ Still failing from the baseline / environment (unrelated):
 `test:sdkwork-im-pc-architecture-standard` (pre-existing `@sdkwork/course-pc-console`
 hoist in the app root).
 
+### Message Lifecycle And Baseline Fix (round 3)
+
+- Added `edit_message_sync` / `cloudClient.messages.update`
+  (`PATCH /im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}`):
+  only the original user sender may edit, only within 15 minutes, and the message
+  type is immutable. Editing sets `status: edited`, `editedAt`, updates payload,
+  and emits a `message.edited` user sync event. Covered by both the service
+  integration test and the HTTP pipeline test.
+- Added `0013_im_cloud_core.down.sql` (paired down migration). After this and the
+  Vite IAM/IM SDK facade entry alignment, `test:database-naming-standard` now passes.
+- `test:sdkwork-im-pc-sdk-integration` still fails on a pre-existing RTC SDK alias
+  portability assertion unrelated to the cloud work.
+
 ## Known Issues Not Caused by This Change
 
 The following were already failing before the refactor and remain open:

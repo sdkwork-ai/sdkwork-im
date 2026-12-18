@@ -143,6 +143,12 @@ public class CloudApi {
         return client.convertValue(raw, new TypeReference<CloudClientMessagesCreateResponse201>() {});
     }
 
+    /** Edit a message sent by the current user */
+    public CloudClientMessagesUpdateResponse clientMessagesUpdate(String conversationId, String messageId, CloudEditMessageRequest body) throws Exception {
+        Object raw = client.patch(ApiPaths.imPath("/cloud/client/conversations/" + serializePathParameter(conversationId, new PathParameterSpec("conversationId", "simple", false)) + "/messages/" + serializePathParameter(messageId, new PathParameterSpec("messageId", "simple", false)) + ""), body, null, null, "application/json");
+        return client.convertValue(raw, new TypeReference<CloudClientMessagesUpdateResponse>() {});
+    }
+
     /** Recall a message */
     public CloudClientMessagesRecallResponse clientMessagesRecall(String conversationId, String messageId) throws Exception {
         Object raw = client.post(ApiPaths.imPath("/cloud/client/conversations/" + serializePathParameter(conversationId, new PathParameterSpec("conversationId", "simple", false)) + "/messages/" + serializePathParameter(messageId, new PathParameterSpec("messageId", "simple", false)) + "/recall"), null);

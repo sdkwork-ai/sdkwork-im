@@ -204,6 +204,16 @@ class CloudApi {
     })();
   }
 
+  /// Edit a message sent by the current user
+  Future<CloudClientMessagesUpdateResponse?> clientMessagesUpdate(String conversationId, String messageId, CloudEditMessageRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.patch(ApiPaths.imPath('/cloud/client/conversations/${serializePathParameter(conversationId, const PathParameterSpec('conversationId', 'simple', false))}/messages/${serializePathParameter(messageId, const PathParameterSpec('messageId', 'simple', false))}'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CloudClientMessagesUpdateResponse.fromJson(map);
+    })();
+  }
+
   /// Recall a message
   Future<CloudClientMessagesRecallResponse?> clientMessagesRecall(String conversationId, String messageId) async {
     final response = await _client.post(ApiPaths.imPath('/cloud/client/conversations/${serializePathParameter(conversationId, const PathParameterSpec('conversationId', 'simple', false))}/messages/${serializePathParameter(messageId, const PathParameterSpec('messageId', 'simple', false))}/recall'));

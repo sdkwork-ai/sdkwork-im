@@ -21,6 +21,8 @@ pub const CLIENT_GROUP_CONVERSATION: &str = "/im/v3/api/cloud/client/conversatio
 pub const CLIENT_CONVERSATION: &str = "/im/v3/api/cloud/client/conversations/{conversationId}";
 pub const CLIENT_CONVERSATION_MESSAGES: &str =
     "/im/v3/api/cloud/client/conversations/{conversationId}/messages";
+pub const CLIENT_CONVERSATION_MESSAGE: &str =
+    "/im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}";
 pub const CLIENT_MESSAGE_RECALL: &str =
     "/im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}/recall";
 pub const CLIENT_CONVERSATION_READ: &str =

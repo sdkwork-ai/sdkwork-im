@@ -187,6 +187,14 @@ namespace Sdkwork.Im.Sdk.Generated.Api
         }
 
         /// <summary>
+        /// Edit a message sent by the current user
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudClientMessagesUpdateResponse?> ClientMessagesUpdateAsync(string conversationId, string messageId, Sdkwork.Im.Sdk.Generated.Models.CloudEditMessageRequest body)
+        {
+            return await _client.PatchAsync<Sdkwork.Im.Sdk.Generated.Models.CloudClientMessagesUpdateResponse>(ApiPaths.ImPath($"/cloud/client/conversations/{SerializePathParameter(conversationId, new PathParameterSpec("conversationId", "simple", false))}/messages/{SerializePathParameter(messageId, new PathParameterSpec("messageId", "simple", false))}"), body, null, null, "application/json");
+        }
+
+        /// <summary>
         /// Recall a message
         /// </summary>
         public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudClientMessagesRecallResponse?> ClientMessagesRecallAsync(string conversationId, string messageId)

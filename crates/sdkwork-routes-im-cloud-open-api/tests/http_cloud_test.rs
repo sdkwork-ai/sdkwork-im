@@ -262,6 +262,26 @@ async fn cloud_open_api_round_trip_with_server_key_and_user_token() {
         .expect("message id")
         .to_owned();
 
+    // Editing a message is an update (200 + data.item).
+    let (status, body) = send(
+        &router,
+        bearer_request(
+            "PATCH",
+            &format!(
+                "/im/v3/api/cloud/client/conversations/{conversation_id}/messages/{message_id}"
+            ),
+            &token,
+            Some(json!({"payload": {"text": "hello via http (edited)"}})),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    assert_eq!(body["data"]["item"]["status"], json!("edited"));
+    assert_eq!(
+        body["data"]["item"]["payload"]["text"],
+        json!("hello via http (edited)")
+    );
+
     // Client history uses items + pageInfo.
     let (status, body) = send(
         &router,

@@ -25,6 +25,7 @@ pub use model::{
     ConversationPreferencesRequest, ConversationPreferencesView, ConversationView,
     CreateApplicationRequest, CreateCredentialRequest, CreateDirectConversationRequest,
     CreateGroupConversationRequest, CreateUserRequest, CredentialSecretView, CredentialView,
+    EditMessageRequest,
     DeviceView, EnvironmentView, IdCursor, IssueTokenRequest, MarkReadRequest,
     MessagePageView, MessageView, PageInfo, SendMessageRequest, SyncEventPageView,
     SyncEventView, TokenPayload, TokenView, TransferOwnerRequest, UpdateApplicationRequest,

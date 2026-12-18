@@ -34,19 +34,19 @@ const appLucideReactEntry = path.resolve(__dirname, 'node_modules/lucide-react/d
 
 const imAppSdkEntry = path.resolve(
   __dirname,
-  '../../sdks/sdkwork-im-app-sdk/sdkwork-im-app-sdk-typescript/src',
+  '../../sdks/sdkwork-im-app-sdk/sdkwork-im-app-sdk-typescript/src/index.ts',
 );
 const imBackendSdkEntry = path.resolve(
   __dirname,
-  '../../sdks/sdkwork-im-backend-sdk/sdkwork-im-backend-sdk-typescript/src',
+  '../../sdks/sdkwork-im-backend-sdk/sdkwork-im-backend-sdk-typescript/src/index.ts',
 );
 const appbaseAppSdkEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/sdks/sdkwork-iam-app-sdk/sdkwork-iam-app-sdk-typescript/src',
+  '../sdkwork-iam/sdks/sdkwork-iam-app-sdk/sdkwork-iam-app-sdk-typescript/src/index.ts',
 );
 const appbaseBackendSdkEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/sdks/sdkwork-iam-backend-sdk/sdkwork-iam-backend-sdk-typescript/src',
+  '../sdkwork-iam/sdks/sdkwork-iam-backend-sdk/sdkwork-iam-backend-sdk-typescript/src/index.ts',
 );
 const generatedAiotAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-aiot'),
@@ -173,7 +173,7 @@ const generatedKnowledgebaseAppSdkEntry = path.resolve(
 );
 const generatedImSdkEntry = path.resolve(
   __dirname,
-  '../../sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/src',
+  '../../sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/src/index.ts',
 );
 const generatedRtcSdkEntry = path.resolve(
   dependencyRoot('sdkwork-rtc'),

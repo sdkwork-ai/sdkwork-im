@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::api::paths::im_path;
 use crate::api::paths::append_query_string;
 use crate::http::{SdkworkError, SdkworkHttpClient};
-use crate::models::{CloudAddMembersRequest, CloudConversation, CloudConversationPreferences, CloudConversationPreferencesRequest, CloudCreateDirectConversationRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMember, CloudMessage, CloudSendMessageRequest, CloudToken, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser};
+use crate::models::{CloudAddMembersRequest, CloudConversation, CloudConversationPreferences, CloudConversationPreferencesRequest, CloudCreateDirectConversationRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudEditMessageRequest, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMember, CloudMessage, CloudSendMessageRequest, CloudToken, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser};
 
 #[derive(Clone)]
 pub struct CloudApi {
@@ -143,6 +143,12 @@ impl CloudApi {
     pub async fn client_messages_create(&self, conversation_id: &str, body: &CloudSendMessageRequest) -> Result<CloudMessage, SdkworkError> {
         let path = im_path(&format!("/cloud/client/conversations/{}/messages", serialize_path_parameter(conversation_id, PathParameterSpec::new("conversationId", "simple", false))));
         self.client.post(&path, Some(body), None, None, Some("application/json")).await
+    }
+
+    /// Edit a message sent by the current user
+    pub async fn client_messages_update(&self, conversation_id: &str, message_id: &str, body: &CloudEditMessageRequest) -> Result<CloudMessage, SdkworkError> {
+        let path = im_path(&format!("/cloud/client/conversations/{}/messages/{}", serialize_path_parameter(conversation_id, PathParameterSpec::new("conversationId", "simple", false)), serialize_path_parameter(message_id, PathParameterSpec::new("messageId", "simple", false))));
+        self.client.patch(&path, Some(body), None, None, Some("application/json")).await
     }
 
     /// Recall a message

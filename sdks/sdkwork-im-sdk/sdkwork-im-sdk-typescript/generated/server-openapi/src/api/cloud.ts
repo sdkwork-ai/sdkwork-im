@@ -1,7 +1,7 @@
 import { imApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CloudAddMembersRequest, CloudConversation, CloudConversationPreferences, CloudConversationPreferencesRequest, CloudCreateDirectConversationRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudDevice, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMember, CloudMessage, CloudSendMessageRequest, CloudSyncEvent, CloudToken, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser, PageInfo } from '../types';
+import type { CloudAddMembersRequest, CloudConversation, CloudConversationPreferences, CloudConversationPreferencesRequest, CloudCreateDirectConversationRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudDevice, CloudEditMessageRequest, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMember, CloudMessage, CloudSendMessageRequest, CloudSyncEvent, CloudToken, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser, PageInfo } from '../types';
 
 
 export class CloudCloudClientSessionsApi {
@@ -125,6 +125,11 @@ export class CloudCloudClientMessagesApi {
 /** Send a message as the current user */
   async create(conversationId: string, body: CloudSendMessageRequest, requestOptions?: ApiRequestOptions): Promise<CloudMessage> {
     return this.client.request<CloudMessage>(imApiPath(`/cloud/client/conversations/${serializePathParameter(conversationId, { name: 'conversationId', style: 'simple', explode: false })}/messages`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+
+/** Edit a message sent by the current user */
+  async update(conversationId: string, messageId: string, body: CloudEditMessageRequest, requestOptions?: ApiRequestOptions): Promise<CloudMessage> {
+    return this.client.request<CloudMessage>(imApiPath(`/cloud/client/conversations/${serializePathParameter(conversationId, { name: 'conversationId', style: 'simple', explode: false })}/messages/${serializePathParameter(messageId, { name: 'messageId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PATCH' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
   }
 
 /** Recall a message */

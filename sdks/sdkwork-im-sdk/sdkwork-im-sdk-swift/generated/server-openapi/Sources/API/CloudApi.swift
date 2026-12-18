@@ -119,6 +119,11 @@ public class CloudApi {
         return try await client.post(ApiPaths.imPath("/cloud/client/conversations/\(serializePathParameter(conversationId, PathParameterSpec(name: "conversationId", style: "simple", explode: false)))/messages"), body: body, params: nil, headers: nil, contentType: "application/json", responseType: CloudClientMessagesCreateResponse201.self)
     }
 
+    /// Edit a message sent by the current user
+    public func clientMessagesUpdate(conversationId: String, messageId: String, body: CloudEditMessageRequest) async throws -> CloudClientMessagesUpdateResponse? {
+        return try await client.patch(ApiPaths.imPath("/cloud/client/conversations/\(serializePathParameter(conversationId, PathParameterSpec(name: "conversationId", style: "simple", explode: false)))/messages/\(serializePathParameter(messageId, PathParameterSpec(name: "messageId", style: "simple", explode: false)))"), body: body, params: nil, headers: nil, contentType: "application/json", responseType: CloudClientMessagesUpdateResponse.self)
+    }
+
     /// Recall a message
     public func clientMessagesRecall(conversationId: String, messageId: String) async throws -> CloudClientMessagesRecallResponse? {
         return try await client.post(ApiPaths.imPath("/cloud/client/conversations/\(serializePathParameter(conversationId, PathParameterSpec(name: "conversationId", style: "simple", explode: false)))/messages/\(serializePathParameter(messageId, PathParameterSpec(name: "messageId", style: "simple", explode: false)))/recall"), body: nil, responseType: CloudClientMessagesRecallResponse.self)

@@ -16,8 +16,9 @@ use crate::error::CloudError;
 use crate::model::{
     AddMembersRequest, AppScope, ConversationCursor, ConversationMemberView, ConversationPageView,
     ConversationPreferencesRequest, ConversationPreferencesView, ConversationView,
-    CreateGroupConversationRequest, CursorPage, MarkReadRequest, MessagePageView, MessageView,
-    PageInfo, ReadCursorView, SendMessageRequest, SyncEventPageView, SyncEventView,
+    CreateGroupConversationRequest, CursorPage, EditMessageRequest, MarkReadRequest,
+    MessagePageView, MessageView, PageInfo, ReadCursorView, SendMessageRequest,
+    SyncEventPageView, SyncEventView,
     TransferOwnerRequest, UpdateConversationRequest, UpdateMemberRequest, UserScope,
 };
 use sdkwork_utils_rust::sha256_hash;
@@ -38,6 +39,7 @@ const MAX_MESSAGE_PAYLOAD_BYTES: usize = 256 * 1024;
 const MAX_GROUP_MEMBERS: i64 = 100_000;
 const DEFAULT_GROUP_MAX_MEMBERS: i64 = 500;
 const MESSAGE_RECALL_WINDOW_SECONDS: i64 = 24 * 60 * 60;
+const MESSAGE_EDIT_WINDOW_SECONDS: i64 = 15 * 60;
 
 impl CloudService {
     // -- conversations ----------------------------------------------------
@@ -1561,6 +1563,113 @@ impl CloudService {
     ) -> Result<MessagePageView, CloudError> {
         validate_app_scope(app)?;
         self.list_messages_inner_sync(app, conversation_id, None, limit, before_seq, after_seq)
+    }
+
+    /// Edits the content of a message. Only the original human sender may edit,
+    /// and only inside the edit window; the message type is immutable.
+    pub fn edit_message_sync(
+        &self,
+        actor: &UserScope,
+        conversation_id: &str,
+        message_id: &str,
+        request: &EditMessageRequest,
+    ) -> Result<MessageView, CloudError> {
+        validate_user_scope(actor)?;
+        let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
+        let message_id = normalize_resource_id(message_id, "message")?;
+        let payload = normalize_object(request.payload.clone(), "message payload")?;
+        if request.payload.is_none() {
+            return Err(CloudError::bad_request(
+                "message payload is required when editing a message",
+            ));
+        }
+        let payload_bytes = serde_json::to_vec(&payload)
+            .map_err(|error| CloudError::internal(format!("message payload encode failed: {error}")))?;
+        if payload_bytes.len() > MAX_MESSAGE_PAYLOAD_BYTES {
+            return Err(CloudError::bad_request(
+                "message payload exceeds the maximum size",
+            ));
+        }
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let row = tx
+            .query_opt(
+                &format!(
+                    "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND conversation_id = $5 AND message_id = $6 \
+                     FOR UPDATE"
+                ),
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                    &message_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("message not found"))?;
+        let message = message_from_row(&row);
+        if message.status == "recalled" || message.status == "deleted" {
+            return Err(CloudError::conflict(
+                "a recalled or deleted message cannot be edited",
+            ));
+        }
+        if message.sender_kind != "user" || message.sender_user_id != actor.user_id {
+            return Err(CloudError::forbidden(
+                "only the original sender can edit this message",
+            ));
+        }
+        if let Some(requested_type) = request.message_type.as_deref() {
+            let requested_type = normalize_token(requested_type, 64, "message type")?;
+            if requested_type != message.message_type {
+                return Err(CloudError::bad_request(
+                    "message type cannot be changed by an edit",
+                ));
+            }
+        }
+        let created_at: DateTime<Utc> = row.get("created_at");
+        if created_at + Duration::seconds(MESSAGE_EDIT_WINDOW_SECONDS) < Utc::now() {
+            return Err(CloudError::forbidden(
+                "the message edit window has elapsed",
+            ));
+        }
+        let updated = tx.execute(
+            "UPDATE im_cloud_messages \
+             SET payload_json = $7, status = 'edited', edited_at = NOW(), updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND message_id = $6",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &message_id,
+                &payload,
+            ],
+        )?;
+        if updated == 0 {
+            return Err(CloudError::conflict(
+                "the message changed before it could be edited",
+            ));
+        }
+        append_conversation_event(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            "message.edited",
+            &json!({
+                "conversationId": conversation_id,
+                "messageId": message_id,
+                "editedBy": actor.user_id,
+                "messageSeq": message.message_seq,
+            }),
+        )?;
+        tx.commit()?;
+        self.get_message_sync(&actor.app, &conversation_id, &message_id)
     }
 
     pub fn recall_message_sync(

@@ -172,6 +172,7 @@ export type { CloudMarkReadRequest } from './cloud-mark-read-request';
 export type { CloudSyncEvent } from './cloud-sync-event';
 export type { CloudUsageMetric } from './cloud-usage-metric';
 export type { CloudUsageSummary } from './cloud-usage-summary';
+export type { CloudEditMessageRequest } from './cloud-edit-message-request';
 export type { PresenceHeartbeatResponse } from './presence-heartbeat-response';
 export type { PresenceMeRetrieveResponse } from './presence-me-retrieve-response';
 export type { RealtimeSubscriptionsSyncResponse } from './realtime-subscriptions-sync-response';
@@ -306,6 +307,7 @@ export type { CloudClientConversationsRetrieveResponse } from './cloud-client-co
 export type { CloudClientConversationsUpdateResponse } from './cloud-client-conversations-update-response';
 export type { CloudClientMessagesListResponse } from './cloud-client-messages-list-response';
 export type { CloudClientMessagesCreateResponse201 } from './cloud-client-messages-create-response201';
+export type { CloudClientMessagesUpdateResponse } from './cloud-client-messages-update-response';
 export type { CloudClientMessagesRecallResponse } from './cloud-client-messages-recall-response';
 export type { CloudClientConversationsReadResponse } from './cloud-client-conversations-read-response';
 export type { CloudClientMembersListResponse } from './cloud-client-members-list-response';

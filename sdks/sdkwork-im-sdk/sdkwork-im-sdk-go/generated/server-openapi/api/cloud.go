@@ -219,6 +219,16 @@ func (a *CloudApi) ClientMessagesCreate(conversationId string, body sdktypes.Clo
     return decodeResult[sdktypes.CloudClientMessagesCreateResponse201](raw)
 }
 
+// Edit a message sent by the current user
+func (a *CloudApi) ClientMessagesUpdate(conversationId string, messageId string, body sdktypes.CloudEditMessageRequest) (sdktypes.CloudClientMessagesUpdateResponse, error) {
+    raw, err := a.client.Patch(ImApiPath(fmt.Sprintf("/cloud/client/conversations/%s/messages/%s", SerializePathParameter(conversationId, PathParameterSpec{Name: "conversationId", Style: "simple", Explode: false}), SerializePathParameter(messageId, PathParameterSpec{Name: "messageId", Style: "simple", Explode: false}))), body, nil, nil, "application/json")
+    if err != nil {
+        var zero sdktypes.CloudClientMessagesUpdateResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.CloudClientMessagesUpdateResponse](raw)
+}
+
 // Recall a message
 func (a *CloudApi) ClientMessagesRecall(conversationId string, messageId string) (sdktypes.CloudClientMessagesRecallResponse, error) {
     raw, err := a.client.Post(ImApiPath(fmt.Sprintf("/cloud/client/conversations/%s/messages/%s/recall", SerializePathParameter(conversationId, PathParameterSpec{Name: "conversationId", Style: "simple", Explode: false}), SerializePathParameter(messageId, PathParameterSpec{Name: "messageId", Style: "simple", Explode: false}))), nil, nil, nil, "")
