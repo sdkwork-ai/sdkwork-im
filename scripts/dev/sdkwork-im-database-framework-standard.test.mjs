@@ -228,6 +228,22 @@ assert.match(
   /where upserted\.tenant_id = \$1 and upserted\.organization_id = \$2/u,
   'group knowledgebase outbox dual-write must keep explicit tenant and organization scope',
 );
+const messagePostOutbox = read('adapters/postgres-journal/src/message_post_persistence.rs');
+assert.match(
+  messagePostOutbox,
+  /from im_outbox_events as event\s+inner join im_outbox_events_detail as detail/u,
+  'message post replay outbox reads must join the payload detail row',
+);
+assert.match(
+  messagePostOutbox,
+  /detail\.payload_json ->> 'messageId' = \$5/u,
+  'message post replay outbox count must filter on the detail payload row',
+);
+assert.match(
+  messagePostOutbox,
+  /for update of event/u,
+  'conversation outbox identity lookup must lock only the parent outbox row',
+);
 const outboxBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
 assert.match(
   outboxBaseline,

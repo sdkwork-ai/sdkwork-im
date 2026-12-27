@@ -317,49 +317,61 @@ where tenant_id = $1
 
 const LOAD_REPLAY_OUTBOX_SQL: &str = r#"
 select
-    tenant_id,
-    organization_id,
-    outbox_id,
-    aggregate_type,
-    aggregate_id,
-    event_id,
-    event_type,
-    payload_json,
-    payload_hash,
-    created_at
-from im_outbox_events
-where tenant_id = $1
-  and organization_id = $2
-  and outbox_id = $3
+    event.tenant_id,
+    event.organization_id,
+    event.outbox_id,
+    event.aggregate_type,
+    event.aggregate_id,
+    event.event_id,
+    event.event_type,
+    detail.payload_json,
+    event.payload_hash,
+    event.created_at
+from im_outbox_events as event
+inner join im_outbox_events_detail as detail
+    on detail.tenant_id = event.tenant_id
+   and detail.organization_id = event.organization_id
+   and detail.outbox_id = event.outbox_id
+where event.tenant_id = $1
+  and event.organization_id = $2
+  and event.outbox_id = $3
 "#;
 
 const LOAD_CONVERSATION_OUTBOX_BY_IDENTITY_SQL: &str = r#"
 select
-    tenant_id,
-    organization_id,
-    outbox_id,
-    aggregate_type,
-    aggregate_id,
-    event_id,
-    event_type,
-    payload_json,
-    payload_hash
-from im_outbox_events
-where tenant_id = $1
-  and organization_id = $2
-  and (outbox_id = $3 or event_id = $4)
-order by outbox_id
-for update
+    event.tenant_id,
+    event.organization_id,
+    event.outbox_id,
+    event.aggregate_type,
+    event.aggregate_id,
+    event.event_id,
+    event.event_type,
+    detail.payload_json,
+    event.payload_hash
+from im_outbox_events as event
+inner join im_outbox_events_detail as detail
+    on detail.tenant_id = event.tenant_id
+   and detail.organization_id = event.organization_id
+   and detail.outbox_id = event.outbox_id
+where event.tenant_id = $1
+  and event.organization_id = $2
+  and (event.outbox_id = $3 or event.event_id = $4)
+order by event.outbox_id
+for update of event
 "#;
 
 const LOAD_REPLAY_OUTBOX_COUNT_SQL: &str = r#"
 select count(*)
-from im_outbox_events
-where tenant_id = $1
-  and organization_id = $2
-  and aggregate_id = $3
-  and event_type = $4
-  and payload_json ->> 'messageId' = $5
+from im_outbox_events as event
+inner join im_outbox_events_detail as detail
+    on detail.tenant_id = event.tenant_id
+   and detail.organization_id = event.organization_id
+   and detail.outbox_id = event.outbox_id
+where event.tenant_id = $1
+  and event.organization_id = $2
+  and event.aggregate_id = $3
+  and event.event_type = $4
+  and detail.payload_json ->> 'messageId' = $5
 "#;
 
 const MESSAGE_POST_REPLAY_CONFLICT_MESSAGE: &str =
@@ -2907,7 +2919,8 @@ mod tests {
         assert!(insert.contains("on conflict do nothing"));
 
         let lookup = LOAD_CONVERSATION_OUTBOX_BY_IDENTITY_SQL.to_ascii_lowercase();
-        assert!(lookup.contains("outbox_id = $3 or event_id = $4"));
-        assert!(lookup.contains("for update"));
+        assert!(lookup.contains("event.outbox_id = $3 or event.event_id = $4"));
+        assert!(lookup.contains("inner join im_outbox_events_detail as detail"));
+        assert!(lookup.contains("for update of event"));
     }
 }
