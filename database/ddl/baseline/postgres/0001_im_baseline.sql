@@ -756,6 +756,29 @@ CREATE INDEX IF NOT EXISTS idx_im_rtc_sessions_stale_cleanup
     ON im_rtc_sessions (tenant_id, organization_id, updated_at, rtc_session_id)
     WHERE session_state NOT IN ('ended', 'canceled', 'rejected', 'failed', 'timeout');
 
+-- One cohesive 1:1 payload detail row for an RTC call session. The hot session
+-- row keeps lifecycle state, provider routing, signal sequence, SLA
+-- timestamps, hash, and retention columns; the bounded full RTC state payload
+-- is dual-written here during the compatibility window and cascade-deleted
+-- with its parent session.
+CREATE TABLE IF NOT EXISTS im_rtc_sessions_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    rtc_session_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_rtc_sessions_detail
+        PRIMARY KEY (tenant_id, organization_id, rtc_session_id),
+    CONSTRAINT fk_im_rtc_sessions_detail_session
+        FOREIGN KEY (tenant_id, organization_id, rtc_session_id)
+        REFERENCES im_rtc_sessions (tenant_id, organization_id, rtc_session_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_rtc_sessions_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 262144
+    )
+);
+
 COMMENT ON TABLE im_rtc_sessions IS
     'RTC call session lifecycle. State machine: initiating -> ringing -> connecting -> connected -> (on_hold|reconnecting)* -> ended|canceled|rejected|failed|timeout. Legacy states started/accepted retained as aliases.';
 COMMENT ON COLUMN im_rtc_sessions.ended_reason IS

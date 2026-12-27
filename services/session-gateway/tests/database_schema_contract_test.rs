@@ -490,6 +490,10 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint pk_im_commit_journal_detail\n        primary key (partition_key, commit_offset)",
             "constraint fk_im_commit_journal_detail_event\n        foreign key (partition_key, commit_offset)\n        references im_commit_journal (partition_key, commit_offset)\n        on delete cascade",
             "constraint chk_im_commit_journal_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
+            "create table if not exists im_rtc_sessions_detail",
+            "constraint pk_im_rtc_sessions_detail\n        primary key (tenant_id, organization_id, rtc_session_id)",
+            "constraint fk_im_rtc_sessions_detail_session\n        foreign key (tenant_id, organization_id, rtc_session_id)\n        references im_rtc_sessions (tenant_id, organization_id, rtc_session_id)\n        on delete cascade",
+            "constraint chk_im_rtc_sessions_detail_payload_size check (\n        octet_length(payload_json::text) <= 262144\n    )",
         ],
     );
 }

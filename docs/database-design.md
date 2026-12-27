@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 83
+- Registered IM tables: 84
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (61)
+### instant_messaging (62)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -94,6 +94,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_registered_client_routes` | `realtime_route_authority` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_route_bindings` | `route_state` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_rtc_sessions` | `rtc_session` | `im-call-runtime` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
+| `im_rtc_sessions_detail` | `rtc_session` | `im-call-runtime` | system of record | `database/migrations/postgres/0029_im_rtc_session_detail.up.sql` |
 | `im_stream_frames` | `stream_frame_log` | `streaming-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_stream_frames_detail` | `stream_frame_log` | `streaming-service` | system of record | `database/migrations/postgres/0022_im_stream_frame_detail.up.sql` |
 | `im_stream_sessions` | `stream_session` | `streaming-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |

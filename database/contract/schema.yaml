@@ -63,6 +63,9 @@ tables:
   - name: im_rtc_sessions
     lifecycle_status: active
     owner: im-platform
+  - name: im_rtc_sessions_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_audit_records
     lifecycle_status: active
     owner: im-platform

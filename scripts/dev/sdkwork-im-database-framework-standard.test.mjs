@@ -474,4 +474,47 @@ assert.ok(
   'commit journal detail rollback must drop only the detail side table',
 );
 
+const rtcStateStore = read('adapters/postgres-rtc-state/src/lib.rs');
+assert.match(
+  rtcStateStore,
+  /WITH upserted AS \(\s*INSERT INTO im_rtc_sessions[\s\S]*?INSERT INTO im_rtc_sessions_detail/u,
+  'RTC session save must dual-write the payload detail row in one statement',
+);
+assert.match(
+  rtcStateStore,
+  /WHERE upserted\.tenant_id = \$1 AND upserted\.organization_id = \$32/u,
+  'RTC session dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  rtcStateStore,
+  /INNER JOIN im_rtc_sessions_detail AS detail/u,
+  'RTC session single-record reads must join the payload detail row',
+);
+assert.match(
+  rtcStateStore,
+  /FOR UPDATE OF session/u,
+  'RTC session epoch read must lock only the parent session row while joining detail',
+);
+const rtcBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  rtcBaseline,
+  /CREATE TABLE IF NOT EXISTS im_rtc_sessions_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, rtc_session_id\)\s*REFERENCES im_rtc_sessions \(tenant_id, organization_id, rtc_session_id\)\s*ON DELETE CASCADE/u,
+  'RTC session detail table must be a scoped 1:1 cascade child of im_rtc_sessions',
+);
+assert.match(
+  rtcBaseline,
+  /im_rtc_sessions_detail[\s\S]*?octet_length\(payload_json::text\) <= 262144/u,
+  'RTC session detail payload must keep the 256 KiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0029_im_rtc_session_detail.up.sql')
+    .includes('FROM im_rtc_sessions AS session'),
+  'RTC session detail migration must backfill existing payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0029_im_rtc_session_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_rtc_sessions_detail'),
+  'RTC session detail rollback must drop only the detail side table',
+);
+
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

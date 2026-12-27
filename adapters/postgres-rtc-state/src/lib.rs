@@ -176,8 +176,14 @@ impl StateStore for PostgresRtcStateStore {
                 .map_err(|err| RtcContractError::Unavailable(format!("pool get failed: {err}")))?;
             let row = client
                 .query_opt(
-                    "SELECT payload_json::text FROM im_rtc_sessions
-                 WHERE tenant_id = $1 AND organization_id = $2 AND rtc_session_id = $3",
+                    "SELECT detail.payload_json::text
+                 FROM im_rtc_sessions AS session
+                 INNER JOIN im_rtc_sessions_detail AS detail
+                    ON detail.tenant_id = session.tenant_id
+                   AND detail.organization_id = session.organization_id
+                   AND detail.rtc_session_id = session.rtc_session_id
+                 WHERE session.tenant_id = $1 AND session.organization_id = $2
+                   AND session.rtc_session_id = $3",
                     &[&tenant_id, &organization_id, &rtc_session_id],
                 )
                 .map_err(|err| {
@@ -212,10 +218,15 @@ impl StateStore for PostgresRtcStateStore {
             // transaction so concurrent saves serialize correctly.
             let existing_epoch: Option<u64> = tx
                 .query_opt(
-                    "SELECT (payload_json::jsonb -> 'session' ->> 'epoch')::bigint
-                     FROM im_rtc_sessions
-                     WHERE tenant_id = $1 AND organization_id = $2 AND rtc_session_id = $3
-                     FOR UPDATE",
+                    "SELECT (detail.payload_json::jsonb -> 'session' ->> 'epoch')::bigint
+                     FROM im_rtc_sessions AS session
+                     INNER JOIN im_rtc_sessions_detail AS detail
+                        ON detail.tenant_id = session.tenant_id
+                       AND detail.organization_id = session.organization_id
+                       AND detail.rtc_session_id = session.rtc_session_id
+                     WHERE session.tenant_id = $1 AND session.organization_id = $2
+                       AND session.rtc_session_id = $3
+                     FOR UPDATE OF session",
                     &[
                         &record.tenant_id,
                         &record.session.organization_id,
@@ -302,7 +313,8 @@ impl StateStore for PostgresRtcStateStore {
             // UPSERT with full structured column update.
             let affected = tx
                 .execute(
-                    "INSERT INTO im_rtc_sessions (
+                    "WITH upserted AS (
+                 INSERT INTO im_rtc_sessions (
                     tenant_id, rtc_session_id, conversation_id, rtc_mode,
                     initiator_principal_kind, initiator_principal_id,
                     provider_plugin_id, provider_session_id, provider_region,
@@ -369,7 +381,21 @@ impl StateStore for PostgresRtcStateStore {
                  ) < COALESCE(
                     (EXCLUDED.payload_json::jsonb -> 'session' ->> 'epoch')::bigint,
                     0
-                 )",
+                 )
+                 RETURNING tenant_id, organization_id, rtc_session_id,
+                    payload_json, created_at, updated_at
+                 )
+                 INSERT INTO im_rtc_sessions_detail (
+                    tenant_id, organization_id, rtc_session_id,
+                    payload_json, created_at, updated_at
+                 )
+                 SELECT tenant_id, organization_id, rtc_session_id,
+                    payload_json, created_at, updated_at
+                 FROM upserted
+                 WHERE upserted.tenant_id = $1 AND upserted.organization_id = $32
+                 ON CONFLICT (tenant_id, organization_id, rtc_session_id) DO UPDATE SET
+                    payload_json = EXCLUDED.payload_json,
+                    updated_at = EXCLUDED.updated_at",
                     &[
                         &tenant_id,
                         &rtc_session_id,
