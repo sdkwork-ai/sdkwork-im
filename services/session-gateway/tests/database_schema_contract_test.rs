@@ -464,6 +464,10 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint pk_im_stream_frames_detail\n        primary key (tenant_id, organization_id, stream_id, frame_seq)",
             "constraint fk_im_stream_frames_detail_frame\n        foreign key (tenant_id, organization_id, stream_id, frame_seq)\n        references im_stream_frames (tenant_id, organization_id, stream_id, frame_seq)\n        on delete cascade",
             "constraint chk_im_stream_frames_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
+            "create table if not exists im_cloud_user_events_detail",
+            "constraint pk_im_cloud_user_events_detail\n        primary key (\n            tenant_id, organization_id, application_id, environment, user_id, event_seq\n        )",
+            "constraint fk_im_cloud_user_events_detail_event\n        foreign key (\n            tenant_id, organization_id, application_id, environment, user_id, event_seq\n        ) references im_cloud_user_events (\n            tenant_id, organization_id, application_id, environment, user_id, event_seq\n        ) on delete cascade",
+            "constraint chk_im_cloud_user_events_detail_payload_size\n        check (octet_length(payload_json::text) <= 1048576)",
         ],
     );
 }

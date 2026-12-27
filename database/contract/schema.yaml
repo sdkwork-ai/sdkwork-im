@@ -234,6 +234,9 @@ tables:
   - name: im_cloud_user_events
     lifecycle_status: active
     owner: im-platform
+  - name: im_cloud_user_events_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_cloud_usage_records
     lifecycle_status: active
     owner: im-platform

@@ -2181,10 +2181,19 @@ fn append_user_event(
         )?
         .get(0);
     client.execute(
-        "INSERT INTO im_cloud_user_events \
+        "WITH inserted AS ( \
+         INSERT INTO im_cloud_user_events \
          (tenant_id, organization_id, application_id, environment, user_id, event_seq, \
           event_type, conversation_id, message_id, payload_json) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
+         RETURNING tenant_id, organization_id, application_id, environment, user_id, \
+           event_seq, payload_json, created_at) \
+         INSERT INTO im_cloud_user_events_detail \
+         (tenant_id, organization_id, application_id, environment, user_id, event_seq, \
+          payload_json, created_at) \
+         SELECT tenant_id, organization_id, application_id, environment, user_id, \
+           event_seq, payload_json, created_at FROM inserted \
+         WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
         &[
             &app.tenant_id,
             &app.organization_id,

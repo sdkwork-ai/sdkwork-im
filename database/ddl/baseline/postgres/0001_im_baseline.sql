@@ -4940,6 +4940,33 @@ CREATE INDEX IF NOT EXISTS idx_im_cloud_user_events_conversation
     ON im_cloud_user_events
         (tenant_id, organization_id, application_id, environment, user_id, conversation_id, event_seq);
 
+-- One cohesive 1:1 payload detail row for an IM Cloud per-user sync event.
+-- The hot event row keeps identity and ordering columns; the bounded event
+-- payload is dual-written here during the compatibility window and
+-- cascade-deleted with its parent event.
+CREATE TABLE IF NOT EXISTS im_cloud_user_events_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    environment          TEXT NOT NULL,
+    user_id              TEXT NOT NULL,
+    event_seq            BIGINT NOT NULL,
+    payload_json         JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_user_events_detail
+        PRIMARY KEY (
+            tenant_id, organization_id, application_id, environment, user_id, event_seq
+        ),
+    CONSTRAINT fk_im_cloud_user_events_detail_event
+        FOREIGN KEY (
+            tenant_id, organization_id, application_id, environment, user_id, event_seq
+        ) REFERENCES im_cloud_user_events (
+            tenant_id, organization_id, application_id, environment, user_id, event_seq
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_user_events_detail_payload_size
+        CHECK (octet_length(payload_json::text) <= 1048576)
+);
+
 -- ---------------------------------------------------------------------------
 -- 9. Usage metering (application/environment granularity)
 -- ---------------------------------------------------------------------------

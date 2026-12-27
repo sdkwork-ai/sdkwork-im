@@ -158,6 +158,37 @@ assert.match(
   /DO UPDATE SET payload_json = EXCLUDED\.payload_json/u,
   'IM Cloud message edit must upsert the payload detail row',
 );
+assert.match(
+  cloudMessaging,
+  /INSERT INTO im_cloud_user_events_detail/u,
+  'IM Cloud per-user sync event append must dual-write the payload detail row',
+);
+assert.match(
+  cloudMessaging,
+  /WHERE inserted\.tenant_id = \$1 AND inserted\.organization_id = \$2/u,
+  'IM Cloud per-user sync event dual-write must keep explicit tenant and organization scope',
+);
+const cloudUserEventBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  cloudUserEventBaseline,
+  /CREATE TABLE IF NOT EXISTS im_cloud_user_events_detail \([\s\S]*?FOREIGN KEY \([\s\S]*?REFERENCES im_cloud_user_events \([\s\S]*?ON DELETE CASCADE/u,
+  'IM Cloud user event detail table must be a scoped 1:1 cascade child of im_cloud_user_events',
+);
+assert.match(
+  cloudUserEventBaseline,
+  /im_cloud_user_events_detail[\s\S]*?octet_length\(payload_json::text\) <= 1048576/u,
+  'IM Cloud user event detail payload must keep the 1 MiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0023_im_cloud_user_event_detail.up.sql')
+    .includes('FROM im_cloud_user_events AS event'),
+  'IM Cloud user event detail migration must backfill existing event payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0023_im_cloud_user_event_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_cloud_user_events_detail'),
+  'IM Cloud user event detail rollback must drop only the detail side table',
+);
 const streamStateStore = read('adapters/postgres-journal/src/stream_state_store.rs');
 assert.match(
   streamStateStore,

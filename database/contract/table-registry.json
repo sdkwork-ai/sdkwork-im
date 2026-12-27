@@ -933,6 +933,19 @@
       "notes": "Per-user ordered sync events for multi-device catch-up."
     },
     {
+      "table_name": "im_cloud_user_events_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "instant_messaging",
+      "table_profile": "client_sync_event_log",
+      "system_of_record": true,
+      "write_owner": "im-cloud-service",
+      "migration": "database/migrations/postgres/0023_im_cloud_user_event_detail.up.sql",
+      "notes": "Scoped 1:1 IM Cloud per-user sync event payload side row; dual-written transactionally with im_cloud_user_events and cascade-deleted with it."
+    },
+    {
       "table_name": "im_cloud_usage_records",
       "owner": "im-platform",
       "compliance_level": "L2",
