@@ -104,6 +104,11 @@ pub async fn assemble_api_router_with_realtime_bootstrap(
     realtime_bootstrap: Option<&RealtimePlaneBootstrap>,
 ) -> Result<ApiAssembly, String> {
     sdkwork_im_database_pool::bootstrap_im_process_database_pools_from_env().await?;
+    // Route crates wrapped below resolve their request context through the
+    // process-shared IAM resolver cache; initialize it before composing any
+    // route layer so production claim policy and signature verification are
+    // present in the nested IM pipelines.
+    let _ = sdkwork_im_web_bootstrap::shared_iam_web_request_context_resolver_from_env().await;
 
     let mut router = Router::new();
     let mut background = ApiAssemblyBackground {

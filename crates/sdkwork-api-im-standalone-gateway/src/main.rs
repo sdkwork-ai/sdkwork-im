@@ -105,7 +105,9 @@ async fn async_main(
     .map_err(|error| format!("failed to ensure IM IAM tenant application: {error}"))?;
     let iam_resolver = sdkwork_iam_web_adapter::IamWebRequestContextResolver::from_database_pool(
         Some(iam_host.pool().clone()),
-    );
+    )
+    .with_process_production_claim_policy()
+    .map_err(|error| format!("IM standalone IAM resolver claim policy failed: {error}"))?;
 
     let realtime_drain_timeout = session_gateway::resolve_session_gateway_drain_timeout()?;
     let realtime_plane = session_gateway::bootstrap_gateway_embedded_realtime_plane().await?;
