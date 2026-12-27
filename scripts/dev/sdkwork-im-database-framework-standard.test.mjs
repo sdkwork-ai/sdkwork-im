@@ -517,4 +517,42 @@ assert.ok(
   'RTC session detail rollback must drop only the detail side table',
 );
 
+const auditService = read('services/audit-service/src/lib.rs');
+assert.match(
+  auditService,
+  /with inserted as \(\s*insert into im_audit_records[\s\S]*?insert into im_audit_records_detail/u,
+  'audit record insert must dual-write the payload detail row in one statement',
+);
+assert.match(
+  auditService,
+  /where inserted\.tenant_id = \$1 and inserted\.organization_id = \$2/u,
+  'audit record dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  auditService,
+  /inner join im_audit_records_detail as detail/u,
+  'audit idempotency read must join the payload detail row',
+);
+const auditBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  auditBaseline,
+  /CREATE TABLE IF NOT EXISTS im_audit_records_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, audit_seq\)\s*REFERENCES im_audit_records \(tenant_id, organization_id, audit_seq\)\s*ON DELETE CASCADE/u,
+  'audit record detail table must be a scoped 1:1 cascade child of im_audit_records',
+);
+assert.match(
+  auditBaseline,
+  /im_audit_records_detail[\s\S]*?payload IS NULL OR octet_length\(payload\) <= 131072/u,
+  'audit record detail payload must keep the 128 KiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0030_im_audit_record_detail.up.sql')
+    .includes('FROM im_audit_records AS record'),
+  'audit record detail migration must backfill existing payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0030_im_audit_record_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_audit_records_detail'),
+  'audit record detail rollback must drop only the detail side table',
+);
+
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

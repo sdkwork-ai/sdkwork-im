@@ -885,6 +885,7 @@ impl PostgresAuditStore {
 }
 
 const INSERT_AUDIT_RECORD_SQL: &str = r#"
+with inserted as (
 insert into im_audit_records (
     tenant_id,
     organization_id,
@@ -903,25 +904,41 @@ insert into im_audit_records (
     retention_class,
     retention_until
 ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::timestamptz, $13, $14, $15, $16)
+returning tenant_id, organization_id, audit_seq, payload, created_at
+)
+insert into im_audit_records_detail (
+    tenant_id,
+    organization_id,
+    audit_seq,
+    payload,
+    created_at
+)
+select tenant_id, organization_id, audit_seq, payload, created_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
 
 const SELECT_EXISTING_BY_RECORD_ID_SQL: &str = r#"
 select
-    tenant_id,
-    record_id,
-    audit_seq,
-    aggregate_type,
-    aggregate_id,
-    action,
-    actor_id,
-    actor_kind,
-    actor_session_id,
-    payload,
-    to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS recorded_at,
-    chain_prev_hash,
-    chain_hash
-from im_audit_records
-where tenant_id = $1 and organization_id = $2 and record_id = $3
+    record.tenant_id,
+    record.record_id,
+    record.audit_seq,
+    record.aggregate_type,
+    record.aggregate_id,
+    record.action,
+    record.actor_id,
+    record.actor_kind,
+    record.actor_session_id,
+    detail.payload,
+    to_char(record.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS recorded_at,
+    record.chain_prev_hash,
+    record.chain_hash
+from im_audit_records as record
+inner join im_audit_records_detail as detail
+    on detail.tenant_id = record.tenant_id
+   and detail.organization_id = record.organization_id
+   and detail.audit_seq = record.audit_seq
+where record.tenant_id = $1 and record.organization_id = $2 and record.record_id = $3
 "#;
 
 const SELECT_LAST_FOR_TENANT_SQL: &str = r#"

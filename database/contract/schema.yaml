@@ -69,6 +69,9 @@ tables:
   - name: im_audit_records
     lifecycle_status: active
     owner: im-platform
+  - name: im_audit_records_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_notification_tasks
     lifecycle_status: active
     owner: im-platform

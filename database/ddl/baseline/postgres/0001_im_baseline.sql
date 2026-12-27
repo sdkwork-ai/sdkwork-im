@@ -848,6 +848,27 @@ CREATE INDEX IF NOT EXISTS idx_im_audit_records_retention_until
     ON im_audit_records (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for an audit record. The hot audit row
+-- keeps aggregate identity, actor, action, chain, and timeline columns; the
+-- bounded sanitized payload text is dual-written here during the compatibility
+-- window and cascade-deleted with its parent record.
+CREATE TABLE IF NOT EXISTS im_audit_records_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    audit_seq BIGINT NOT NULL CHECK (audit_seq > 0),
+    payload TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_audit_records_detail
+        PRIMARY KEY (tenant_id, organization_id, audit_seq),
+    CONSTRAINT fk_im_audit_records_detail_record
+        FOREIGN KEY (tenant_id, organization_id, audit_seq)
+        REFERENCES im_audit_records (tenant_id, organization_id, audit_seq)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_audit_records_detail_payload_size CHECK (
+        payload IS NULL OR octet_length(payload) <= 131072
+    )
+);
+
 COMMENT ON TABLE im_audit_records IS
     'L3 compliance audit log. occurred_at is authoritative timestamp. integrity_anchor links to external notary for WORM-like tamper evidence. retention_class drives differentiated retention (security=2y, access=180d, admin=1y, data_lifecycle=3y).';
 
