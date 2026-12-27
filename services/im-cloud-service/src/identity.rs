@@ -55,10 +55,19 @@ impl CloudService {
 
         let mut client = self.connection()?;
         client.execute(
-            "INSERT INTO im_cloud_users \
+            "WITH inserted AS ( \
+             INSERT INTO im_cloud_users \
              (tenant_id, organization_id, application_id, environment, user_id, nickname, \
               avatar_url, gender, profile_json, custom_fields_json, tags_json, platform_user_id) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+             RETURNING tenant_id, organization_id, application_id, environment, user_id, \
+                profile_json, custom_fields_json, tags_json, created_at, updated_at) \
+             INSERT INTO im_cloud_users_detail \
+             (tenant_id, organization_id, application_id, environment, user_id, \
+              profile_json, custom_fields_json, tags_json, created_at, updated_at) \
+             SELECT tenant_id, organization_id, application_id, environment, user_id, \
+                profile_json, custom_fields_json, tags_json, created_at, updated_at \
+             FROM inserted WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
             &[
                 &app.tenant_id,
                 &app.organization_id,
@@ -88,11 +97,21 @@ impl CloudService {
         let mut client = self.connection()?;
         let row = client
             .query_opt(
-                &format!(
-                    "SELECT {USER_COLUMNS} FROM im_cloud_users \
-                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                       AND environment = $4 AND user_id = $5"
-                ),
+                "SELECT user_row.user_id, user_row.nickname, user_row.avatar_url, \
+                        user_row.gender, detail.profile_json, detail.custom_fields_json, \
+                        detail.tags_json, user_row.status, user_row.platform_user_id, \
+                        user_row.created_at, user_row.updated_at, user_row.last_active_at, \
+                        user_row.deactivated_at \
+                 FROM im_cloud_users AS user_row \
+                 INNER JOIN im_cloud_users_detail AS detail \
+                    ON detail.tenant_id = user_row.tenant_id \
+                   AND detail.organization_id = user_row.organization_id \
+                   AND detail.application_id = user_row.application_id \
+                   AND detail.environment = user_row.environment \
+                   AND detail.user_id = user_row.user_id \
+                 WHERE user_row.tenant_id = $1 AND user_row.organization_id = $2 \
+                   AND user_row.application_id = $3 AND user_row.environment = $4 \
+                   AND user_row.user_id = $5",
                 &[
                     &app.tenant_id,
                     &app.organization_id,
@@ -200,13 +219,26 @@ impl CloudService {
 
         let mut client = self.connection()?;
         client.execute(
-            "UPDATE im_cloud_users \
+            "WITH updated AS ( \
+             UPDATE im_cloud_users \
              SET nickname = $6, avatar_url = $7, gender = $8, profile_json = $9, \
                  custom_fields_json = $10, tags_json = $11, status = $12, updated_at = NOW(), \
                  deactivated_at = CASE WHEN $12 = 'deactivated' \
                      THEN COALESCE(deactivated_at, NOW()) ELSE NULL END \
              WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND user_id = $5",
+               AND environment = $4 AND user_id = $5 \
+             RETURNING tenant_id, organization_id, application_id, environment, user_id, \
+                profile_json, custom_fields_json, tags_json, created_at, updated_at) \
+             INSERT INTO im_cloud_users_detail \
+             (tenant_id, organization_id, application_id, environment, user_id, \
+              profile_json, custom_fields_json, tags_json, created_at, updated_at) \
+             SELECT tenant_id, organization_id, application_id, environment, user_id, \
+                profile_json, custom_fields_json, tags_json, created_at, updated_at \
+             FROM updated WHERE updated.tenant_id = $1 AND updated.organization_id = $2 \
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id) \
+             DO UPDATE SET profile_json = EXCLUDED.profile_json, \
+                custom_fields_json = EXCLUDED.custom_fields_json, \
+                tags_json = EXCLUDED.tags_json, updated_at = EXCLUDED.updated_at",
             &[
                 &app.tenant_id,
                 &app.organization_id,

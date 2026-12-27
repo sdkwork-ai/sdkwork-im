@@ -737,5 +737,52 @@ assert.ok(
     .includes('DROP TABLE IF EXISTS im_presence_states_detail'),
   'presence state detail rollback must drop only the detail side table',
 );
+const cloudIdentity = read('services/im-cloud-service/src/identity.rs');
+assert.match(
+  cloudIdentity,
+  /WITH inserted AS \([\s\S]*?INSERT INTO im_cloud_users_detail/u,
+  'IM Cloud user create must dual-write the payload detail row in one statement',
+);
+assert.match(
+  cloudIdentity,
+  /WHERE inserted\.tenant_id = \$1 AND inserted\.organization_id = \$2/u,
+  'IM Cloud user create dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  cloudIdentity,
+  /WITH updated AS \([\s\S]*?INSERT INTO im_cloud_users_detail/u,
+  'IM Cloud user update must dual-write the payload detail row in one statement',
+);
+assert.match(
+  cloudIdentity,
+  /ON CONFLICT \(tenant_id, organization_id, application_id, environment, user_id\)[\s\S]*?profile_json = EXCLUDED\.profile_json/u,
+  'IM Cloud user detail update must keep profile payloads current',
+);
+assert.match(
+  cloudIdentity,
+  /INNER JOIN im_cloud_users_detail AS detail/u,
+  'IM Cloud single-user reads must join the payload detail row',
+);
+const cloudUserBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  cloudUserBaseline,
+  /CREATE TABLE IF NOT EXISTS im_cloud_users_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, application_id, environment, user_id\)\s*REFERENCES im_cloud_users \(tenant_id, organization_id, application_id, environment, user_id\)\s*ON DELETE CASCADE/u,
+  'IM Cloud user detail table must be a scoped 1:1 cascade child of im_cloud_users',
+);
+assert.match(
+  cloudUserBaseline,
+  /im_cloud_users_detail[\s\S]*?octet_length\(profile_json::text\) <= 65536[\s\S]*?octet_length\(custom_fields_json::text\) <= 65536[\s\S]*?octet_length\(tags_json::text\) <= 16384/u,
+  'IM Cloud user detail payloads must keep their database budgets',
+);
+assert.ok(
+  read('database/migrations/postgres/0037_im_cloud_user_detail.up.sql')
+    .includes('FROM im_cloud_users AS user_row'),
+  'IM Cloud user detail migration must backfill existing payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0037_im_cloud_user_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_cloud_users_detail'),
+  'IM Cloud user detail rollback must drop only the detail side table',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 89
+- Registered IM tables: 90
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (67)
+### instant_messaging (68)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -62,6 +62,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_cloud_user_events_detail` | `client_sync_event_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0023_im_cloud_user_event_detail.up.sql` |
 | `im_cloud_user_sessions` | `operational_state` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_users` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
+| `im_cloud_users_detail` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0037_im_cloud_user_detail.up.sql` |
 | `im_commit_journal` | `event_log` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_commit_journal_detail` | `event_log` | `comms-conversation-service` | system of record | `database/migrations/postgres/0028_im_commit_journal_detail.up.sql` |
 | `im_conversation_agent_assignments` | `conversation_agent_assignment` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |

@@ -933,6 +933,19 @@
       "notes": "Application-scoped communication user identities keyed by the customer business user id."
     },
     {
+      "table_name": "im_cloud_users_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "instant_messaging",
+      "table_profile": "tenant_entity",
+      "system_of_record": true,
+      "write_owner": "im-cloud-service",
+      "migration": "database/migrations/postgres/0037_im_cloud_user_detail.up.sql",
+      "notes": "Scoped 1:1 application user profile/custom-fields/tags payload side row; dual-written transactionally with im_cloud_users and cascade-deleted with it."
+    },
+    {
       "table_name": "im_cloud_devices",
       "owner": "im-platform",
       "compliance_level": "L2",

@@ -4909,6 +4909,36 @@ CREATE INDEX IF NOT EXISTS idx_im_cloud_users_status
     ON im_cloud_users
         (tenant_id, organization_id, application_id, environment, status, created_at DESC, user_id);
 
+-- One cohesive 1:1 payload detail row for an IM Cloud application user. The
+-- hot user row keeps application identity, display fields, status, platform
+-- linkage, and activity columns; the bounded profile/custom-fields/tags JSON
+-- payloads are dual-written here during the compatibility window and
+-- cascade-deleted with the parent user.
+CREATE TABLE IF NOT EXISTS im_cloud_users_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    environment          TEXT NOT NULL,
+    user_id              TEXT NOT NULL,
+    profile_json         JSONB NOT NULL DEFAULT '{}'::JSONB,
+    custom_fields_json   JSONB NOT NULL DEFAULT '{}'::JSONB,
+    tags_json            JSONB NOT NULL DEFAULT '[]'::JSONB,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_users_detail
+        PRIMARY KEY (tenant_id, organization_id, application_id, environment, user_id),
+    CONSTRAINT fk_im_cloud_users_detail_user
+        FOREIGN KEY (tenant_id, organization_id, application_id, environment, user_id)
+        REFERENCES im_cloud_users (tenant_id, organization_id, application_id, environment, user_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_users_detail_profile_size
+        CHECK (octet_length(profile_json::text) <= 65536),
+    CONSTRAINT chk_im_cloud_users_detail_custom_fields_size
+        CHECK (octet_length(custom_fields_json::text) <= 65536),
+    CONSTRAINT chk_im_cloud_users_detail_tags_size
+        CHECK (octet_length(tags_json::text) <= 16384)
+);
+
 -- ---------------------------------------------------------------------------
 -- 5. Application user devices and sessions
 -- ---------------------------------------------------------------------------
