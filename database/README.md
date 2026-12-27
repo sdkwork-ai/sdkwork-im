@@ -49,13 +49,14 @@ must not mirror this server schema or appear under this directory.
 
 The module uses `baseline-plus-migrations`:
 
-1. `ddl/baseline/postgres/0001_im_baseline.sql` is the current 74-table bootstrap snapshot.
+1. `ddl/baseline/postgres/0001_im_baseline.sql` is the current 75-table bootstrap snapshot.
 2. `migrations/postgres/` upgrades installed databases in version order, including
    Conversation preferences/profiles, Message favorites, IM Cloud core, message scope and
    payload bounds, high-volume payload budgets, primary-key duplicate index cleanup,
-   TIMESTAMPTZ audit convergence, and the IM Cloud message retention scan index.
-3. Baseline plus migrations is the complete 74-table IM contract and has reached migration
-   version `0019`.
+   TIMESTAMPTZ audit convergence, the IM Cloud message retention scan index, and the
+   IM Cloud message payload detail expand/backfill.
+3. Baseline plus migrations is the complete 75-table IM contract and has reached migration
+   version `0020`.
 4. `lifecycle.autoMigrate` defaults to `false`; deployment runs an explicit, elected migration
    step before application traffic.
 
@@ -101,7 +102,7 @@ pnpm test:database-naming-standard
 
 `db:materialize:contract` deterministically composes the PostgreSQL baseline and ordered up
 migrations, then aligns the schema and table registry. `db:contract:check` verifies the same
-74-table contract without writing files.
+75-table contract without writing files.
 
 PostgreSQL repository and migration changes also require their focused live tests when a test
 database is available:

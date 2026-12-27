@@ -216,6 +216,9 @@ tables:
   - name: im_cloud_messages
     lifecycle_status: active
     owner: im-platform
+  - name: im_cloud_messages_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_cloud_read_cursors
     lifecycle_status: active
     owner: im-platform

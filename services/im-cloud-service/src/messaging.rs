@@ -1325,6 +1325,21 @@ impl CloudService {
             ],
         )?;
         tx.execute(
+            "INSERT INTO im_cloud_messages_detail \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              message_seq, payload_json) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &message_seq,
+                &payload,
+            ],
+        )?;
+        tx.execute(
             "UPDATE im_cloud_conversations \
              SET last_message_id = $6, last_message_seq = $7, last_message_at = NOW(), \
                  last_message_summary = $8, updated_at = NOW() \
@@ -1612,6 +1627,7 @@ impl CloudService {
             )?
             .ok_or_else(|| CloudError::not_found("message not found"))?;
         let message = message_from_row(&row);
+        let message_seq: i64 = row.get("message_seq");
         if message.status == "recalled" || message.status == "deleted" {
             return Err(CloudError::conflict(
                 "a recalled or deleted message cannot be edited",
@@ -1656,6 +1672,24 @@ impl CloudService {
                 "the message changed before it could be edited",
             ));
         }
+        tx.execute(
+            "INSERT INTO im_cloud_messages_detail \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              message_seq, payload_json) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7) \
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                          conversation_id, message_seq) \
+             DO UPDATE SET payload_json = EXCLUDED.payload_json, updated_at = NOW()",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &message_seq,
+                &payload,
+            ],
+        )?;
         append_conversation_event(
             &mut tx,
             &actor.app,

@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 74
+- Registered IM tables: 75
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (52)
+### instant_messaging (53)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -51,6 +51,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_cloud_credentials` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_devices` | `relation_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_messages` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
+| `im_cloud_messages_detail` | `operational_state` | `im-cloud-service` | system of record | `database/migrations/postgres/0020_im_cloud_message_detail.up.sql` |
 | `im_cloud_read_cursors` | `operational_state` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_usage_records` | `event_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_user_event_counters` | `sequence_allocator` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |

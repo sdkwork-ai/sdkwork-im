@@ -4804,6 +4804,39 @@ CREATE INDEX IF NOT EXISTS idx_im_cloud_messages_retention_scan
     ON im_cloud_messages (retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for an IM Cloud message. The hot
+-- message row keeps identity, timeline, status, and recall state; the payload
+-- JSON is dual-written here (scoped by application/environment with the parent
+-- key, cascade delete, and the same 256 KiB byte budget) during the expand
+-- compatibility window.
+CREATE TABLE IF NOT EXISTS im_cloud_messages_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    environment          TEXT NOT NULL,
+    conversation_id      TEXT NOT NULL,
+    message_seq          BIGINT NOT NULL,
+    payload_json         JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_messages_detail
+        PRIMARY KEY (
+            tenant_id, organization_id, application_id, environment,
+            conversation_id, message_seq
+        ),
+    CONSTRAINT fk_im_cloud_messages_detail_message
+        FOREIGN KEY (
+            tenant_id, organization_id, application_id, environment,
+            conversation_id, message_seq
+        ) REFERENCES im_cloud_messages (
+            tenant_id, organization_id, application_id, environment,
+            conversation_id, message_seq
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_messages_detail_seq CHECK (message_seq > 0),
+    CONSTRAINT chk_im_cloud_messages_detail_payload_size
+        CHECK (octet_length(payload_json::text) <= 262144)
+);
+
 CREATE TABLE IF NOT EXISTS im_cloud_read_cursors (
     tenant_id            TEXT NOT NULL,
     organization_id      TEXT NOT NULL DEFAULT '0',
