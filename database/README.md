@@ -49,17 +49,22 @@ must not mirror this server schema or appear under this directory.
 
 The module uses `baseline-plus-migrations`:
 
-1. `ddl/baseline/postgres/0001_im_baseline.sql` is the current 55-table bootstrap snapshot.
-2. `migrations/postgres/` upgrades installed databases in version order; migrations `0006`-`0008`
-   add the three Conversation member-preference, Conversation profile, and Message favorite tables.
-3. Baseline plus migrations is the complete 58-table IM contract.
+1. `ddl/baseline/postgres/0001_im_baseline.sql` is the current 74-table bootstrap snapshot.
+2. `migrations/postgres/` upgrades installed databases in version order, including
+   Conversation preferences/profiles, Message favorites, IM Cloud core, message scope and
+   payload bounds, high-volume payload budgets, primary-key duplicate index cleanup,
+   TIMESTAMPTZ audit convergence, and the IM Cloud message retention scan index.
+3. Baseline plus migrations is the complete 74-table IM contract and has reached migration
+   version `0019`.
 4. `lifecycle.autoMigrate` defaults to `false`; deployment runs an explicit, elected migration
    step before application traffic.
 
 Contract `2.0.0` introduced the IM-owned Agents assignment, binding, and dispatch records through
 migration `0005`; later migrations harden their signed-int64 subject scope and concurrency rules.
 Contract `2.1.0` introduces typed Conversation policy, business binding, handoff, archive metadata,
-and commit fingerprint authority through migration `0012`.
+and commit fingerprint authority. The current contract additionally enforces message interaction
+and media-reference organization scope, payload byte budgets across hot chat/runtime tables,
+removal of redundant primary-key duplicate indexes, and standard TIMESTAMPTZ audit instants.
 
 Existing pre-launch databases that cannot satisfy the typed archive or handoff invariants must be
 reset or restored from a verified PostgreSQL backup. Journal replay, JSON snapshot reconstruction,
@@ -96,7 +101,7 @@ pnpm test:database-naming-standard
 
 `db:materialize:contract` deterministically composes the PostgreSQL baseline and ordered up
 migrations, then aligns the schema and table registry. `db:contract:check` verifies the same
-58-table contract without writing files.
+74-table contract without writing files.
 
 PostgreSQL repository and migration changes also require their focused live tests when a test
 database is available:

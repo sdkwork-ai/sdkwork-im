@@ -192,6 +192,7 @@ fn test_core_im_postgres_schema_defines_message_scope_and_payload_bounds() {
             "constraint fk_im_message_reactions_message foreign key (\n        tenant_id, organization_id, message_id\n    ) references im_conversation_messages (\n        tenant_id, organization_id, message_id\n    ) on delete cascade",
             "constraint fk_im_message_pins_message foreign key (\n        tenant_id, organization_id, message_id\n    ) references im_conversation_messages (\n        tenant_id, organization_id, message_id\n    ) on delete cascade",
             "constraint chk_im_cloud_messages_payload_size\n        check (octet_length(payload_json::text) <= 262144)",
+            "create index if not exists idx_im_cloud_messages_retention_scan\n    on im_cloud_messages (retention_until)\n    where retention_until is not null",
         ],
     );
 }

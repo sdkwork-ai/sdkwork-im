@@ -4800,6 +4800,10 @@ CREATE INDEX IF NOT EXISTS idx_im_cloud_messages_conversation
         (tenant_id, organization_id, application_id, environment, conversation_id,
          message_seq DESC);
 
+CREATE INDEX IF NOT EXISTS idx_im_cloud_messages_retention_scan
+    ON im_cloud_messages (retention_until)
+    WHERE retention_until IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS im_cloud_read_cursors (
     tenant_id            TEXT NOT NULL,
     organization_id      TEXT NOT NULL DEFAULT '0',
