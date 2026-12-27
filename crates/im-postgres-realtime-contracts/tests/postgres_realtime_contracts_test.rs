@@ -39,7 +39,18 @@ fn test_postgres_realtime_contract_crate_keeps_runtime_safe_sql_shape() {
     );
     assert!(checkpoint_upsert.contains("latest_realtime_seq = greatest("));
     assert!(checkpoint_upsert.contains("capacity_trimmed_through_seq = least("));
-    assert!(event_upsert.contains("$12::jsonb"));
+    assert!(
+        event_upsert.contains("$12::jsonb"),
+        "event upsert must cast payload parameter as jsonb"
+    );
+    assert!(
+        event_upsert.contains("insert into im_realtime_device_events_detail"),
+        "event upsert must dual-write the payload detail row"
+    );
+    assert!(
+        event_upsert.contains("where inserted.tenant_id = $1 and inserted.organization_id = $2"),
+        "event upsert dual-write must keep explicit tenant and organization scope"
+    );
     assert!(event_list.contains("payload_json::text as payload_json"));
     assert!(matching_subscriptions.contains("from im_realtime_subscription_scopes fs"));
     assert!(matching_subscriptions.contains("fs.event_type in ($7, '*')"));

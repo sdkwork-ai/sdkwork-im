@@ -270,6 +270,38 @@ assert.ok(
     .includes('DROP TABLE IF EXISTS im_outbox_events_detail'),
   'outbox detail rollback must drop only the detail side table',
 );
+const realtimeContracts = read('crates/im-postgres-realtime-contracts/src/lib.rs');
+assert.match(
+  realtimeContracts,
+  /with inserted as \(\s*insert into im_realtime_device_events[\s\S]*?insert into im_realtime_device_events_detail/u,
+  'realtime device event upsert must dual-write the payload detail row in one statement',
+);
+assert.match(
+  realtimeContracts,
+  /where inserted\.tenant_id = \$1 and inserted\.organization_id = \$2/u,
+  'realtime device event dual-write must keep explicit tenant and organization scope',
+);
+const realtimeBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  realtimeBaseline,
+  /CREATE TABLE IF NOT EXISTS im_realtime_device_events_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, client_route_scope_key, realtime_seq\)\s*REFERENCES im_realtime_device_events \([\s\S]*?\) ON DELETE CASCADE/u,
+  'realtime device event detail table must be a scoped 1:1 cascade child of im_realtime_device_events',
+);
+assert.match(
+  realtimeBaseline,
+  /im_realtime_device_events_detail[\s\S]*?octet_length\(payload_json::text\) <= 1048576/u,
+  'realtime device event detail payload must keep the 1 MiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0025_im_realtime_device_event_detail.up.sql')
+    .includes('FROM im_realtime_device_events AS event'),
+  'realtime device event detail migration must backfill existing event payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0025_im_realtime_device_event_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_realtime_device_events_detail'),
+  'realtime device event detail rollback must drop only the detail side table',
+);
 const streamStateStore = read('adapters/postgres-journal/src/stream_state_store.rs');
 assert.match(
   streamStateStore,

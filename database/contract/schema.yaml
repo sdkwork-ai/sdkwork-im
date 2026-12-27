@@ -36,6 +36,9 @@ tables:
   - name: im_realtime_device_events
     lifecycle_status: active
     owner: im-platform
+  - name: im_realtime_device_events_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_realtime_checkpoints
     lifecycle_status: active
     owner: im-platform

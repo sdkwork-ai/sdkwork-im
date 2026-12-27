@@ -472,6 +472,10 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint pk_im_outbox_events_detail\n        primary key (tenant_id, organization_id, outbox_id)",
             "constraint fk_im_outbox_events_detail_event\n        foreign key (tenant_id, organization_id, outbox_id)\n        references im_outbox_events (tenant_id, organization_id, outbox_id)\n        on delete cascade",
             "constraint chk_im_outbox_events_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
+            "create table if not exists im_realtime_device_events_detail",
+            "constraint pk_im_realtime_device_events_detail\n        primary key (tenant_id, organization_id, client_route_scope_key, realtime_seq)",
+            "constraint fk_im_realtime_device_events_detail_event\n        foreign key (tenant_id, organization_id, client_route_scope_key, realtime_seq)\n        references im_realtime_device_events (\n            tenant_id, organization_id, client_route_scope_key, realtime_seq\n        ) on delete cascade",
+            "constraint chk_im_realtime_device_events_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
         ],
     );
 }

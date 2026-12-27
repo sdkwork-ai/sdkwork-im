@@ -296,6 +296,8 @@ fn test_postgres_realtime_event_window_sql_supports_range_reads_trim_and_clear()
             "delivery_class",
             "payload_json",
             "payload_hash",
+            "insert into im_realtime_device_events_detail",
+            "where inserted.tenant_id = $1 and inserted.organization_id = $2",
             "on conflict (tenant_id, organization_id, client_route_scope_key, realtime_seq) do nothing",
         ],
     );

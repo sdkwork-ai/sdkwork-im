@@ -91,28 +91,44 @@ on conflict (tenant_id, organization_id, client_route_scope_key) do update set
 "#;
 
 pub const UPSERT_REALTIME_CLIENT_ROUTE_EVENT_SQL: &str = r#"
-insert into im_realtime_device_events (
+with inserted as (
+    insert into im_realtime_device_events (
+        tenant_id,
+        organization_id,
+        client_route_scope_key,
+        realtime_seq,
+        principal_kind,
+        principal_id,
+        device_id,
+        scope_type,
+        scope_id,
+        event_type,
+        delivery_class,
+        payload_json,
+        payload_hash,
+        occurred_at,
+        created_at,
+        retention_until
+    ) values (
+        $1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10, $11, $12::jsonb, $13, $14, $15, $16
+    )
+    on conflict (tenant_id, organization_id, client_route_scope_key, realtime_seq) do nothing
+    returning tenant_id, organization_id, client_route_scope_key, realtime_seq,
+        payload_json, created_at
+)
+insert into im_realtime_device_events_detail (
     tenant_id,
     organization_id,
     client_route_scope_key,
     realtime_seq,
-    principal_kind,
-    principal_id,
-    device_id,
-    scope_type,
-    scope_id,
-    event_type,
-    delivery_class,
     payload_json,
-    payload_hash,
-    occurred_at,
-    created_at,
-    retention_until
-) values (
-    $1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10, $11, $12::jsonb, $13, $14, $15, $16
+    created_at
 )
-on conflict (tenant_id, organization_id, client_route_scope_key, realtime_seq) do nothing
+select tenant_id, organization_id, client_route_scope_key, realtime_seq,
+    payload_json, created_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
 
 pub const LIST_REALTIME_CLIENT_ROUTE_EVENTS_SQL: &str = r#"
