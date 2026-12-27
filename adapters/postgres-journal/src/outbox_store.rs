@@ -27,11 +27,20 @@ impl PostgresOutboxStore {
 // SQL constants
 
 const ENQUEUE_SQL: &str = r#"
-insert into im_outbox_events (
-    tenant_id, organization_id, outbox_id, aggregate_type, aggregate_id,
-    event_id, event_type, payload_json, payload_hash, publish_status,
-    attempt_count, available_at, created_at, updated_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14)
+with inserted as (
+    insert into im_outbox_events (
+        tenant_id, organization_id, outbox_id, aggregate_type, aggregate_id,
+        event_id, event_type, payload_json, payload_hash, publish_status,
+        attempt_count, available_at, created_at, updated_at
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14)
+    returning tenant_id, organization_id, outbox_id, payload_json, created_at
+)
+insert into im_outbox_events_detail (
+    tenant_id, organization_id, outbox_id, payload_json, created_at
+)
+select tenant_id, organization_id, outbox_id, payload_json, created_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
 
 /// In-transaction variant of [`ENQUEUE_SQL`] used by coordinated writers that
@@ -41,12 +50,21 @@ insert into im_outbox_events (
 /// transaction; callers decide whether a conflict is an error via the
 /// returned [`OutboxEnqueueOutcome`].
 pub(crate) const ENQUEUE_ON_TRANSACTION_SQL: &str = r#"
-insert into im_outbox_events (
-    tenant_id, organization_id, outbox_id, aggregate_type, aggregate_id,
-    event_id, event_type, payload_json, payload_hash, publish_status,
-    attempt_count, available_at, created_at, updated_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14)
-on conflict do nothing
+with inserted as (
+    insert into im_outbox_events (
+        tenant_id, organization_id, outbox_id, aggregate_type, aggregate_id,
+        event_id, event_type, payload_json, payload_hash, publish_status,
+        attempt_count, available_at, created_at, updated_at
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14)
+    on conflict do nothing
+    returning tenant_id, organization_id, outbox_id, payload_json, created_at
+)
+insert into im_outbox_events_detail (
+    tenant_id, organization_id, outbox_id, payload_json, created_at
+)
+select tenant_id, organization_id, outbox_id, payload_json, created_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
 
 /// Outcome of an in-transaction outbox enqueue.
@@ -106,15 +124,20 @@ pub fn enqueue_outbox_event_on_transaction(
 
 const CLAIM_PENDING_SQL: &str = r#"
 with candidates as materialized (
-    select tenant_id, organization_id, outbox_id, aggregate_type, aggregate_id,
-        event_id, event_type, payload_json, payload_hash, publish_status,
-        attempt_count, available_at, published_at, created_at, updated_at
-    from im_outbox_events
-    where tenant_id = $1 and organization_id = $2
-        and aggregate_type = $3
-        and publish_status = 'pending' and available_at <= $5
-    order by available_at, outbox_id
-    for update skip locked
+    select event.tenant_id, event.organization_id, event.outbox_id, event.aggregate_type,
+        event.aggregate_id, event.event_id, event.event_type, detail.payload_json,
+        event.payload_hash, event.publish_status, event.attempt_count,
+        event.available_at, event.published_at, event.created_at, event.updated_at
+    from im_outbox_events as event
+    inner join im_outbox_events_detail as detail
+        on detail.tenant_id = event.tenant_id
+       and detail.organization_id = event.organization_id
+       and detail.outbox_id = event.outbox_id
+    where event.tenant_id = $1 and event.organization_id = $2
+        and event.aggregate_type = $3
+        and event.publish_status = 'pending' and event.available_at <= $5
+    order by event.available_at, event.outbox_id
+    for update of event skip locked
     limit $6
 ), claimed as (
     update im_outbox_events as event
@@ -230,11 +253,16 @@ fn resolve_outbox_failed_retention_secs() -> i32 {
 }
 
 const READ_BY_EVENT_ID_SQL: &str = r#"
-select tenant_id, organization_id, outbox_id, aggregate_type, aggregate_id,
-    event_id, event_type, payload_json::text, payload_hash, publish_status,
-    attempt_count, available_at, published_at, created_at, updated_at
-from im_outbox_events
-where tenant_id = $1 and organization_id = $2 and event_id = $3
+select event.tenant_id, event.organization_id, event.outbox_id, event.aggregate_type,
+    event.aggregate_id, event.event_id, event.event_type, detail.payload_json::text,
+    event.payload_hash, event.publish_status, event.attempt_count, event.available_at,
+    event.published_at, event.created_at, event.updated_at
+from im_outbox_events as event
+inner join im_outbox_events_detail as detail
+    on detail.tenant_id = event.tenant_id
+   and detail.organization_id = event.organization_id
+   and detail.outbox_id = event.outbox_id
+where event.tenant_id = $1 and event.organization_id = $2 and event.event_id = $3
 "#;
 
 const COUNT_PENDING_SQL: &str = r#"
@@ -641,10 +669,12 @@ mod tests {
         let sql = normalized_sql(CLAIM_PENDING_SQL);
 
         assert!(sql.contains("aggregate_type = $3"));
-        assert!(sql.contains("for update skip locked"));
+        assert!(sql.contains("for update of event skip locked"));
         assert!(sql.contains("update im_outbox_events"));
         assert!(sql.contains("returning"));
         assert!(sql.contains("available_at = $4"));
+        assert!(sql.contains("inner join im_outbox_events_detail as detail"));
+        assert!(sql.contains("detail.payload_json::text"));
     }
 
     #[test]

@@ -24,6 +24,9 @@ tables:
   - name: im_outbox_events
     lifecycle_status: active
     owner: im-platform
+  - name: im_outbox_events_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_inbox_events
     lifecycle_status: active
     owner: im-platform

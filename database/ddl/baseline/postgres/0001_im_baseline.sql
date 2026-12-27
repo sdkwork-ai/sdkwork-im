@@ -213,6 +213,27 @@ CREATE INDEX IF NOT EXISTS idx_im_outbox_events_retention_until
     ON im_outbox_events (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for an outbox event. The hot outbox row
+-- keeps aggregate identity, dedupe, publish status, retry schedule, lease
+-- timing, and retention columns; the bounded event payload is dual-written
+-- here during the compatibility window and cascade-deleted with its parent.
+CREATE TABLE IF NOT EXISTS im_outbox_events_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    outbox_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_outbox_events_detail
+        PRIMARY KEY (tenant_id, organization_id, outbox_id),
+    CONSTRAINT fk_im_outbox_events_detail_event
+        FOREIGN KEY (tenant_id, organization_id, outbox_id)
+        REFERENCES im_outbox_events (tenant_id, organization_id, outbox_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_outbox_events_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
+);
+
 -- ============================================================
 -- 5. Inbox 事件表（消费幂等性）
 -- ============================================================

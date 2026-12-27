@@ -189,6 +189,71 @@ assert.ok(
     .includes('DROP TABLE IF EXISTS im_cloud_user_events_detail'),
   'IM Cloud user event detail rollback must drop only the detail side table',
 );
+const outboxStore = read('adapters/postgres-journal/src/outbox_store.rs');
+assert.match(
+  outboxStore,
+  /with inserted as \(\s*insert into im_outbox_events[\s\S]*?insert into im_outbox_events_detail/u,
+  'outbox enqueue SQL must dual-write the payload detail row in one statement',
+);
+assert.match(
+  outboxStore,
+  /where inserted\.tenant_id = \$1 and inserted\.organization_id = \$2/u,
+  'outbox enqueue dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  outboxStore,
+  /inner join im_outbox_events_detail as detail/u,
+  'outbox claim and single-event reads must join the payload detail row',
+);
+assert.match(
+  outboxStore,
+  /detail\.payload_json::text/u,
+  'outbox reads must project payload from the detail row',
+);
+assert.match(
+  outboxStore,
+  /for update of event skip locked/u,
+  'outbox claim must lock only the parent event rows while joining detail',
+);
+const knowledgebaseRuntime = read(
+  'services/sdkwork-comms-conversation-service/src/runtime/knowledgebase.rs',
+);
+assert.match(
+  knowledgebaseRuntime,
+  /insert into im_outbox_events_detail/u,
+  'group knowledgebase outbox enqueue must dual-write the payload detail row',
+);
+assert.match(
+  knowledgebaseRuntime,
+  /where upserted\.tenant_id = \$1 and upserted\.organization_id = \$2/u,
+  'group knowledgebase outbox dual-write must keep explicit tenant and organization scope',
+);
+const outboxBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  outboxBaseline,
+  /CREATE TABLE IF NOT EXISTS im_outbox_events_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, outbox_id\)\s*REFERENCES im_outbox_events \(tenant_id, organization_id, outbox_id\)\s*ON DELETE CASCADE/u,
+  'outbox detail table must be a scoped 1:1 cascade child of im_outbox_events',
+);
+assert.match(
+  outboxBaseline,
+  /im_outbox_events_detail[\s\S]*?octet_length\(payload_json::text\) <= 1048576/u,
+  'outbox detail payload must keep the 1 MiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0024_im_outbox_event_detail.up.sql')
+    .includes('FROM im_outbox_events AS event'),
+  'outbox detail migration must backfill existing outbox payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0024_im_outbox_event_detail.up.sql')
+    .includes('im_outbox_events_detail'),
+  'outbox detail migration must create the detail table',
+);
+assert.ok(
+  read('database/migrations/postgres/0024_im_outbox_event_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_outbox_events_detail'),
+  'outbox detail rollback must drop only the detail side table',
+);
 const streamStateStore = read('adapters/postgres-journal/src/stream_state_store.rs');
 assert.match(
   streamStateStore,

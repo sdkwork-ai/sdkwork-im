@@ -1886,21 +1886,40 @@ limit $4
 "#;
 
 const INSERT_GROUP_KNOWLEDGEBASE_OUTBOX_SQL: &str = r#"
-insert into im_outbox_events (
-    tenant_id, organization_id, outbox_id, aggregate_type, aggregate_id,
-    event_id, event_type, payload_json, payload_hash, publish_status,
-    attempt_count, available_at, created_at, updated_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, 'pending', 0, $10, $10, $10)
-on conflict (tenant_id, organization_id, event_id) do update
-set publish_status = 'pending',
-    attempt_count = 0,
-    available_at = excluded.available_at,
-    published_at = null,
-    updated_at = excluded.updated_at
-where im_outbox_events.publish_status = 'failed'
-  and im_outbox_events.aggregate_type = excluded.aggregate_type
-  and im_outbox_events.payload_hash = excluded.payload_hash
-returning aggregate_type, payload_hash, publish_status
+with upserted as (
+    insert into im_outbox_events (
+        tenant_id, organization_id, outbox_id, aggregate_type, aggregate_id,
+        event_id, event_type, payload_json, payload_hash, publish_status,
+        attempt_count, available_at, created_at, updated_at
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, 'pending', 0, $10, $10, $10)
+    on conflict (tenant_id, organization_id, event_id) do update
+    set publish_status = 'pending',
+        attempt_count = 0,
+        available_at = excluded.available_at,
+        published_at = null,
+        updated_at = excluded.updated_at
+    where im_outbox_events.publish_status = 'failed'
+      and im_outbox_events.aggregate_type = excluded.aggregate_type
+      and im_outbox_events.payload_hash = excluded.payload_hash
+    returning tenant_id, organization_id, outbox_id, aggregate_type, payload_json,
+        payload_hash, publish_status, created_at
+), detail as (
+    insert into im_outbox_events_detail (
+        tenant_id, organization_id, outbox_id, payload_json, created_at
+    )
+    select tenant_id, organization_id, outbox_id, payload_json, created_at
+    from upserted
+    where upserted.tenant_id = $1 and upserted.organization_id = $2
+    on conflict (tenant_id, organization_id, outbox_id) do update
+    set payload_json = excluded.payload_json
+    returning outbox_id
+)
+select upserted.aggregate_type, upserted.payload_hash, upserted.publish_status
+from upserted
+inner join detail
+    on detail.tenant_id = upserted.tenant_id
+   and detail.organization_id = upserted.organization_id
+   and detail.outbox_id = upserted.outbox_id
 "#;
 
 const SELECT_GROUP_KNOWLEDGEBASE_OUTBOX_INTEGRITY_SQL: &str = r#"
