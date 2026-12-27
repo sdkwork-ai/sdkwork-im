@@ -5186,10 +5186,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_messages (
         CHECK (octet_length(payload_json::text) <= 262144)
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_cloud_messages_conversation
-    ON im_cloud_messages
-        (tenant_id, organization_id, application_id, environment, conversation_id,
-         message_seq DESC);
+-- The primary key (tenant_id, organization_id, application_id, environment,
+-- conversation_id, message_seq) already provides the conversation timeline
+-- access path in both scan directions; no duplicate DESC index is maintained.
 
 CREATE INDEX IF NOT EXISTS idx_im_cloud_messages_retention_scan
     ON im_cloud_messages (retention_until)
