@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 75
+- Registered IM tables: 76
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (53)
+### instant_messaging (54)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -67,6 +67,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_conversation_member_preferences` | `member_preference` | `comms-conversation-service` | system of record | `database/migrations/postgres/0006_im_conversation_member_preferences.up.sql` |
 | `im_conversation_members` | `conversation_member_authority` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_conversation_messages` | `tenant_entity` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
+| `im_conversation_messages_detail` | `tenant_entity` | `comms-conversation-service` | system of record | `database/migrations/postgres/0021_im_conversation_message_detail.up.sql` |
 | `im_conversation_policies` | `tenant_entity` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_conversation_profiles` | `entity_extension` | `comms-conversation-service` | system of record | `database/migrations/postgres/0007_im_conversation_profiles.up.sql` |
 | `im_conversation_read_cursors` | `read_cursor_authority` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |

@@ -105,4 +105,22 @@ for (const retiredRegistry of [
   );
 }
 
+const messageStore = read('adapters/postgres-journal/src/message_store.rs');
+assert.match(
+  messageStore,
+  /insert into im_conversation_messages_detail/u,
+  'message store insert must dual-write the payload detail row in the same statement',
+);
+const messagePostPersistence = read('adapters/postgres-journal/src/message_post_persistence.rs');
+assert.match(
+  messagePostPersistence,
+  /insert into im_conversation_messages_detail/u,
+  'message post/update persistence must dual-write the payload detail row',
+);
+assert.match(
+  messagePostPersistence,
+  /do update set payload_json = excluded\.payload_json/u,
+  'edited message must upsert the payload detail row',
+);
+
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

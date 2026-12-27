@@ -23,11 +23,23 @@ use crate::{
 };
 
 const INSERT_MESSAGE_SQL: &str = r#"
-insert into im_conversation_messages (
-    tenant_id, organization_id, conversation_id, message_id, message_seq,
-    sender_principal_kind, sender_principal_id, sender_device_id, client_msg_id,
-    message_type, payload_json, payload_hash, created_at, updated_at, retention_until
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15)
+with inserted as (
+    insert into im_conversation_messages (
+        tenant_id, organization_id, conversation_id, message_id, message_seq,
+        sender_principal_kind, sender_principal_id, sender_device_id, client_msg_id,
+        message_type, payload_json, payload_hash, created_at, updated_at, retention_until
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15)
+    returning tenant_id, organization_id, conversation_id, message_seq,
+        payload_json, created_at, updated_at
+)
+insert into im_conversation_messages_detail (
+    tenant_id, organization_id, conversation_id, message_seq,
+    payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, conversation_id, message_seq,
+    payload_json, created_at, updated_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
 
 const UPDATE_CONVERSATION_AFTER_MESSAGE_SQL: &str = r#"
@@ -55,12 +67,25 @@ for update
 "#;
 
 const UPDATE_EDITED_MESSAGE_SQL: &str = r#"
-update im_conversation_messages
-set payload_json = $6::jsonb,
-    payload_hash = $7,
-    updated_at = $8
-where tenant_id = $1 and organization_id = $2 and conversation_id = $3
-  and message_id = $4 and message_seq = $5 and deleted_at is null
+with updated as (
+    update im_conversation_messages
+    set payload_json = $6::jsonb,
+        payload_hash = $7,
+        updated_at = $8
+    where tenant_id = $1 and organization_id = $2 and conversation_id = $3
+      and message_id = $4 and message_seq = $5 and deleted_at is null
+    returning tenant_id, organization_id, conversation_id, message_seq,
+        payload_json, updated_at
+)
+insert into im_conversation_messages_detail (
+    tenant_id, organization_id, conversation_id, message_seq,
+    payload_json, updated_at
+)
+select tenant_id, organization_id, conversation_id, message_seq,
+    payload_json, updated_at
+from updated
+on conflict (tenant_id, organization_id, conversation_id, message_seq)
+do update set payload_json = excluded.payload_json, updated_at = excluded.updated_at
 "#;
 
 const UPDATE_RECALLED_MESSAGE_SQL: &str = r#"

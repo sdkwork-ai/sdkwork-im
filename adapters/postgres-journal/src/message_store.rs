@@ -45,11 +45,23 @@ returning next_seq
 "#;
 
 const INSERT_MESSAGE_SQL: &str = r#"
-insert into im_conversation_messages (
-    tenant_id, organization_id, conversation_id, message_id, message_seq,
-    sender_principal_kind, sender_principal_id, sender_device_id, client_msg_id,
-    message_type, payload_json, payload_hash, created_at, updated_at, retention_until
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15)
+with inserted as (
+    insert into im_conversation_messages (
+        tenant_id, organization_id, conversation_id, message_id, message_seq,
+        sender_principal_kind, sender_principal_id, sender_device_id, client_msg_id,
+        message_type, payload_json, payload_hash, created_at, updated_at, retention_until
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15)
+    returning tenant_id, organization_id, conversation_id, message_seq,
+        payload_json, created_at, updated_at
+)
+insert into im_conversation_messages_detail (
+    tenant_id, organization_id, conversation_id, message_seq,
+    payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, conversation_id, message_seq,
+    payload_json, created_at, updated_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
 
 const READ_HISTORY_WINDOW_SQL: &str = r#"

@@ -79,6 +79,31 @@ CREATE INDEX IF NOT EXISTS idx_im_conversation_messages_retention_until
     ON im_conversation_messages (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for an IM core message. The hot message
+-- row keeps identity, sequence, sender, search, and lifecycle columns; the
+-- bounded JSON payload is dual-written here and read from this scoped detail
+-- row after the compatibility window.
+CREATE TABLE IF NOT EXISTS im_conversation_messages_detail (
+    tenant_id           TEXT NOT NULL,
+    organization_id     TEXT NOT NULL DEFAULT '0',
+    conversation_id     TEXT NOT NULL,
+    message_seq         BIGINT NOT NULL,
+    payload_json        JSONB NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_conversation_messages_detail
+        PRIMARY KEY (tenant_id, organization_id, conversation_id, message_seq),
+    CONSTRAINT fk_im_conversation_messages_detail_message
+        FOREIGN KEY (tenant_id, organization_id, conversation_id, message_seq)
+        REFERENCES im_conversation_messages (
+            tenant_id, organization_id, conversation_id, message_seq
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_conversation_messages_detail_seq CHECK (message_seq > 0),
+    CONSTRAINT chk_im_conversation_messages_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 524288
+    )
+);
+
 -- ============================================================
 -- 2. 消息序号分配器（会话级原子）
 -- ============================================================

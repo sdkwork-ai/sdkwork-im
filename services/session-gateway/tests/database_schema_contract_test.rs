@@ -457,6 +457,9 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint fk_im_cloud_messages_detail_message",
             "constraint chk_im_cloud_messages_detail_payload_size\n        check (octet_length(payload_json::text) <= 262144)",
             "on delete cascade",
+            "create table if not exists im_conversation_messages_detail",
+            "constraint fk_im_conversation_messages_detail_message",
+            "constraint chk_im_conversation_messages_detail_payload_size check (\n        octet_length(payload_json::text) <= 524288\n    )",
         ],
     );
 }

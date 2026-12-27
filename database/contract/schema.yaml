@@ -12,6 +12,9 @@ tables:
   - name: im_conversation_messages
     lifecycle_status: active
     owner: im-platform
+  - name: im_conversation_messages_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_conversation_seq_counters
     lifecycle_status: active
     owner: im-platform
