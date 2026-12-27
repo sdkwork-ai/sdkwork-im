@@ -476,6 +476,12 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint pk_im_realtime_device_events_detail\n        primary key (tenant_id, organization_id, client_route_scope_key, realtime_seq)",
             "constraint fk_im_realtime_device_events_detail_event\n        foreign key (tenant_id, organization_id, client_route_scope_key, realtime_seq)\n        references im_realtime_device_events (\n            tenant_id, organization_id, client_route_scope_key, realtime_seq\n        ) on delete cascade",
             "constraint chk_im_realtime_device_events_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
+            "create table if not exists im_automation_executions_detail",
+            "constraint pk_im_automation_executions_detail\n        primary key (tenant_id, organization_id, principal_kind, principal_id, execution_id)",
+            "constraint fk_im_automation_executions_detail_execution\n        foreign key (tenant_id, organization_id, principal_kind, principal_id, execution_id)\n        references im_automation_executions (\n            tenant_id, organization_id, principal_kind, principal_id, execution_id\n        ) on delete cascade",
+            "constraint chk_im_automation_executions_detail_input_size check (\n        input_payload_json is null or octet_length(input_payload_json::text) <= 131072\n    )",
+            "constraint chk_im_automation_executions_detail_output_size check (\n        output_payload_json is null or octet_length(output_payload_json::text) <= 1048576\n    )",
+            "constraint chk_im_automation_executions_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
         ],
     );
 }

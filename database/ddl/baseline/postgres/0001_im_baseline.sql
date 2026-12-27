@@ -899,6 +899,40 @@ CREATE INDEX IF NOT EXISTS idx_im_automation_executions_retention_until
     ON im_automation_executions (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for an automation execution. The hot
+-- execution row keeps trigger/target identity, request and payload hashes,
+-- state, retry schedule, and retention columns; the bounded input, output,
+-- and serialized execution payloads are dual-written here during the
+-- compatibility window and cascade-deleted with their parent execution.
+CREATE TABLE IF NOT EXISTS im_automation_executions_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    principal_kind TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    execution_id TEXT NOT NULL,
+    input_payload_json JSONB,
+    output_payload_json JSONB,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_automation_executions_detail
+        PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, execution_id),
+    CONSTRAINT fk_im_automation_executions_detail_execution
+        FOREIGN KEY (tenant_id, organization_id, principal_kind, principal_id, execution_id)
+        REFERENCES im_automation_executions (
+            tenant_id, organization_id, principal_kind, principal_id, execution_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_automation_executions_detail_input_size CHECK (
+        input_payload_json IS NULL OR octet_length(input_payload_json::text) <= 131072
+    ),
+    CONSTRAINT chk_im_automation_executions_detail_output_size CHECK (
+        output_payload_json IS NULL OR octet_length(output_payload_json::text) <= 1048576
+    ),
+    CONSTRAINT chk_im_automation_executions_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
+);
+
 -- ============================================================
 -- Conversation normalized state authority
 -- ============================================================

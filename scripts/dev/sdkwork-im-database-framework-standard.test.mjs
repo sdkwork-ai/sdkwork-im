@@ -345,4 +345,52 @@ assert.ok(
   'stream frame detail rollback must drop only the detail side table',
 );
 
+const automationStore = read('adapters/postgres-journal/src/automation_execution_store.rs');
+assert.match(
+  automationStore,
+  /with upserted as \(\s*insert into im_automation_executions[\s\S]*?insert into im_automation_executions_detail/u,
+  'automation execution upsert must dual-write the payload detail row in one statement',
+);
+assert.match(
+  automationStore,
+  /where upserted\.tenant_id = \$1 and upserted\.organization_id = \$2/u,
+  'automation execution dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  automationStore,
+  /on conflict \(tenant_id, organization_id, principal_kind, principal_id, execution_id\)\s*do update set\s*input_payload_json = excluded\.input_payload_json/u,
+  'automation execution detail upsert must keep payloads current on replay',
+);
+assert.match(
+  automationStore,
+  /inner join im_automation_executions_detail as detail/u,
+  'automation execution single-record reads must join the payload detail row',
+);
+assert.match(
+  automationStore,
+  /detail\.input_payload_json::text,\s*detail\.output_payload_json::text/u,
+  'automation execution reads must project payloads from the detail row',
+);
+const automationBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  automationBaseline,
+  /CREATE TABLE IF NOT EXISTS im_automation_executions_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, principal_kind, principal_id, execution_id\)\s*REFERENCES im_automation_executions \([\s\S]*?\) ON DELETE CASCADE/u,
+  'automation execution detail table must be a scoped 1:1 cascade child of im_automation_executions',
+);
+assert.match(
+  automationBaseline,
+  /im_automation_executions_detail[\s\S]*?octet_length\(input_payload_json::text\) <= 131072[\s\S]*?octet_length\(output_payload_json::text\) <= 1048576[\s\S]*?octet_length\(payload_json::text\) <= 1048576/u,
+  'automation execution detail payloads must keep their database byte budgets',
+);
+assert.ok(
+  read('database/migrations/postgres/0026_im_automation_execution_detail.up.sql')
+    .includes('FROM im_automation_executions AS execution'),
+  'automation execution detail migration must backfill existing payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0026_im_automation_execution_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_automation_executions_detail'),
+  'automation execution detail rollback must drop only the detail side table',
+);
+
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

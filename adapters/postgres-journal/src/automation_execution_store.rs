@@ -12,39 +12,67 @@ use crate::{
 };
 
 const LOAD_EXECUTION_SQL: &str = r#"
-select tenant_id, organization_id, principal_kind, principal_id, execution_id, trigger_type, target_kind,
-    target_ref, input_payload_json::text, output_payload_json::text, execution_state,
-    retry_count, requested_at, completed_at, failure_reason, updated_at
-from im_automation_executions
-where tenant_id = $1 and organization_id = $2 and principal_kind = $3 and principal_id = $4 and execution_id = $5
+select execution.tenant_id, execution.organization_id, execution.principal_kind,
+    execution.principal_id, execution.execution_id, execution.trigger_type, execution.target_kind,
+    execution.target_ref, detail.input_payload_json::text, detail.output_payload_json::text,
+    execution.execution_state, execution.retry_count, execution.requested_at,
+    execution.completed_at, execution.failure_reason, execution.updated_at
+from im_automation_executions as execution
+inner join im_automation_executions_detail as detail
+    on detail.tenant_id = execution.tenant_id
+   and detail.organization_id = execution.organization_id
+   and detail.principal_kind = execution.principal_kind
+   and detail.principal_id = execution.principal_id
+   and detail.execution_id = execution.execution_id
+where execution.tenant_id = $1 and execution.organization_id = $2
+  and execution.principal_kind = $3 and execution.principal_id = $4
+  and execution.execution_id = $5
 "#;
 
 const UPSERT_EXECUTION_SQL: &str = r#"
-insert into im_automation_executions (
-    tenant_id, organization_id, principal_kind, principal_id, execution_id, trigger_type, target_kind,
-    target_ref, request_hash, input_payload_json, input_payload_hash, output_payload_json,
-    output_payload_hash, execution_state, retry_count, requested_at, completed_at,
-    failure_reason, payload_json, payload_hash, created_at, updated_at
-) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12::jsonb, $13, $14, $15, $16, $17,
-    $18, $19::jsonb, $20, $21, $22
+with upserted as (
+    insert into im_automation_executions (
+        tenant_id, organization_id, principal_kind, principal_id, execution_id, trigger_type,
+        target_kind, target_ref, request_hash, input_payload_json, input_payload_hash,
+        output_payload_json, output_payload_hash, execution_state, retry_count, requested_at,
+        completed_at, failure_reason, payload_json, payload_hash, created_at, updated_at
+    ) values (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12::jsonb, $13, $14, $15, $16,
+        $17, $18, $19::jsonb, $20, $21, $22
+    )
+    on conflict (tenant_id, organization_id, principal_kind, principal_id, execution_id) do update set
+        trigger_type = excluded.trigger_type,
+        target_kind = excluded.target_kind,
+        target_ref = excluded.target_ref,
+        request_hash = excluded.request_hash,
+        input_payload_json = excluded.input_payload_json,
+        input_payload_hash = excluded.input_payload_hash,
+        output_payload_json = excluded.output_payload_json,
+        output_payload_hash = excluded.output_payload_hash,
+        execution_state = excluded.execution_state,
+        retry_count = excluded.retry_count,
+        requested_at = excluded.requested_at,
+        completed_at = excluded.completed_at,
+        failure_reason = excluded.failure_reason,
+        payload_json = excluded.payload_json,
+        payload_hash = excluded.payload_hash,
+        updated_at = excluded.updated_at
+    returning tenant_id, organization_id, principal_kind, principal_id, execution_id,
+        input_payload_json, output_payload_json, payload_json, created_at, updated_at
 )
-on conflict (tenant_id, organization_id, principal_kind, principal_id, execution_id) do update set
-    trigger_type = excluded.trigger_type,
-    target_kind = excluded.target_kind,
-    target_ref = excluded.target_ref,
-    request_hash = excluded.request_hash,
+insert into im_automation_executions_detail (
+    tenant_id, organization_id, principal_kind, principal_id, execution_id,
+    input_payload_json, output_payload_json, payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, principal_kind, principal_id, execution_id,
+    input_payload_json, output_payload_json, payload_json, created_at, updated_at
+from upserted
+where upserted.tenant_id = $1 and upserted.organization_id = $2
+on conflict (tenant_id, organization_id, principal_kind, principal_id, execution_id)
+do update set
     input_payload_json = excluded.input_payload_json,
-    input_payload_hash = excluded.input_payload_hash,
     output_payload_json = excluded.output_payload_json,
-    output_payload_hash = excluded.output_payload_hash,
-    execution_state = excluded.execution_state,
-    retry_count = excluded.retry_count,
-    requested_at = excluded.requested_at,
-    completed_at = excluded.completed_at,
-    failure_reason = excluded.failure_reason,
     payload_json = excluded.payload_json,
-    payload_hash = excluded.payload_hash,
     updated_at = excluded.updated_at
 "#;
 
