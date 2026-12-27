@@ -143,5 +143,20 @@ assert.match(
   /d\.payload_json AS payload_json/u,
   'IM Cloud single-record message reads must project payload from the detail row',
 );
+assert.match(
+  cloudMessaging,
+  /WHERE inserted\.tenant_id = \$1 AND inserted\.organization_id = \$2/u,
+  'IM Cloud message insert must dual-write the payload detail row in one scoped CTE',
+);
+assert.match(
+  cloudMessaging,
+  /WHERE updated\.tenant_id = \$1 AND updated\.organization_id = \$2/u,
+  'IM Cloud message edit must dual-write the payload detail row in one scoped CTE',
+);
+assert.match(
+  cloudMessaging,
+  /DO UPDATE SET payload_json = EXCLUDED\.payload_json/u,
+  'IM Cloud message edit must upsert the payload detail row',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

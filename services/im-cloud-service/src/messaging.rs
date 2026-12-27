@@ -1315,11 +1315,20 @@ impl CloudService {
             .filter(|text| !text.is_empty())
             .unwrap_or_else(|| message_type.clone());
         tx.execute(
-            "INSERT INTO im_cloud_messages \
+            "WITH inserted AS ( \
+             INSERT INTO im_cloud_messages \
              (tenant_id, organization_id, application_id, environment, conversation_id, \
               message_seq, message_id, sender_kind, sender_user_id, client_msg_id, message_type, \
               payload_json, reply_to_message_id) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
+             RETURNING tenant_id, organization_id, application_id, environment, conversation_id, \
+               message_seq, payload_json) \
+             INSERT INTO im_cloud_messages_detail \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              message_seq, payload_json) \
+             SELECT tenant_id, organization_id, application_id, environment, conversation_id, \
+               message_seq, payload_json FROM inserted \
+             WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
             &[
                 &app.tenant_id,
                 &app.organization_id,
@@ -1334,21 +1343,6 @@ impl CloudService {
                 &message_type,
                 &payload,
                 &reply_to,
-            ],
-        )?;
-        tx.execute(
-            "INSERT INTO im_cloud_messages_detail \
-             (tenant_id, organization_id, application_id, environment, conversation_id, \
-              message_seq, payload_json) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7)",
-            &[
-                &app.tenant_id,
-                &app.organization_id,
-                &app.application_id,
-                &app.environment,
-                &conversation_id,
-                &message_seq,
-                &payload,
             ],
         )?;
         tx.execute(
@@ -1641,7 +1635,6 @@ impl CloudService {
             )?
             .ok_or_else(|| CloudError::not_found("message not found"))?;
         let message = message_from_row(&row);
-        let message_seq: i64 = row.get("message_seq");
         if message.status == "recalled" || message.status == "deleted" {
             return Err(CloudError::conflict(
                 "a recalled or deleted message cannot be edited",
@@ -1667,10 +1660,22 @@ impl CloudService {
             ));
         }
         let updated = tx.execute(
-            "UPDATE im_cloud_messages \
+            "WITH updated AS ( \
+             UPDATE im_cloud_messages \
              SET payload_json = $7, status = 'edited', edited_at = NOW(), updated_at = NOW() \
              WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND conversation_id = $5 AND message_id = $6",
+               AND environment = $4 AND conversation_id = $5 AND message_id = $6 \
+             RETURNING tenant_id, organization_id, application_id, environment, conversation_id, \
+               message_seq, payload_json) \
+             INSERT INTO im_cloud_messages_detail \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              message_seq, payload_json) \
+             SELECT tenant_id, organization_id, application_id, environment, conversation_id, \
+               message_seq, payload_json FROM updated \
+             WHERE updated.tenant_id = $1 AND updated.organization_id = $2 \
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                          conversation_id, message_seq) \
+             DO UPDATE SET payload_json = EXCLUDED.payload_json, updated_at = NOW()",
             &[
                 &actor.app.tenant_id,
                 &actor.app.organization_id,
@@ -1686,24 +1691,6 @@ impl CloudService {
                 "the message changed before it could be edited",
             ));
         }
-        tx.execute(
-            "INSERT INTO im_cloud_messages_detail \
-             (tenant_id, organization_id, application_id, environment, conversation_id, \
-              message_seq, payload_json) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7) \
-             ON CONFLICT (tenant_id, organization_id, application_id, environment, \
-                          conversation_id, message_seq) \
-             DO UPDATE SET payload_json = EXCLUDED.payload_json, updated_at = NOW()",
-            &[
-                &actor.app.tenant_id,
-                &actor.app.organization_id,
-                &actor.app.application_id,
-                &actor.app.environment,
-                &conversation_id,
-                &message_seq,
-                &payload,
-            ],
-        )?;
         append_conversation_event(
             &mut tx,
             &actor.app,
