@@ -158,5 +158,47 @@ assert.match(
   /DO UPDATE SET payload_json = EXCLUDED\.payload_json/u,
   'IM Cloud message edit must upsert the payload detail row',
 );
+const streamStateStore = read('adapters/postgres-journal/src/stream_state_store.rs');
+assert.match(
+  streamStateStore,
+  /insert into im_stream_frames_detail/u,
+  'stream frame append must dual-write the payload detail row in the same statement',
+);
+assert.match(
+  streamStateStore,
+  /where inserted\.tenant_id = \$1 and inserted\.organization_id = \$2/u,
+  'stream frame dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  streamStateStore,
+  /inner join im_stream_frames_detail as detail/u,
+  'single-record stream frame reads must join the payload detail row',
+);
+assert.match(
+  streamStateStore,
+  /detail\.payload_json::text/u,
+  'single-record stream frame reads must project payload from the detail row',
+);
+const streamBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  streamBaseline,
+  /CREATE TABLE IF NOT EXISTS im_stream_frames_detail \([\s\S]*?PRIMARY KEY \(tenant_id, organization_id, stream_id, frame_seq\)[\s\S]*?REFERENCES im_stream_frames \(tenant_id, organization_id, stream_id, frame_seq\)\s*ON DELETE CASCADE/u,
+  'stream frame detail table must be a scoped 1:1 cascade child of im_stream_frames',
+);
+assert.match(
+  streamBaseline,
+  /im_stream_frames_detail[\s\S]*?octet_length\(payload_json::text\) <= 1048576/u,
+  'stream frame detail payload must keep the 1 MiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0022_im_stream_frame_detail.up.sql')
+    .includes('FROM im_stream_frames AS frame'),
+  'stream frame detail migration must backfill existing frame payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0022_im_stream_frame_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_stream_frames_detail'),
+  'stream frame detail rollback must drop only the detail side table',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

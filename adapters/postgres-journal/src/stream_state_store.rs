@@ -46,10 +46,16 @@ for update
 "#;
 
 const LOAD_FRAME_SQL: &str = r#"
-select frame_seq, producer_principal_kind, producer_principal_id, schema_ref,
-    payload_json::text, occurred_at
-from im_stream_frames
-where tenant_id = $1 and organization_id = $2 and stream_id = $3 and frame_seq = $4
+select frame.frame_seq, frame.producer_principal_kind, frame.producer_principal_id,
+    frame.schema_ref, detail.payload_json::text, frame.occurred_at
+from im_stream_frames as frame
+inner join im_stream_frames_detail as detail
+    on detail.tenant_id = frame.tenant_id
+   and detail.organization_id = frame.organization_id
+   and detail.stream_id = frame.stream_id
+   and detail.frame_seq = frame.frame_seq
+where frame.tenant_id = $1 and frame.organization_id = $2
+  and frame.stream_id = $3 and frame.frame_seq = $4
 "#;
 
 const LIST_FRAMES_SQL: &str = r#"
@@ -85,10 +91,19 @@ where tenant_id = $1 and organization_id = $2 and stream_id = $3 and version = $
 "#;
 
 const INSERT_FRAME_SQL: &str = r#"
-insert into im_stream_frames (
-    tenant_id, organization_id, stream_id, frame_seq, producer_principal_kind,
-    producer_principal_id, schema_ref, payload_json, payload_hash, occurred_at, created_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)
+with inserted as (
+    insert into im_stream_frames (
+        tenant_id, organization_id, stream_id, frame_seq, producer_principal_kind,
+        producer_principal_id, schema_ref, payload_json, payload_hash, occurred_at, created_at
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)
+    returning tenant_id, organization_id, stream_id, frame_seq, payload_json, created_at
+)
+insert into im_stream_frames_detail (
+    tenant_id, organization_id, stream_id, frame_seq, payload_json, created_at
+)
+select tenant_id, organization_id, stream_id, frame_seq, payload_json, created_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
 
 const ACTIVE_COUNT_SQL: &str = r#"

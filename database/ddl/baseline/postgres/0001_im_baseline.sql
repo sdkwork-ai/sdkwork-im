@@ -1252,6 +1252,28 @@ CREATE INDEX IF NOT EXISTS idx_im_stream_frames_retention_until
     ON im_stream_frames (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for a stream frame. The hot frame row
+-- keeps ordering, producer, schema ref, hash, and retention columns; the
+-- bounded encoded frame payload is dual-written here during the compatibility
+-- window and cascade-deleted with its parent frame.
+CREATE TABLE IF NOT EXISTS im_stream_frames_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    stream_id TEXT NOT NULL,
+    frame_seq BIGINT NOT NULL CHECK (frame_seq > 0),
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_stream_frames_detail
+        PRIMARY KEY (tenant_id, organization_id, stream_id, frame_seq),
+    CONSTRAINT fk_im_stream_frames_detail_frame
+        FOREIGN KEY (tenant_id, organization_id, stream_id, frame_seq)
+        REFERENCES im_stream_frames (tenant_id, organization_id, stream_id, frame_seq)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_stream_frames_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
+);
+
 -- source: deployments/database/postgres/migrations/012_im_social_org_interactions.sql
 -- Migration 012: Social Relations, Organization Model, Message Interactions
 -- 对齐行业最专业 IM（微信 Telegram/Discord/Slack）的数据库设计
