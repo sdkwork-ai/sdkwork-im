@@ -32,6 +32,16 @@ const MESSAGE_COLUMNS: &str = "conversation_id, message_seq, message_id, sender_
     sender_user_id, client_msg_id, message_type, payload_json, reply_to_message_id, status, \
     created_at, updated_at, edited_at, recalled_at";
 
+const DETAIL_MESSAGE_COLUMNS: &str = "m.conversation_id, m.message_seq, m.message_id, \
+    m.sender_kind, m.sender_user_id, m.client_msg_id, m.message_type, \
+    d.payload_json AS payload_json, m.reply_to_message_id, m.status, m.created_at, \
+    m.updated_at, m.edited_at, m.recalled_at";
+
+const MESSAGE_DETAIL_JOIN: &str = "INNER JOIN im_cloud_messages_detail AS d \
+    ON d.tenant_id = m.tenant_id AND d.organization_id = m.organization_id \
+    AND d.application_id = m.application_id AND d.environment = m.environment \
+    AND d.conversation_id = m.conversation_id AND d.message_seq = m.message_seq";
+
 const MEMBER_COLUMNS: &str = "conversation_id, user_id, role, state, nickname, muted_until, \
     joined_at";
 
@@ -1234,11 +1244,13 @@ impl CloudService {
             let existing = tx
                 .query_opt(
                     &format!(
-                        "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
-                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                           AND environment = $4 AND conversation_id = $5 AND sender_kind = $6 \
-                           AND sender_user_id = $7 AND client_msg_id = $8 \
-                         ORDER BY message_seq ASC LIMIT 1"
+                        "SELECT {DETAIL_MESSAGE_COLUMNS} FROM im_cloud_messages AS m \
+                         {MESSAGE_DETAIL_JOIN} \
+                         WHERE m.tenant_id = $1 AND m.organization_id = $2 \
+                           AND m.application_id = $3 AND m.environment = $4 \
+                           AND m.conversation_id = $5 AND m.sender_kind = $6 \
+                           AND m.sender_user_id = $7 AND m.client_msg_id = $8 \
+                         ORDER BY m.message_seq ASC LIMIT 1"
                     ),
                     &[
                         &app.tenant_id,
@@ -1429,9 +1441,11 @@ impl CloudService {
         let row = client
             .query_opt(
                 &format!(
-                    "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
-                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                       AND environment = $4 AND conversation_id = $5 AND message_id = $6"
+                    "SELECT {DETAIL_MESSAGE_COLUMNS} FROM im_cloud_messages AS m \
+                     {MESSAGE_DETAIL_JOIN} \
+                     WHERE m.tenant_id = $1 AND m.organization_id = $2 \
+                       AND m.application_id = $3 AND m.environment = $4 \
+                       AND m.conversation_id = $5 AND m.message_id = $6"
                 ),
                 &[
                     &app.tenant_id,
@@ -1721,9 +1735,11 @@ impl CloudService {
         let row = tx
             .query_opt(
                 &format!(
-                    "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
-                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                       AND environment = $4 AND conversation_id = $5 AND message_id = $6"
+                    "SELECT {DETAIL_MESSAGE_COLUMNS} FROM im_cloud_messages AS m \
+                     {MESSAGE_DETAIL_JOIN} \
+                     WHERE m.tenant_id = $1 AND m.organization_id = $2 \
+                       AND m.application_id = $3 AND m.environment = $4 \
+                       AND m.conversation_id = $5 AND m.message_id = $6"
                 ),
                 &[
                     &actor.app.tenant_id,

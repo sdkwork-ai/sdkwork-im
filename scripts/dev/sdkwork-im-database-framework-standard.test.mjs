@@ -122,5 +122,26 @@ assert.match(
   /do update set payload_json = excluded\.payload_json/u,
   'edited message must upsert the payload detail row',
 );
+assert.match(
+  messageStore,
+  /inner join im_conversation_messages_detail as d/u,
+  'single-record message reads must join the payload detail row',
+);
+assert.match(
+  messageStore,
+  /d\.payload_json::text/u,
+  'single-record message reads must project payload from the detail row',
+);
+const cloudMessaging = read('services/im-cloud-service/src/messaging.rs');
+assert.match(
+  cloudMessaging,
+  /INNER JOIN im_cloud_messages_detail AS d/u,
+  'IM Cloud single-record message reads must join the payload detail row',
+);
+assert.match(
+  cloudMessaging,
+  /d\.payload_json AS payload_json/u,
+  'IM Cloud single-record message reads must project payload from the detail row',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

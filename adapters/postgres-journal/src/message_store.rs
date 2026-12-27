@@ -78,24 +78,34 @@ limit $5
 "#;
 
 const READ_BY_ID_SQL: &str = r#"
-select tenant_id, organization_id, conversation_id, message_id, message_seq,
-    sender_principal_kind, sender_principal_id, sender_device_id, client_msg_id,
-    message_type, payload_json::text, payload_hash, created_at, updated_at, deleted_at,
-    retention_until
-from im_conversation_messages
-where tenant_id = $1 and organization_id = $2 and message_id = $3
-  and (retention_until is null or retention_until > now())
+select m.tenant_id, m.organization_id, m.conversation_id, m.message_id, m.message_seq,
+    m.sender_principal_kind, m.sender_principal_id, m.sender_device_id, m.client_msg_id,
+    m.message_type, d.payload_json::text, m.payload_hash, m.created_at, m.updated_at,
+    m.deleted_at, m.retention_until
+from im_conversation_messages as m
+inner join im_conversation_messages_detail as d
+    on d.tenant_id = m.tenant_id
+   and d.organization_id = m.organization_id
+   and d.conversation_id = m.conversation_id
+   and d.message_seq = m.message_seq
+where m.tenant_id = $1 and m.organization_id = $2 and m.message_id = $3
+  and (m.retention_until is null or m.retention_until > now())
 "#;
 
 const READ_BY_CLIENT_ID_SQL: &str = r#"
-select tenant_id, organization_id, conversation_id, message_id, message_seq,
-    sender_principal_kind, sender_principal_id, sender_device_id, client_msg_id,
-    message_type, payload_json::text, payload_hash, created_at, updated_at, deleted_at,
-    retention_until
-from im_conversation_messages
-where tenant_id = $1 and organization_id = $2 and conversation_id = $3
-    and sender_principal_kind = $4 and sender_principal_id = $5 and client_msg_id = $6
-  and (retention_until is null or retention_until > now())
+select m.tenant_id, m.organization_id, m.conversation_id, m.message_id, m.message_seq,
+    m.sender_principal_kind, m.sender_principal_id, m.sender_device_id, m.client_msg_id,
+    m.message_type, d.payload_json::text, m.payload_hash, m.created_at, m.updated_at,
+    m.deleted_at, m.retention_until
+from im_conversation_messages as m
+inner join im_conversation_messages_detail as d
+    on d.tenant_id = m.tenant_id
+   and d.organization_id = m.organization_id
+   and d.conversation_id = m.conversation_id
+   and d.message_seq = m.message_seq
+where m.tenant_id = $1 and m.organization_id = $2 and m.conversation_id = $3
+    and m.sender_principal_kind = $4 and m.sender_principal_id = $5 and m.client_msg_id = $6
+  and (m.retention_until is null or m.retention_until > now())
 "#;
 
 const READ_HIGH_WATERMARK_SQL: &str = r#"
