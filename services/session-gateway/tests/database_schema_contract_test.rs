@@ -119,7 +119,6 @@ fn test_core_im_postgres_schema_defines_hot_cursor_tables_and_indexes() {
             "idx_im_automation_executions_state",
             "idx_im_stream_sessions_scope",
             "idx_im_stream_sessions_updated",
-            "idx_im_stream_frames_stream_seq",
             "idx_im_route_bindings_owner_node",
             "idx_im_realtime_disconnect_fences_disconnected_at",
             "idx_im_presence_states_principal",
@@ -197,6 +196,26 @@ fn test_core_im_postgres_schema_defines_message_scope_and_payload_bounds() {
             "constraint fk_im_message_pins_message foreign key (\n        tenant_id, organization_id, message_id\n    ) references im_conversation_messages (\n        tenant_id, organization_id, message_id\n    ) on delete cascade",
             "constraint chk_im_cloud_messages_payload_size\n        check (octet_length(payload_json::text) <= 262144)",
         ],
+    );
+}
+
+#[test]
+fn test_core_im_postgres_schema_defines_notification_and_stream_payload_bounds() {
+    let schema = postgres_core_schema();
+
+    assert_contains_all(
+        &schema,
+        &[
+            "constraint chk_im_notification_tasks_title_size check (\n        title is null or octet_length(title) <= 8192\n    )",
+            "constraint chk_im_notification_tasks_body_size check (\n        body is null or octet_length(body) <= 65536\n    )",
+            "constraint chk_im_notification_tasks_payload_size check (\n        octet_length(payload_json::text) <= 262144\n    )",
+            "constraint chk_im_stream_sessions_payload_size check (\n        octet_length(payload_json::text) <= 65536\n    )",
+            "constraint chk_im_stream_frames_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
+        ],
+    );
+    assert!(
+        !schema.contains("idx_im_stream_frames_stream_seq"),
+        "im_stream_frames must not duplicate its primary key with idx_im_stream_frames_stream_seq"
     );
 }
 

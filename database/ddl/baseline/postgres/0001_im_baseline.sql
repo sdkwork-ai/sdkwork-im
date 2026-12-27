@@ -732,7 +732,16 @@ CREATE TABLE IF NOT EXISTS im_notification_tasks (
     retention_until TIMESTAMPTZ,
     CONSTRAINT pk_im_notification_tasks PRIMARY KEY (tenant_id, organization_id, notification_id),
     CONSTRAINT uk_im_notification_tasks_source UNIQUE (tenant_id, organization_id, source_event_id, recipient_kind, recipient_id, category, channel),
-    CONSTRAINT chk_im_notification_tasks_status CHECK (notification_status IN ('requested', 'dispatched', 'failed'))
+    CONSTRAINT chk_im_notification_tasks_status CHECK (notification_status IN ('requested', 'dispatched', 'failed')),
+    CONSTRAINT chk_im_notification_tasks_title_size CHECK (
+        title IS NULL OR octet_length(title) <= 8192
+    ),
+    CONSTRAINT chk_im_notification_tasks_body_size CHECK (
+        body IS NULL OR octet_length(body) <= 65536
+    ),
+    CONSTRAINT chk_im_notification_tasks_payload_size CHECK (
+        octet_length(payload_json::text) <= 262144
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_notification_tasks_recipient_updated
@@ -1114,6 +1123,9 @@ CREATE TABLE IF NOT EXISTS im_stream_sessions (
         COALESCE(last_checkpoint_seq, 0) <= last_frame_seq
         AND COALESCE(complete_frame_seq, 0) <= last_frame_seq
         AND COALESCE(abort_frame_seq, 0) <= last_frame_seq
+    ),
+    CONSTRAINT chk_im_stream_sessions_payload_size CHECK (
+        octet_length(payload_json::text) <= 65536
     )
 );
 
@@ -1148,11 +1160,14 @@ CREATE TABLE IF NOT EXISTS im_stream_frames (
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
-    CONSTRAINT pk_im_stream_frames PRIMARY KEY (tenant_id, organization_id, stream_id, frame_seq)
+    CONSTRAINT pk_im_stream_frames PRIMARY KEY (tenant_id, organization_id, stream_id, frame_seq),
+    CONSTRAINT chk_im_stream_frames_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_stream_frames_stream_seq
-    ON im_stream_frames (tenant_id, organization_id, stream_id, frame_seq);
+-- The primary key already covers (tenant_id, organization_id, stream_id,
+-- frame_seq); the former explicit stream_seq index duplicated it.
 
 CREATE INDEX IF NOT EXISTS idx_im_stream_frames_retention_until
     ON im_stream_frames (tenant_id, organization_id, retention_until)

@@ -62,7 +62,7 @@ impl ReadinessCheck for DatabasePoolReadinessCheck {
 /// The readiness probe compares it with `ops_schema_migration_history`; a
 /// binary that requires a newer schema than the database has stays unready
 /// instead of serving traffic against missing columns or constraints.
-const REQUIRED_IM_SCHEMA_VERSION: &str = "0014";
+const REQUIRED_IM_SCHEMA_VERSION: &str = "0015";
 
 #[derive(Clone)]
 struct ImSchemaReadinessCheck {
