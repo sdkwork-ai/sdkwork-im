@@ -920,6 +920,19 @@
       "notes": "Application client credentials and server keys; only secret hash + lookup prefix are stored."
     },
     {
+      "table_name": "im_cloud_credentials_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "instant_messaging",
+      "table_profile": "tenant_entity",
+      "system_of_record": true,
+      "write_owner": "im-cloud-service",
+      "migration": "database/migrations/postgres/0039_im_cloud_credential_detail.up.sql",
+      "notes": "Scoped 1:1 credential scopes payload side row; dual-written transactionally with im_cloud_credentials and cascade-deleted with it."
+    },
+    {
       "table_name": "im_cloud_users",
       "owner": "im-platform",
       "compliance_level": "L2",

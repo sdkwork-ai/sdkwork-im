@@ -784,6 +784,37 @@ assert.ok(
     .includes('DROP TABLE IF EXISTS im_cloud_users_detail'),
   'IM Cloud user detail rollback must drop only the detail side table',
 );
+const credentialBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  credentialBaseline,
+  /CREATE TABLE IF NOT EXISTS im_cloud_credentials_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, application_id, environment, credential_id\)\s*REFERENCES im_cloud_credentials \([\s\S]*?\) ON DELETE CASCADE/u,
+  'IM Cloud credential detail table must be a scoped 1:1 cascade child of im_cloud_credentials',
+);
+assert.match(
+  credentialBaseline,
+  /im_cloud_credentials_detail[\s\S]*?octet_length\(scopes_json::text\) <= 16384/u,
+  'IM Cloud credential detail scopes must keep the 16 KiB database budget',
+);
+assert.match(
+  cloudApplication,
+  /WITH inserted AS \([\s\S]*?INSERT INTO im_cloud_credentials_detail/u,
+  'IM Cloud credential create must dual-write the scopes detail row in one statement',
+);
+assert.match(
+  cloudApplication,
+  /INNER JOIN im_cloud_credentials_detail AS detail/u,
+  'IM Cloud credential reads must join the scopes detail row',
+);
+assert.ok(
+  read('database/migrations/postgres/0039_im_cloud_credential_detail.up.sql')
+    .includes('FROM im_cloud_credentials AS credential'),
+  'IM Cloud credential detail migration must backfill existing scopes',
+);
+assert.ok(
+  read('database/migrations/postgres/0039_im_cloud_credential_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_cloud_credentials_detail'),
+  'IM Cloud credential detail rollback must drop only the detail side table',
+);
 const payloadBoundsBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
 for (const constraint of [
   'chk_im_automation_executions_output_payload_size',

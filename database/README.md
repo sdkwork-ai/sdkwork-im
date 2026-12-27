@@ -49,7 +49,7 @@ must not mirror this server schema or appear under this directory.
 
 The module uses `baseline-plus-migrations`:
 
-1. `ddl/baseline/postgres/0001_im_baseline.sql` is the current 90-table bootstrap snapshot.
+1. `ddl/baseline/postgres/0001_im_baseline.sql` is the current 91-table bootstrap snapshot.
 2. `migrations/postgres/` upgrades installed databases in version order, including
    Conversation preferences/profiles, Message favorites, IM Cloud core, message scope and
    payload budgets, high-volume payload budgets, primary-key duplicate index cleanup,
@@ -57,16 +57,16 @@ The module uses `baseline-plus-migrations`:
    IM Cloud and core conversation message payload detail expand/backfill, the stream
    frame and stream session payload detail expand/backfill, the conversation member
    attributes payload detail expand/backfill, the IM Cloud application settings payload
-   detail expand/backfill, the IM Cloud user profile/custom-field/tag payload detail
-   expand/backfill, the presence state payload detail expand/backfill, the
-   IM Cloud per-user sync event payload detail expand/backfill, the outbox event
-   payload detail expand/backfill, the realtime device event payload detail
-   expand/backfill, the automation execution payload detail expand/backfill, the
-   notification task payload detail expand/backfill, the commit journal payload
-   detail expand/backfill, the RTC session payload detail expand/backfill, and the
-   audit record payload detail expand/backfill.
-3. Baseline plus migrations is the complete 90-table IM contract and has reached migration
-   version `0038` (including outbox/notification claim queue indexes and remaining
+   detail expand/backfill, the IM Cloud credential scopes payload detail expand/backfill,
+   the IM Cloud user profile/custom-field/tag payload detail expand/backfill, the
+   presence state payload detail expand/backfill, the IM Cloud per-user sync event
+   payload detail expand/backfill, the outbox event payload detail expand/backfill,
+   the realtime device event payload detail expand/backfill, the automation execution
+   payload detail expand/backfill, the notification task payload detail
+   expand/backfill, the commit journal payload detail expand/backfill, the RTC session
+   payload detail expand/backfill, and the audit record payload detail expand/backfill.
+3. Baseline plus migrations is the complete 91-table IM contract and has reached migration
+   version `0039` (including outbox/notification claim queue indexes and remaining
    normalized JSONB payload budgets).
 4. `lifecycle.autoMigrate` defaults to `false`; deployment runs an explicit, elected migration
    step before application traffic.
@@ -113,7 +113,7 @@ pnpm test:database-naming-standard
 
 `db:materialize:contract` deterministically composes the PostgreSQL baseline and ordered up
 migrations, then aligns the schema and table registry. `db:contract:check` verifies the same
-90-table contract without writing files.
+91-table contract without writing files.
 
 PostgreSQL repository and migration changes also require their focused live tests when a test
 database is available:

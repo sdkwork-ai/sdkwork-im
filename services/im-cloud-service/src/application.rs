@@ -385,10 +385,19 @@ impl CloudService {
             ));
         }
         tx.execute(
-            "INSERT INTO im_cloud_credentials \
+            "WITH inserted AS ( \
+             INSERT INTO im_cloud_credentials \
              (tenant_id, organization_id, application_id, environment, credential_id, kind, name, \
               secret_prefix, secret_hash, scopes_json, created_by, expires_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+             RETURNING tenant_id, organization_id, application_id, environment, credential_id, \
+                scopes_json, created_at) \
+             INSERT INTO im_cloud_credentials_detail \
+             (tenant_id, organization_id, application_id, environment, credential_id, \
+              scopes_json, created_at) \
+             SELECT tenant_id, organization_id, application_id, environment, credential_id, \
+                scopes_json, created_at FROM inserted \
+             WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
             &[
                 &admin.tenant_id,
                 &admin.organization_id,
@@ -461,11 +470,21 @@ impl CloudService {
         let mut client = self.connection()?;
         let row = client
             .query_opt(
-                &format!(
-                    "SELECT {CREDENTIAL_COLUMNS} FROM im_cloud_credentials \
-                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                       AND environment = $4 AND credential_id = $5"
-                ),
+                "SELECT credential.credential_id, credential.application_id, \
+                        credential.environment, credential.kind, credential.name, \
+                        credential.secret_prefix, detail.scopes_json, credential.status, \
+                        credential.created_by, credential.created_at, credential.last_used_at, \
+                        credential.expires_at, credential.revoked_at \
+                 FROM im_cloud_credentials AS credential \
+                 INNER JOIN im_cloud_credentials_detail AS detail \
+                    ON detail.tenant_id = credential.tenant_id \
+                   AND detail.organization_id = credential.organization_id \
+                   AND detail.application_id = credential.application_id \
+                   AND detail.environment = credential.environment \
+                   AND detail.credential_id = credential.credential_id \
+                 WHERE credential.tenant_id = $1 AND credential.organization_id = $2 \
+                   AND credential.application_id = $3 AND credential.environment = $4 \
+                   AND credential.credential_id = $5",
                 &[
                     &admin.tenant_id,
                     &admin.organization_id,
@@ -605,9 +624,15 @@ impl CloudService {
         let row = client
             .query_opt(
                 "SELECT c.tenant_id, c.organization_id, c.application_id, c.environment, \
-                        c.credential_id, c.kind, c.secret_hash, c.scopes_json, c.status, \
+                        c.credential_id, c.kind, c.secret_hash, detail.scopes_json, c.status, \
                         c.expires_at, a.status AS app_status, e.status AS env_status \
                  FROM im_cloud_credentials c \
+                 INNER JOIN im_cloud_credentials_detail AS detail \
+                   ON detail.tenant_id = c.tenant_id \
+                  AND detail.organization_id = c.organization_id \
+                  AND detail.application_id = c.application_id \
+                  AND detail.environment = c.environment \
+                  AND detail.credential_id = c.credential_id \
                  JOIN im_cloud_applications a \
                    ON a.tenant_id = c.tenant_id AND a.organization_id = c.organization_id \
                   AND a.application_id = c.application_id \

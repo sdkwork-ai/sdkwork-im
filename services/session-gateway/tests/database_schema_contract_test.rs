@@ -520,6 +520,10 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint chk_im_cloud_users_detail_profile_size\n        check (octet_length(profile_json::text) <= 65536)",
             "constraint chk_im_cloud_users_detail_custom_fields_size\n        check (octet_length(custom_fields_json::text) <= 65536)",
             "constraint chk_im_cloud_users_detail_tags_size\n        check (octet_length(tags_json::text) <= 16384)",
+            "create table if not exists im_cloud_credentials_detail",
+            "constraint pk_im_cloud_credentials_detail\n        primary key (tenant_id, organization_id, application_id, environment, credential_id)",
+            "constraint fk_im_cloud_credentials_detail_credential\n        foreign key (tenant_id, organization_id, application_id, environment, credential_id)\n        references im_cloud_credentials (\n            tenant_id, organization_id, application_id, environment, credential_id\n        ) on delete cascade",
+            "constraint chk_im_cloud_credentials_detail_scopes_size\n        check (octet_length(scopes_json::text) <= 16384)",
         ],
     );
 }

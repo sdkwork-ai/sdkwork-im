@@ -231,6 +231,9 @@ tables:
   - name: im_cloud_credentials
     lifecycle_status: active
     owner: im-platform
+  - name: im_cloud_credentials_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_cloud_users
     lifecycle_status: active
     owner: im-platform

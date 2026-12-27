@@ -4891,6 +4891,29 @@ CREATE INDEX IF NOT EXISTS idx_im_cloud_credentials_scope
     ON im_cloud_credentials
         (tenant_id, organization_id, application_id, environment, created_at DESC, credential_id);
 
+-- One cohesive 1:1 payload detail row for an IM Cloud credential. The hot
+-- credential row keeps identity, kind, secret hash/prefix, lifecycle, and
+-- expiry columns; the bounded authorization scopes payload is dual-written
+-- here during the compatibility window and cascade-deleted with its parent.
+CREATE TABLE IF NOT EXISTS im_cloud_credentials_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    environment          TEXT NOT NULL,
+    credential_id        TEXT NOT NULL,
+    scopes_json          JSONB NOT NULL DEFAULT '[]'::JSONB,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_credentials_detail
+        PRIMARY KEY (tenant_id, organization_id, application_id, environment, credential_id),
+    CONSTRAINT fk_im_cloud_credentials_detail_credential
+        FOREIGN KEY (tenant_id, organization_id, application_id, environment, credential_id)
+        REFERENCES im_cloud_credentials (
+            tenant_id, organization_id, application_id, environment, credential_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_credentials_detail_scopes_size
+        CHECK (octet_length(scopes_json::text) <= 16384)
+);
+
 -- ---------------------------------------------------------------------------
 -- 4. Application end users (communication identities, not platform accounts)
 -- ---------------------------------------------------------------------------
