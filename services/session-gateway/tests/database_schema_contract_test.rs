@@ -498,6 +498,10 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint pk_im_audit_records_detail\n        primary key (tenant_id, organization_id, audit_seq)",
             "constraint fk_im_audit_records_detail_record\n        foreign key (tenant_id, organization_id, audit_seq)\n        references im_audit_records (tenant_id, organization_id, audit_seq)\n        on delete cascade",
             "constraint chk_im_audit_records_detail_payload_size check (\n        payload is null or octet_length(payload) <= 131072\n    )",
+            "create table if not exists im_stream_sessions_detail",
+            "constraint pk_im_stream_sessions_detail\n        primary key (tenant_id, organization_id, stream_id)",
+            "constraint fk_im_stream_sessions_detail_session\n        foreign key (tenant_id, organization_id, stream_id)\n        references im_stream_sessions (tenant_id, organization_id, stream_id)\n        on delete cascade",
+            "constraint chk_im_stream_sessions_detail_payload_size check (\n        octet_length(payload_json::text) <= 65536\n    )",
         ],
     );
 }

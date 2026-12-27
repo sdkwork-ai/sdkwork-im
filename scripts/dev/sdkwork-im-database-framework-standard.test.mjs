@@ -323,6 +323,31 @@ assert.match(
   /detail\.payload_json::text/u,
   'single-record stream frame reads must project payload from the detail row',
 );
+assert.match(
+  streamStateStore,
+  /with inserted as \(\s*insert into im_stream_sessions[\s\S]*?insert into im_stream_sessions_detail/u,
+  'stream session create must dual-write the payload detail row in one statement',
+);
+assert.match(
+  streamStateStore,
+  /with updated as \(\s*update im_stream_sessions[\s\S]*?insert into im_stream_sessions_detail/u,
+  'stream session update must dual-write the payload detail row in one statement',
+);
+assert.match(
+  streamStateStore,
+  /where updated\.tenant_id = \$1 and updated\.organization_id = \$2/u,
+  'stream session update dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  streamStateStore,
+  /inner join im_stream_sessions_detail as detail/u,
+  'stream session single-record reads must join the payload detail row',
+);
+assert.match(
+  streamStateStore,
+  /for update of session/u,
+  'stream session lock read must lock only the parent session row while joining detail',
+);
 const streamBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
 assert.match(
   streamBaseline,
@@ -553,6 +578,27 @@ assert.ok(
   read('database/migrations/postgres/0030_im_audit_record_detail.down.sql')
     .includes('DROP TABLE IF EXISTS im_audit_records_detail'),
   'audit record detail rollback must drop only the detail side table',
+);
+const streamSessionBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  streamSessionBaseline,
+  /CREATE TABLE IF NOT EXISTS im_stream_sessions_detail \([\s\S]*?PRIMARY KEY \(tenant_id, organization_id, stream_id\)[\s\S]*?REFERENCES im_stream_sessions \(tenant_id, organization_id, stream_id\)\s*ON DELETE CASCADE/u,
+  'stream session detail table must be a scoped 1:1 cascade child of im_stream_sessions',
+);
+assert.match(
+  streamSessionBaseline,
+  /im_stream_sessions_detail[\s\S]*?octet_length\(payload_json::text\) <= 65536/u,
+  'stream session detail payload must keep the 64 KiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0032_im_stream_session_detail.up.sql')
+    .includes('FROM im_stream_sessions AS session'),
+  'stream session detail migration must backfill existing session payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0032_im_stream_session_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_stream_sessions_detail'),
+  'stream session detail rollback must drop only the detail side table',
 );
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

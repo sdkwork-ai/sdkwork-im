@@ -25,24 +25,38 @@ fn normalize_stream_frame_page_size(page_size: usize) -> usize {
 }
 
 const LOAD_SESSION_SQL: &str = r#"
-select tenant_id, organization_id, stream_id, owner_principal_kind, owner_principal_id,
-    stream_type, scope_kind, scope_id, durability_class, ordering_scope, schema_ref,
-    stream_state, last_frame_seq, last_checkpoint_seq, result_message_id,
-    complete_frame_seq, abort_frame_seq, abort_reason, opened_at, closed_at, expires_at,
-    payload_json::text, version, updated_at
-from im_stream_sessions
-where tenant_id = $1 and organization_id = $2 and stream_id = $3
+select session.tenant_id, session.organization_id, session.stream_id,
+    session.owner_principal_kind, session.owner_principal_id,
+    session.stream_type, session.scope_kind, session.scope_id, session.durability_class,
+    session.ordering_scope, session.schema_ref, session.stream_state,
+    session.last_frame_seq, session.last_checkpoint_seq, session.result_message_id,
+    session.complete_frame_seq, session.abort_frame_seq, session.abort_reason,
+    session.opened_at, session.closed_at, session.expires_at,
+    detail.payload_json::text, session.version, session.updated_at
+from im_stream_sessions as session
+inner join im_stream_sessions_detail as detail
+    on detail.tenant_id = session.tenant_id
+   and detail.organization_id = session.organization_id
+   and detail.stream_id = session.stream_id
+where session.tenant_id = $1 and session.organization_id = $2 and session.stream_id = $3
 "#;
 
 const LOAD_SESSION_FOR_UPDATE_SQL: &str = r#"
-select tenant_id, organization_id, stream_id, owner_principal_kind, owner_principal_id,
-    stream_type, scope_kind, scope_id, durability_class, ordering_scope, schema_ref,
-    stream_state, last_frame_seq, last_checkpoint_seq, result_message_id,
-    complete_frame_seq, abort_frame_seq, abort_reason, opened_at, closed_at, expires_at,
-    payload_json::text, version, updated_at
-from im_stream_sessions
-where tenant_id = $1 and organization_id = $2 and stream_id = $3
-for update
+select session.tenant_id, session.organization_id, session.stream_id,
+    session.owner_principal_kind, session.owner_principal_id,
+    session.stream_type, session.scope_kind, session.scope_id, session.durability_class,
+    session.ordering_scope, session.schema_ref, session.stream_state,
+    session.last_frame_seq, session.last_checkpoint_seq, session.result_message_id,
+    session.complete_frame_seq, session.abort_frame_seq, session.abort_reason,
+    session.opened_at, session.closed_at, session.expires_at,
+    detail.payload_json::text, session.version, session.updated_at
+from im_stream_sessions as session
+inner join im_stream_sessions_detail as detail
+    on detail.tenant_id = session.tenant_id
+   and detail.organization_id = session.organization_id
+   and detail.stream_id = session.stream_id
+where session.tenant_id = $1 and session.organization_id = $2 and session.stream_id = $3
+for update of session
 "#;
 
 const LOAD_FRAME_SQL: &str = r#"
@@ -68,26 +82,47 @@ limit $5
 "#;
 
 const INSERT_SESSION_SQL: &str = r#"
-insert into im_stream_sessions (
-    tenant_id, organization_id, stream_id, owner_principal_kind, owner_principal_id,
-    stream_type, scope_kind, scope_id, durability_class, ordering_scope, schema_ref,
-    stream_state, last_frame_seq, last_checkpoint_seq, result_message_id,
-    complete_frame_seq, abort_frame_seq, abort_reason, opened_at, closed_at, expires_at,
-    payload_json, payload_hash, version, created_at, updated_at
-) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-    $19, $20, $21, $22::jsonb, $23, $24, $25, $26
+with inserted as (
+    insert into im_stream_sessions (
+        tenant_id, organization_id, stream_id, owner_principal_kind, owner_principal_id,
+        stream_type, scope_kind, scope_id, durability_class, ordering_scope, schema_ref,
+        stream_state, last_frame_seq, last_checkpoint_seq, result_message_id,
+        complete_frame_seq, abort_frame_seq, abort_reason, opened_at, closed_at, expires_at,
+        payload_json, payload_hash, version, created_at, updated_at
+    ) values (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+        $19, $20, $21, $22::jsonb, $23, $24, $25, $26
+    )
+    on conflict (tenant_id, organization_id, stream_id) do nothing
+    returning tenant_id, organization_id, stream_id, payload_json, created_at, updated_at
 )
-on conflict (tenant_id, organization_id, stream_id) do nothing
+insert into im_stream_sessions_detail (
+    tenant_id, organization_id, stream_id, payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, stream_id, payload_json, created_at, updated_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
 
 const UPDATE_SESSION_SQL: &str = r#"
-update im_stream_sessions set
-    stream_state = $4, last_frame_seq = $5, last_checkpoint_seq = $6,
-    result_message_id = $7, complete_frame_seq = $8, abort_frame_seq = $9,
-    abort_reason = $10, closed_at = $11, expires_at = $12,
-    payload_json = $13::jsonb, payload_hash = $14, version = $15, updated_at = $16
-where tenant_id = $1 and organization_id = $2 and stream_id = $3 and version = $17
+with updated as (
+    update im_stream_sessions set
+        stream_state = $4, last_frame_seq = $5, last_checkpoint_seq = $6,
+        result_message_id = $7, complete_frame_seq = $8, abort_frame_seq = $9,
+        abort_reason = $10, closed_at = $11, expires_at = $12,
+        payload_json = $13::jsonb, payload_hash = $14, version = $15, updated_at = $16
+    where tenant_id = $1 and organization_id = $2 and stream_id = $3 and version = $17
+    returning tenant_id, organization_id, stream_id, payload_json, created_at, updated_at
+)
+insert into im_stream_sessions_detail (
+    tenant_id, organization_id, stream_id, payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, stream_id, payload_json, created_at, updated_at
+from updated
+where updated.tenant_id = $1 and updated.organization_id = $2
+on conflict (tenant_id, organization_id, stream_id) do update set
+    payload_json = excluded.payload_json,
+    updated_at = excluded.updated_at
 "#;
 
 const INSERT_FRAME_SQL: &str = r#"

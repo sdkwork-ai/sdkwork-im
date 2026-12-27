@@ -1390,6 +1390,29 @@ CREATE INDEX IF NOT EXISTS idx_im_stream_sessions_retention_until
     ON im_stream_sessions (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for a stream session. The hot session
+-- row keeps ownership, scope, lifecycle state, sequence watermarks, abort
+-- metadata, and retention columns; the bounded extra session payload is
+-- dual-written here during the compatibility window and cascade-deleted with
+-- its parent session.
+CREATE TABLE IF NOT EXISTS im_stream_sessions_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    stream_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_stream_sessions_detail
+        PRIMARY KEY (tenant_id, organization_id, stream_id),
+    CONSTRAINT fk_im_stream_sessions_detail_session
+        FOREIGN KEY (tenant_id, organization_id, stream_id)
+        REFERENCES im_stream_sessions (tenant_id, organization_id, stream_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_stream_sessions_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 65536
+    )
+);
+
 -- ============================================================
 -- 30. Stream Frames
 -- ============================================================

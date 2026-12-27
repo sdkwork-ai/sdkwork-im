@@ -114,6 +114,9 @@ tables:
   - name: im_stream_sessions
     lifecycle_status: active
     owner: im-platform
+  - name: im_stream_sessions_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_stream_frames
     lifecycle_status: active
     owner: im-platform
