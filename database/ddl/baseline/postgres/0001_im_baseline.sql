@@ -209,6 +209,14 @@ CREATE TABLE IF NOT EXISTS im_outbox_events (
 CREATE INDEX IF NOT EXISTS idx_im_outbox_events_status_available
     ON im_outbox_events (tenant_id, organization_id, publish_status, available_at, outbox_id);
 
+-- Domain-scoped relay claim index: matches the candidate predicate and order
+-- (tenant, organization, aggregate_type, pending, available_at, outbox_id)
+-- so a busy relay seeks only its pending ready events without scanning other
+-- aggregate domains.
+CREATE INDEX IF NOT EXISTS idx_im_outbox_events_claim_domain
+    ON im_outbox_events (tenant_id, organization_id, aggregate_type, available_at, outbox_id)
+    WHERE publish_status = 'pending';
+
 CREATE INDEX IF NOT EXISTS idx_im_outbox_events_retention_until
     ON im_outbox_events (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
@@ -4128,7 +4136,7 @@ ALTER TABLE im_notification_tasks ADD COLUMN IF NOT EXISTS attempt_count INTEGER
 ALTER TABLE im_notification_tasks ADD COLUMN IF NOT EXISTS available_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE INDEX IF NOT EXISTS idx_im_notification_tasks_claim
-    ON im_notification_tasks (notification_status, available_at)
+    ON im_notification_tasks (available_at, notification_id)
     WHERE notification_status = 'requested';
 
 COMMIT;
