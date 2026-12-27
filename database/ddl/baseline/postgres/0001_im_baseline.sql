@@ -5191,3 +5191,14 @@ CREATE INDEX IF NOT EXISTS idx_im_cloud_audit_records_created
         (tenant_id, organization_id, application_id, environment, created_at DESC, audit_id);
 
 COMMIT;
+
+-- Reference/FK and tenant-scope supporting indexes (DATABASE_SPEC.md section 10.1,
+-- DB180; baseline parity with 0031_im_reference_indexes).
+CREATE INDEX IF NOT EXISTS idx_im_commit_journal_detail_tenant_scope
+    ON im_commit_journal_detail (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_im_message_reactions_tenant_id_organization_id_message_id
+    ON im_message_reactions (tenant_id, organization_id, message_id);
+CREATE INDEX IF NOT EXISTS idx_im_message_pins_tenant_id_organization_id_message_id
+    ON im_message_pins (tenant_id, organization_id, message_id);
+CREATE INDEX IF NOT EXISTS idx_im_agent_dispatch_tenant_id_organization_id_binding_id
+    ON im_agent_dispatch (tenant_id, organization_id, binding_id);
