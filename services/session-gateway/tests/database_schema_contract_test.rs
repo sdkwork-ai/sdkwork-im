@@ -510,6 +510,10 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint pk_im_cloud_applications_detail\n        primary key (tenant_id, organization_id, application_id)",
             "constraint fk_im_cloud_applications_detail_application\n        foreign key (tenant_id, organization_id, application_id)\n        references im_cloud_applications (tenant_id, organization_id, application_id)\n        on delete cascade",
             "constraint chk_im_cloud_applications_detail_settings_size\n        check (octet_length(settings_json::text) <= 65536)",
+            "create table if not exists im_presence_states_detail",
+            "constraint pk_im_presence_states_detail\n        primary key (tenant_id, organization_id, principal_kind, principal_id, device_id)",
+            "constraint fk_im_presence_states_detail_state\n        foreign key (tenant_id, organization_id, principal_kind, principal_id, device_id)\n        references im_presence_states (\n            tenant_id, organization_id, principal_kind, principal_id, device_id\n        ) on delete cascade",
+            "constraint chk_im_presence_states_detail_payload_size check (\n        octet_length(payload_json::text) <= 16384\n    )",
         ],
     );
 }

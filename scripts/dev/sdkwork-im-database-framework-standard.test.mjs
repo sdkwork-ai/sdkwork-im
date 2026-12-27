@@ -695,5 +695,47 @@ assert.ok(
     .includes('DROP TABLE IF EXISTS im_cloud_applications_detail'),
   'IM Cloud application detail rollback must drop only the detail side table',
 );
+const realtimeStateAdapter = read('adapters/postgres-realtime/src/lib.rs');
+assert.match(
+  realtimeStateAdapter,
+  /with upserted as \(\s*insert into im_presence_states[\s\S]*?insert into im_presence_states_detail/u,
+  'presence state upsert must dual-write the payload detail row in one statement',
+);
+assert.match(
+  realtimeStateAdapter,
+  /with updated as \(\s*update im_presence_states[\s\S]*?insert into im_presence_states_detail/u,
+  'presence state expiry update must dual-write the payload detail row in one statement',
+);
+assert.match(
+  realtimeStateAdapter,
+  /where upserted\.tenant_id = \$1 and upserted\.organization_id = \$2/u,
+  'presence state dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  realtimeStateAdapter,
+  /inner join im_presence_states_detail as detail/u,
+  'presence single-record read must join the payload detail row',
+);
+const presenceBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  presenceBaseline,
+  /CREATE TABLE IF NOT EXISTS im_presence_states_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, principal_kind, principal_id, device_id\)\s*REFERENCES im_presence_states \([\s\S]*?\) ON DELETE CASCADE/u,
+  'presence state detail table must be a scoped 1:1 cascade child of im_presence_states',
+);
+assert.match(
+  presenceBaseline,
+  /im_presence_states_detail[\s\S]*?octet_length\(payload_json::text\) <= 16384/u,
+  'presence state detail payload must keep the 16 KiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0036_im_presence_state_detail.up.sql')
+    .includes('FROM im_presence_states AS state'),
+  'presence state detail migration must backfill existing payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0036_im_presence_state_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_presence_states_detail'),
+  'presence state detail rollback must drop only the detail side table',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

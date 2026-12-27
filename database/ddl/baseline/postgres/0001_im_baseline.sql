@@ -611,6 +611,31 @@ CREATE INDEX IF NOT EXISTS idx_im_presence_states_retention_until
     ON im_presence_states (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for a presence state. The hot presence
+-- row keeps principal/device identity, status, sequence, timestamps, hash, and
+-- retention columns; the bounded presence payload is dual-written here during
+-- the compatibility window and cascade-deleted with its parent state.
+CREATE TABLE IF NOT EXISTS im_presence_states_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    principal_kind TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_presence_states_detail
+        PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id),
+    CONSTRAINT fk_im_presence_states_detail_state
+        FOREIGN KEY (tenant_id, organization_id, principal_kind, principal_id, device_id)
+        REFERENCES im_presence_states (
+            tenant_id, organization_id, principal_kind, principal_id, device_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_presence_states_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 16384
+    )
+);
+
 -- ============================================================
 -- 13. 路由绑定
 -- ============================================================

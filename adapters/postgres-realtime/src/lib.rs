@@ -25,28 +25,35 @@ const DEFAULT_POOL_MIN_IDLE: u32 = 0;
 
 const LOAD_PRESENCE_STATE_SQL: &str = r#"
 select
-    tenant_id,
-    organization_id,
-    principal_kind,
-    principal_id,
-    device_id,
-    session_id,
-    presence_status,
-    last_sync_seq,
-    last_resume_at,
-    last_seen_at,
-    resume_required,
-    payload_json::text as payload_json,
-    updated_at
-from im_presence_states
-where tenant_id = $1
-  and organization_id = $2
-  and principal_kind = $3
-  and principal_id = $4
-  and device_id = $5
+    state.tenant_id,
+    state.organization_id,
+    state.principal_kind,
+    state.principal_id,
+    state.device_id,
+    state.session_id,
+    state.presence_status,
+    state.last_sync_seq,
+    state.last_resume_at,
+    state.last_seen_at,
+    state.resume_required,
+    detail.payload_json::text as payload_json,
+    state.updated_at
+from im_presence_states as state
+inner join im_presence_states_detail as detail
+    on detail.tenant_id = state.tenant_id
+   and detail.organization_id = state.organization_id
+   and detail.principal_kind = state.principal_kind
+   and detail.principal_id = state.principal_id
+   and detail.device_id = state.device_id
+where state.tenant_id = $1
+  and state.organization_id = $2
+  and state.principal_kind = $3
+  and state.principal_id = $4
+  and state.device_id = $5
 "#;
 
 const UPSERT_PRESENCE_STATE_SQL: &str = r#"
+with upserted as (
 insert into im_presence_states (
     tenant_id,
     organization_id,
@@ -87,6 +94,21 @@ where excluded.updated_at > im_presence_states.updated_at
       and excluded.last_sync_seq = im_presence_states.last_sync_seq
       and excluded.payload_hash = im_presence_states.payload_hash
    )
+returning tenant_id, organization_id, principal_kind, principal_id, device_id,
+    payload_json, created_at, updated_at
+)
+insert into im_presence_states_detail (
+    tenant_id, organization_id, principal_kind, principal_id, device_id,
+    payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, principal_kind, principal_id, device_id,
+    payload_json, created_at, updated_at
+from upserted
+where upserted.tenant_id = $1 and upserted.organization_id = $2
+on conflict (tenant_id, organization_id, principal_kind, principal_id, device_id)
+do update set
+    payload_json = excluded.payload_json,
+    updated_at = excluded.updated_at
 "#;
 
 const LIST_PRESENCE_STATES_FOR_PRINCIPAL_SQL: &str = r#"
@@ -137,6 +159,7 @@ limit $2
 "#;
 
 const EXPIRE_STALE_ONLINE_PRESENCE_STATE_SQL: &str = r#"
+with updated as (
 update im_presence_states
 set
     session_id = null,
@@ -166,8 +189,45 @@ returning
     last_resume_at,
     last_seen_at,
     resume_required,
-    payload_json::text as payload_json,
+    payload_json,
+    created_at,
     updated_at
+), detail_written as (
+insert into im_presence_states_detail (
+    tenant_id, organization_id, principal_kind, principal_id, device_id,
+    payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, principal_kind, principal_id, device_id,
+    payload_json, created_at, updated_at
+from updated
+where updated.tenant_id = $1 and updated.organization_id = $2
+on conflict (tenant_id, organization_id, principal_kind, principal_id, device_id)
+do update set
+    payload_json = excluded.payload_json,
+    updated_at = excluded.updated_at
+returning tenant_id, organization_id, principal_kind, principal_id, device_id
+)
+select
+    presence.tenant_id,
+    presence.organization_id,
+    presence.principal_kind,
+    presence.principal_id,
+    presence.device_id,
+    presence.session_id,
+    presence.presence_status,
+    presence.last_sync_seq,
+    presence.last_resume_at,
+    presence.last_seen_at,
+    presence.resume_required,
+    presence.payload_json::text as payload_json,
+    presence.updated_at
+from updated as presence
+inner join detail_written as detail
+    on detail.tenant_id = presence.tenant_id
+   and detail.organization_id = presence.organization_id
+   and detail.principal_kind = presence.principal_kind
+   and detail.principal_id = presence.principal_id
+   and detail.device_id = presence.device_id
 "#;
 
 use im_postgres_realtime_contracts::{

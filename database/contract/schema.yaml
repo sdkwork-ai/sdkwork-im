@@ -54,6 +54,9 @@ tables:
   - name: im_presence_states
     lifecycle_status: active
     owner: im-platform
+  - name: im_presence_states_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_route_bindings
     lifecycle_status: active
     owner: im-platform
