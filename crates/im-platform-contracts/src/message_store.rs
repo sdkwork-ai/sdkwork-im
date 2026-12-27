@@ -79,7 +79,7 @@ pub trait MessageStore: Send + Sync {
     /// 插入消息（真值写入）
     ///
     /// 唯一约束：
-    /// - uk_im_conversation_messages_id (tenant_id, message_id)
+    /// - uk_im_conversation_messages_id (tenant_id, organization_id, message_id)
     /// - uk_im_conversation_messages_client (tenant_id, org, conv, sender, client_msg_id)
     ///
     /// 冲突时返回 ContractError::Conflict

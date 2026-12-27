@@ -5,8 +5,8 @@
 -- purpose: Add the application-scoped IM Cloud core schema (applications,
 --   environments, credentials, application users/devices/sessions,
 --   conversations, messages, read cursors, user sync events, usage, audit).
--- reversible: false
--- rollback: forward-fix (pre-launch greenfield tables; additive only)
+-- reversible: true
+-- rollback: down-migration
 -- transactional: true
 -- lock: ACCESS EXCLUSIVE on each new table while it is created
 -- lock_timeout: 5s

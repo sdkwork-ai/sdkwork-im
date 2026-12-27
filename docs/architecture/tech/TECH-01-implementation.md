@@ -127,7 +127,7 @@ CREATE TABLE im_conversation_messages (
     deleted_at          TIMESTAMPTZ,
     retention_until     TIMESTAMPTZ,
     CONSTRAINT pk_im_conversation_messages PRIMARY KEY (tenant_id, organization_id, conversation_id, message_seq),
-    CONSTRAINT uk_im_conversation_messages_id UNIQUE (tenant_id, message_id)
+    CONSTRAINT uk_im_conversation_messages_id UNIQUE (tenant_id, organization_id, message_id)
 );
 
 -- 会话内消息序号分配器（行级原子，替代内存 high_watermark）

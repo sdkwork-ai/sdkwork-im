@@ -149,7 +149,7 @@ fn test_core_im_postgres_schema_defines_drive_backed_message_media_refs() {
             "media_resource_snapshot jsonb not null",
             "resource_hash text not null",
             "constraint pk_im_message_media_refs primary key (tenant_id, organization_id, conversation_id, message_seq, part_index)",
-            "constraint uk_im_message_media_refs_message_part unique (tenant_id, message_id, part_index)",
+            "constraint uk_im_message_media_refs_message_part unique (tenant_id, organization_id, message_id, part_index)",
             "constraint fk_im_message_media_refs_message foreign key (tenant_id, organization_id, conversation_id, message_seq)",
             "references im_conversation_messages (tenant_id, organization_id, conversation_id, message_seq)",
             "constraint chk_im_message_media_refs_drive_uri check (",
@@ -182,6 +182,22 @@ fn test_core_im_postgres_schema_defines_drive_backed_message_media_refs() {
             "im_message_media_refs must not store Drive-owned storage lifecycle field `{forbidden}`"
         );
     }
+}
+
+#[test]
+fn test_core_im_postgres_schema_defines_message_scope_and_payload_bounds() {
+    let schema = postgres_core_schema();
+
+    assert_contains_all(
+        &schema,
+        &[
+            "constraint uk_im_conversation_messages_id unique (tenant_id, organization_id, message_id)",
+            "constraint chk_im_conversation_messages_payload_size check (\n        octet_length(payload_json::text) <= 524288\n    )",
+            "constraint fk_im_message_reactions_message foreign key (\n        tenant_id, organization_id, message_id\n    ) references im_conversation_messages (\n        tenant_id, organization_id, message_id\n    ) on delete cascade",
+            "constraint fk_im_message_pins_message foreign key (\n        tenant_id, organization_id, message_id\n    ) references im_conversation_messages (\n        tenant_id, organization_id, message_id\n    ) on delete cascade",
+            "constraint chk_im_cloud_messages_payload_size\n        check (octet_length(payload_json::text) <= 262144)",
+        ],
+    );
 }
 
 #[test]

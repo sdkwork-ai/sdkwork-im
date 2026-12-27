@@ -50,8 +50,11 @@ CREATE TABLE IF NOT EXISTS im_conversation_messages (
     deleted_at           TIMESTAMPTZ,
     retention_until     TIMESTAMPTZ,
     CONSTRAINT pk_im_conversation_messages PRIMARY KEY (tenant_id, organization_id, conversation_id, message_seq),
-    CONSTRAINT uk_im_conversation_messages_id UNIQUE (tenant_id, message_id),
-    CONSTRAINT chk_im_conversation_messages_seq CHECK (message_seq > 0)
+    CONSTRAINT uk_im_conversation_messages_id UNIQUE (tenant_id, organization_id, message_id),
+    CONSTRAINT chk_im_conversation_messages_seq CHECK (message_seq > 0),
+    CONSTRAINT chk_im_conversation_messages_payload_size CHECK (
+        octet_length(payload_json::text) <= 524288
+    )
 );
 
 -- 客户端幂等键（会话 + 发送者 + client_msg_id 唯一性）
@@ -119,7 +122,7 @@ CREATE TABLE IF NOT EXISTS im_message_media_refs (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
     CONSTRAINT pk_im_message_media_refs PRIMARY KEY (tenant_id, organization_id, conversation_id, message_seq, part_index),
-    CONSTRAINT uk_im_message_media_refs_message_part UNIQUE (tenant_id, message_id, part_index),
+    CONSTRAINT uk_im_message_media_refs_message_part UNIQUE (tenant_id, organization_id, message_id, part_index),
     CONSTRAINT fk_im_message_media_refs_message FOREIGN KEY (tenant_id, organization_id, conversation_id, message_seq)
         REFERENCES im_conversation_messages (tenant_id, organization_id, conversation_id, message_seq)
         ON DELETE CASCADE,
@@ -1582,8 +1585,11 @@ CREATE TABLE IF NOT EXISTS im_message_reactions (
         tenant_id, organization_id, conversation_id, message_id,
         actor_principal_kind, actor_principal_id, reaction_type
     ),
-    CONSTRAINT fk_im_message_reactions_message FOREIGN KEY (tenant_id, message_id)
-        REFERENCES im_conversation_messages (tenant_id, message_id) ON DELETE CASCADE,
+    CONSTRAINT fk_im_message_reactions_message FOREIGN KEY (
+        tenant_id, organization_id, message_id
+    ) REFERENCES im_conversation_messages (
+        tenant_id, organization_id, message_id
+    ) ON DELETE CASCADE,
     CONSTRAINT chk_im_message_reactions_actor_kind CHECK (btrim(actor_principal_kind) <> ''),
     CONSTRAINT chk_im_message_reactions_actor_id CHECK (btrim(actor_principal_id) <> ''),
     CONSTRAINT chk_im_message_reactions_type CHECK (btrim(reaction_type) <> '')
@@ -1608,8 +1614,11 @@ CREATE TABLE IF NOT EXISTS im_message_pins (
     pin_reason          TEXT,
     pinned_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_im_message_pins PRIMARY KEY (tenant_id, organization_id, conversation_id, message_id),
-    CONSTRAINT fk_im_message_pins_message FOREIGN KEY (tenant_id, message_id)
-        REFERENCES im_conversation_messages (tenant_id, message_id) ON DELETE CASCADE,
+    CONSTRAINT fk_im_message_pins_message FOREIGN KEY (
+        tenant_id, organization_id, message_id
+    ) REFERENCES im_conversation_messages (
+        tenant_id, organization_id, message_id
+    ) ON DELETE CASCADE,
     CONSTRAINT chk_im_message_pins_actor_kind CHECK (btrim(pinned_by_principal_kind) <> ''),
     CONSTRAINT chk_im_message_pins_actor_id CHECK (btrim(pinned_by_principal_id) <> '')
 );
@@ -3206,8 +3215,11 @@ BEGIN
           AND conrelid = 'im_message_reactions'::regclass
     ) THEN
         ALTER TABLE im_message_reactions
-            ADD CONSTRAINT fk_im_message_reactions_message FOREIGN KEY (tenant_id, message_id)
-            REFERENCES im_conversation_messages (tenant_id, message_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_im_message_reactions_message FOREIGN KEY (
+                tenant_id, organization_id, message_id
+            ) REFERENCES im_conversation_messages (
+                tenant_id, organization_id, message_id
+            ) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
@@ -3265,8 +3277,11 @@ BEGIN
           AND conrelid = 'im_message_pins'::regclass
     ) THEN
         ALTER TABLE im_message_pins
-            ADD CONSTRAINT fk_im_message_pins_message FOREIGN KEY (tenant_id, message_id)
-            REFERENCES im_conversation_messages (tenant_id, message_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_im_message_pins_message FOREIGN KEY (
+                tenant_id, organization_id, message_id
+            ) REFERENCES im_conversation_messages (
+                tenant_id, organization_id, message_id
+            ) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
@@ -4683,7 +4698,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_messages (
     CONSTRAINT chk_im_cloud_messages_sender_kind
         CHECK (sender_kind IN ('user', 'system')),
     CONSTRAINT chk_im_cloud_messages_status
-        CHECK (status IN ('accepted', 'edited', 'recalled', 'deleted'))
+        CHECK (status IN ('accepted', 'edited', 'recalled', 'deleted')),
+    CONSTRAINT chk_im_cloud_messages_payload_size
+        CHECK (octet_length(payload_json::text) <= 262144)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_cloud_messages_conversation
