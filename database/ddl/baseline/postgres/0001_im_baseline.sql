@@ -134,6 +134,9 @@ CREATE TABLE IF NOT EXISTS im_message_media_refs (
     ),
     CONSTRAINT chk_im_message_media_refs_size_bytes CHECK (
         size_bytes IS NULL OR size_bytes ~ '^[0-9]+$'
+    ),
+    CONSTRAINT chk_im_message_media_refs_snapshot_size CHECK (
+        octet_length(media_resource_snapshot::text) <= 65536
     )
 );
 
@@ -171,7 +174,10 @@ CREATE TABLE IF NOT EXISTS im_outbox_events (
     last_error TEXT,
     CONSTRAINT pk_im_outbox_events PRIMARY KEY (tenant_id, organization_id, outbox_id),
     CONSTRAINT uk_im_outbox_events_event UNIQUE (tenant_id, organization_id, event_id),
-    CONSTRAINT chk_im_outbox_events_publish_status CHECK (publish_status IN ('pending', 'published', 'failed'))
+    CONSTRAINT chk_im_outbox_events_publish_status CHECK (publish_status IN ('pending', 'published', 'failed')),
+    CONSTRAINT chk_im_outbox_events_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
 );
 
 -- relay worker 用索引：FOR UPDATE SKIP LOCKED
@@ -204,7 +210,10 @@ CREATE TABLE IF NOT EXISTS im_inbox_events (
     retention_until TIMESTAMPTZ,
     CONSTRAINT pk_im_inbox_events PRIMARY KEY (tenant_id, organization_id, inbox_id),
     CONSTRAINT uk_im_inbox_events_source UNIQUE (tenant_id, organization_id, source_system, source_event_id),
-    CONSTRAINT chk_im_inbox_events_process_status CHECK (process_status IN ('pending', 'processed', 'failed'))
+    CONSTRAINT chk_im_inbox_events_process_status CHECK (process_status IN ('pending', 'processed', 'failed')),
+    CONSTRAINT chk_im_inbox_events_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_inbox_events_status_received
@@ -235,7 +244,10 @@ CREATE TABLE IF NOT EXISTS im_commit_journal (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
     CONSTRAINT pk_im_commit_journal PRIMARY KEY (partition_key, commit_offset),
-    CONSTRAINT uk_im_commit_journal_event UNIQUE (event_id)
+    CONSTRAINT uk_im_commit_journal_event UNIQUE (event_id),
+    CONSTRAINT chk_im_commit_journal_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_commit_journal_tenant_aggregate_seq
@@ -269,7 +281,10 @@ CREATE TABLE IF NOT EXISTS im_realtime_device_events (
     occurred_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
-    CONSTRAINT pk_im_realtime_device_events PRIMARY KEY (tenant_id, organization_id, client_route_scope_key, realtime_seq)
+    CONSTRAINT pk_im_realtime_device_events PRIMARY KEY (tenant_id, organization_id, client_route_scope_key, realtime_seq),
+    CONSTRAINT chk_im_realtime_device_events_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_realtime_device_events_scope_seq
@@ -382,7 +397,10 @@ CREATE TABLE IF NOT EXISTS im_realtime_subscriptions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
-    CONSTRAINT pk_im_realtime_subscriptions PRIMARY KEY (tenant_id, organization_id, client_route_scope_key)
+    CONSTRAINT pk_im_realtime_subscriptions PRIMARY KEY (tenant_id, organization_id, client_route_scope_key),
+    CONSTRAINT chk_im_realtime_subscriptions_payload_size CHECK (
+        octet_length(subscriptions_json::text) <= 65536
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_realtime_subscriptions_principal
@@ -468,7 +486,10 @@ CREATE TABLE IF NOT EXISTS im_presence_states (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
     CONSTRAINT pk_im_presence_states PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id),
-    CONSTRAINT chk_im_presence_states_status CHECK (presence_status IN ('online', 'offline'))
+    CONSTRAINT chk_im_presence_states_status CHECK (presence_status IN ('online', 'offline')),
+    CONSTRAINT chk_im_presence_states_payload_size CHECK (
+        octet_length(payload_json::text) <= 16384
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_presence_states_principal
@@ -542,7 +563,10 @@ CREATE TABLE IF NOT EXISTS im_realtime_disconnect_fences (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
     CONSTRAINT pk_im_realtime_disconnect_fences PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id),
-    CONSTRAINT uk_im_realtime_disconnect_fences_token UNIQUE (tenant_id, organization_id, fence_token)
+    CONSTRAINT uk_im_realtime_disconnect_fences_token UNIQUE (tenant_id, organization_id, fence_token),
+    CONSTRAINT chk_im_realtime_disconnect_fences_payload_size CHECK (
+        octet_length(payload_json::text) <= 16384
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_realtime_disconnect_fences_disconnected_at
@@ -603,6 +627,9 @@ CREATE TABLE IF NOT EXISTS im_rtc_sessions (
     CONSTRAINT chk_im_rtc_sessions_terminal_reason CHECK (
         session_state NOT IN ('ended', 'canceled', 'rejected', 'failed', 'timeout')
         OR ended_reason IS NOT NULL
+    ),
+    CONSTRAINT chk_im_rtc_sessions_payload_size CHECK (
+        octet_length(payload_json::text) <= 262144
     )
 );
 
@@ -672,7 +699,10 @@ CREATE TABLE IF NOT EXISTS im_audit_records (
     CONSTRAINT uk_im_audit_records_record_id UNIQUE (tenant_id, organization_id, record_id),
     CONSTRAINT chk_im_audit_records_retention_class CHECK (retention_class IN (
         'security', 'access', 'admin', 'data_lifecycle'
-    ))
+    )),
+    CONSTRAINT chk_im_audit_records_payload_size CHECK (
+        payload IS NULL OR octet_length(payload) <= 131072
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_audit_records_tenant_seq
@@ -784,7 +814,10 @@ CREATE TABLE IF NOT EXISTS im_automation_executions (
     retention_until TIMESTAMPTZ,
     CONSTRAINT pk_im_automation_executions PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, execution_id),
     CONSTRAINT uk_im_automation_executions_request UNIQUE (tenant_id, organization_id, principal_kind, principal_id, execution_id, request_hash),
-    CONSTRAINT chk_im_automation_executions_state CHECK (execution_state IN ('requested', 'running', 'succeeded', 'failed'))
+    CONSTRAINT chk_im_automation_executions_state CHECK (execution_state IN ('requested', 'running', 'succeeded', 'failed')),
+    CONSTRAINT chk_im_automation_executions_input_payload_size CHECK (
+        input_payload_json IS NULL OR octet_length(input_payload_json::text) <= 131072
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_automation_executions_principal_updated
@@ -830,6 +863,9 @@ CREATE TABLE IF NOT EXISTS im_conversations (
     CONSTRAINT chk_im_conversations_archive_metadata CHECK (
         (lifecycle_state = 'active' AND archived_at IS NULL AND archive_event_id IS NULL)
         OR (lifecycle_state = 'archived' AND archived_at IS NOT NULL AND archive_event_id IS NOT NULL)
+    ),
+    CONSTRAINT chk_im_conversations_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
     )
 );
 
@@ -948,7 +984,13 @@ CREATE TABLE IF NOT EXISTS im_conversation_members (
     -- is the sole uniqueness guarantee for conversation members, since principal already identifies a
     -- member uniquely within a conversation. See database/contract/table-registry.json write_owner.
     CONSTRAINT pk_im_conversation_members PRIMARY KEY (tenant_id, organization_id, conversation_id, principal_kind, principal_id),
-    CONSTRAINT chk_im_conversation_members_state CHECK (membership_state IN ('invited', 'joined', 'linked', 'removed', 'left'))
+    CONSTRAINT chk_im_conversation_members_state CHECK (membership_state IN ('invited', 'joined', 'linked', 'removed', 'left')),
+    CONSTRAINT chk_im_conversation_members_attributes_size CHECK (
+        octet_length(attributes_json::text) <= 65536
+    ),
+    CONSTRAINT chk_im_conversation_members_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_conversation_members_principal
@@ -981,7 +1023,10 @@ CREATE TABLE IF NOT EXISTS im_conversation_read_cursors (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
-    CONSTRAINT pk_im_conversation_read_cursors PRIMARY KEY (tenant_id, organization_id, conversation_id, member_id, device_id)
+    CONSTRAINT pk_im_conversation_read_cursors PRIMARY KEY (tenant_id, organization_id, conversation_id, member_id, device_id),
+    CONSTRAINT chk_im_conversation_read_cursors_payload_size CHECK (
+        octet_length(payload_json::text) <= 65536
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_conversation_read_cursors_principal
@@ -1007,7 +1052,10 @@ CREATE TABLE IF NOT EXISTS im_registered_client_routes (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
-    CONSTRAINT pk_im_registered_client_routes PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id)
+    CONSTRAINT pk_im_registered_client_routes PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id),
+    CONSTRAINT chk_im_registered_client_routes_payload_size CHECK (
+        octet_length(payload_json::text) <= 65536
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_registered_client_routes_retention_until
@@ -1042,7 +1090,10 @@ CREATE TABLE IF NOT EXISTS im_client_sync_events (
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     retention_until TIMESTAMPTZ,
-    CONSTRAINT pk_im_client_sync_events PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id, sync_seq)
+    CONSTRAINT pk_im_client_sync_events PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id, sync_seq),
+    CONSTRAINT chk_im_client_sync_events_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_client_sync_events_window
@@ -1078,6 +1129,9 @@ CREATE TABLE IF NOT EXISTS im_client_sync_cursors (
     CONSTRAINT chk_im_client_sync_cursors_order CHECK (
         trimmed_through_seq <= latest_sync_seq
         AND acked_through_sync_seq <= latest_sync_seq
+    ),
+    CONSTRAINT chk_im_client_sync_cursors_payload_size CHECK (
+        octet_length(payload_json::text) <= 65536
     )
 );
 
@@ -4077,6 +4131,15 @@ CREATE TABLE IF NOT EXISTS im_message_favorites (
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_im_message_favorites PRIMARY KEY (
         tenant_id, organization_id, principal_kind, principal_id, favorite_id
+    ),
+    CONSTRAINT chk_im_message_favorites_title_size CHECK (
+        octet_length(title) <= 2048
+    ),
+    CONSTRAINT chk_im_message_favorites_preview_size CHECK (
+        octet_length(content_preview) <= 65536
+    ),
+    CONSTRAINT chk_im_message_favorites_source_name_size CHECK (
+        octet_length(source_display_name) <= 1024
     )
 );
 
@@ -4425,7 +4488,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_applications (
     CONSTRAINT uk_im_cloud_applications_key
         UNIQUE (tenant_id, organization_id, app_key),
     CONSTRAINT chk_im_cloud_applications_status
-        CHECK (status IN ('active', 'disabled'))
+        CHECK (status IN ('active', 'disabled')),
+    CONSTRAINT chk_im_cloud_applications_settings_size
+        CHECK (octet_length(settings_json::text) <= 65536)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_cloud_applications_owner
@@ -4448,7 +4513,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_application_environments (
     CONSTRAINT chk_im_cloud_application_environments_name
         CHECK (environment IN ('development', 'test', 'production')),
     CONSTRAINT chk_im_cloud_application_environments_status
-        CHECK (status IN ('active', 'disabled'))
+        CHECK (status IN ('active', 'disabled')),
+    CONSTRAINT chk_im_cloud_application_environments_settings_size
+        CHECK (octet_length(settings_json::text) <= 65536)
 );
 
 -- ---------------------------------------------------------------------------
@@ -4477,7 +4544,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_credentials (
     CONSTRAINT chk_im_cloud_credentials_kind
         CHECK (kind IN ('client', 'server')),
     CONSTRAINT chk_im_cloud_credentials_status
-        CHECK (status IN ('active', 'revoked'))
+        CHECK (status IN ('active', 'revoked')),
+    CONSTRAINT chk_im_cloud_credentials_scopes_size
+        CHECK (octet_length(scopes_json::text) <= 16384)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_cloud_credentials_scope
@@ -4510,7 +4579,13 @@ CREATE TABLE IF NOT EXISTS im_cloud_users (
     CONSTRAINT chk_im_cloud_users_status
         CHECK (status IN ('active', 'disabled', 'deactivated')),
     CONSTRAINT chk_im_cloud_users_user_id
-        CHECK (char_length(user_id) BETWEEN 1 AND 128)
+        CHECK (char_length(user_id) BETWEEN 1 AND 128),
+    CONSTRAINT chk_im_cloud_users_profile_size
+        CHECK (octet_length(profile_json::text) <= 65536),
+    CONSTRAINT chk_im_cloud_users_custom_fields_size
+        CHECK (octet_length(custom_fields_json::text) <= 65536),
+    CONSTRAINT chk_im_cloud_users_tags_size
+        CHECK (octet_length(tags_json::text) <= 16384)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_cloud_users_status
@@ -4603,7 +4678,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_conversations (
     CONSTRAINT chk_im_cloud_conversations_status
         CHECK (status IN ('active', 'dissolved')),
     CONSTRAINT chk_im_cloud_conversations_members
-        CHECK (member_count >= 0 AND max_members >= 1 AND last_message_seq >= 0)
+        CHECK (member_count >= 0 AND max_members >= 1 AND last_message_seq >= 0),
+    CONSTRAINT chk_im_cloud_conversations_settings_size
+        CHECK (octet_length(settings_json::text) <= 65536)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_im_cloud_conversations_direct
@@ -4770,7 +4847,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_user_events (
     CONSTRAINT pk_im_cloud_user_events
         PRIMARY KEY (
             tenant_id, organization_id, application_id, environment, user_id, event_seq
-        )
+        ),
+    CONSTRAINT chk_im_cloud_user_events_payload_size
+        CHECK (octet_length(payload_json::text) <= 1048576)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_cloud_user_events_conversation
@@ -4795,7 +4874,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_usage_records (
         PRIMARY KEY (
             tenant_id, organization_id, application_id, environment, usage_id
         ),
-    CONSTRAINT chk_im_cloud_usage_records_quantity CHECK (quantity > 0)
+    CONSTRAINT chk_im_cloud_usage_records_quantity CHECK (quantity > 0),
+    CONSTRAINT chk_im_cloud_usage_records_metadata_size
+        CHECK (octet_length(metadata_json::text) <= 65536)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_cloud_usage_records_metric
@@ -4821,7 +4902,9 @@ CREATE TABLE IF NOT EXISTS im_cloud_audit_records (
     CONSTRAINT pk_im_cloud_audit_records
         PRIMARY KEY (
             tenant_id, organization_id, application_id, environment, audit_id
-        )
+        ),
+    CONSTRAINT chk_im_cloud_audit_records_metadata_size
+        CHECK (octet_length(metadata_json::text) <= 65536)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_cloud_audit_records_created

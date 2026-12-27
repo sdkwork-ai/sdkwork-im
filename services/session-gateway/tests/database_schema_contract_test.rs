@@ -200,6 +200,27 @@ fn test_core_im_postgres_schema_defines_message_scope_and_payload_bounds() {
 }
 
 #[test]
+fn test_core_im_postgres_schema_defines_high_volume_payload_bounds() {
+    let schema = postgres_core_schema();
+
+    assert_contains_all(
+        &schema,
+        &[
+            "constraint chk_im_outbox_events_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
+            "constraint chk_im_commit_journal_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
+            "constraint chk_im_audit_records_payload_size check (\n        payload is null or octet_length(payload) <= 131072\n    )",
+            "constraint chk_im_automation_executions_input_payload_size check (\n        input_payload_json is null or octet_length(input_payload_json::text) <= 131072\n    )",
+            "constraint chk_im_conversation_members_attributes_size check (\n        octet_length(attributes_json::text) <= 65536\n    )",
+            "constraint chk_im_message_media_refs_snapshot_size check (\n        octet_length(media_resource_snapshot::text) <= 65536\n    )",
+            "constraint chk_im_message_favorites_preview_size check (\n        octet_length(content_preview) <= 65536\n    )",
+            "constraint chk_im_cloud_user_events_payload_size\n        check (octet_length(payload_json::text) <= 1048576)",
+            "constraint chk_im_cloud_usage_records_metadata_size\n        check (octet_length(metadata_json::text) <= 65536)",
+            "constraint chk_im_cloud_audit_records_metadata_size\n        check (octet_length(metadata_json::text) <= 65536)",
+        ],
+    );
+}
+
+#[test]
 fn test_core_im_postgres_schema_defines_notification_and_stream_payload_bounds() {
     let schema = postgres_core_schema();
 
