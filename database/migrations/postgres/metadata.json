@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.database.migration-metadata",
+  "engine": "postgres",
+  "sourcePolicy": "historical-immutable",
+  "migrations": {
+    "0013_im_cloud_core.up.sql": {
+      "reversible": "true",
+      "rollback": "down-migration",
+      "correctionReason": "The immutable up-migration header records forward-fix for this additive greenfield schema; the machine-readable down-migration strategy is recorded in the history sidecar without changing applied migration bytes."
+    }
+  }
+}
