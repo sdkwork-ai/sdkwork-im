@@ -784,5 +784,27 @@ assert.ok(
     .includes('DROP TABLE IF EXISTS im_cloud_users_detail'),
   'IM Cloud user detail rollback must drop only the detail side table',
 );
+const payloadBoundsBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+for (const constraint of [
+  'chk_im_automation_executions_output_payload_size',
+  'chk_im_automation_executions_payload_size',
+  'chk_im_spaces_settings_size',
+  'chk_im_chat_groups_settings_size',
+  'chk_im_chat_channels_settings_size',
+  'chk_im_user_profiles_notification_prefs_size',
+  'chk_im_user_profiles_mute_settings_size',
+  'chk_im_user_profiles_privacy_settings_size',
+  'chk_im_user_settings_value_size',
+]) {
+  assert.ok(
+    new RegExp(`CONSTRAINT\\s+${constraint}\\s+CHECK`, 'iu').test(payloadBoundsBaseline),
+    `baseline must define ${constraint}`,
+  );
+}
+const payloadBoundsUp = read('database/migrations/postgres/0038_im_jsonb_payload_bounds.up.sql');
+assert.match(payloadBoundsUp, /ADD CONSTRAINT %I CHECK \(%s\) NOT VALID/u);
+assert.match(payloadBoundsUp, /VALIDATE CONSTRAINT %I/u);
+const payloadBoundsDown = read('database/migrations/postgres/0038_im_jsonb_payload_bounds.down.sql');
+assert.match(payloadBoundsDown, /DROP CONSTRAINT IF EXISTS chk_im_user_settings_value_size/u);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

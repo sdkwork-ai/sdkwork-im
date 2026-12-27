@@ -1009,6 +1009,12 @@ CREATE TABLE IF NOT EXISTS im_automation_executions (
     CONSTRAINT chk_im_automation_executions_state CHECK (execution_state IN ('requested', 'running', 'succeeded', 'failed')),
     CONSTRAINT chk_im_automation_executions_input_payload_size CHECK (
         input_payload_json IS NULL OR octet_length(input_payload_json::text) <= 131072
+    ),
+    CONSTRAINT chk_im_automation_executions_output_payload_size CHECK (
+        output_payload_json IS NULL OR octet_length(output_payload_json::text) <= 1048576
+    ),
+    CONSTRAINT chk_im_automation_executions_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
     )
 );
 
@@ -1756,7 +1762,8 @@ CREATE TABLE IF NOT EXISTS im_spaces (
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_im_spaces PRIMARY KEY (tenant_id, organization_id, space_id),
-    CONSTRAINT chk_im_spaces_type CHECK (space_type IN ('organization', 'team', 'project', 'community'))
+    CONSTRAINT chk_im_spaces_type CHECK (space_type IN ('organization', 'team', 'project', 'community')),
+    CONSTRAINT chk_im_spaces_settings_size CHECK (octet_length(settings_json::text) <= 65536)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_spaces_owner
@@ -1850,7 +1857,8 @@ CREATE TABLE IF NOT EXISTS im_chat_groups (
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_im_chat_groups PRIMARY KEY (tenant_id, organization_id, group_id),
-    CONSTRAINT chk_im_chat_groups_type CHECK (group_type IN ('normal', 'announcement', 'project', 'department'))
+    CONSTRAINT chk_im_chat_groups_type CHECK (group_type IN ('normal', 'announcement', 'project', 'department')),
+    CONSTRAINT chk_im_chat_groups_settings_size CHECK (octet_length(settings_json::text) <= 65536)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_chat_groups_space
@@ -1903,7 +1911,8 @@ CREATE TABLE IF NOT EXISTS im_chat_channels (
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_im_chat_channels PRIMARY KEY (tenant_id, organization_id, channel_id),
-    CONSTRAINT chk_im_chat_channels_type CHECK (channel_type IN ('text', 'voice', 'announcement', 'forum'))
+    CONSTRAINT chk_im_chat_channels_type CHECK (channel_type IN ('text', 'voice', 'announcement', 'forum')),
+    CONSTRAINT chk_im_chat_channels_settings_size CHECK (octet_length(settings_json::text) <= 65536)
 );
 
 CREATE INDEX IF NOT EXISTS idx_im_chat_channels_space
@@ -2012,7 +2021,16 @@ CREATE TABLE IF NOT EXISTS im_user_profiles (
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_im_user_profiles PRIMARY KEY (tenant_id, organization_id, user_id),
-    CONSTRAINT chk_im_user_profiles_online_status CHECK (im_online_status IN ('online', 'away', 'busy', 'invisible', 'offline'))
+    CONSTRAINT chk_im_user_profiles_online_status CHECK (im_online_status IN ('online', 'away', 'busy', 'invisible', 'offline')),
+    CONSTRAINT chk_im_user_profiles_notification_prefs_size CHECK (
+        octet_length(im_notification_prefs::text) <= 65536
+    ),
+    CONSTRAINT chk_im_user_profiles_mute_settings_size CHECK (
+        octet_length(im_mute_settings::text) <= 65536
+    ),
+    CONSTRAINT chk_im_user_profiles_privacy_settings_size CHECK (
+        octet_length(im_privacy_settings::text) <= 65536
+    )
 );
 
 -- 19. 用户设置表
@@ -2023,7 +2041,10 @@ CREATE TABLE IF NOT EXISTS im_user_settings (
     setting_key         TEXT NOT NULL,
     setting_value       JSONB NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT pk_im_user_settings PRIMARY KEY (tenant_id, organization_id, user_id, setting_key)
+    CONSTRAINT pk_im_user_settings PRIMARY KEY (tenant_id, organization_id, user_id, setting_key),
+    CONSTRAINT chk_im_user_settings_value_size CHECK (
+        octet_length(setting_value::text) <= 65536
+    )
 );
 
 -- 20. 会话设置表（用户对特定会话的设置）
