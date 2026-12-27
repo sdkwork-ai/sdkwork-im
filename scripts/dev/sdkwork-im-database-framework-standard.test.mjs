@@ -441,4 +441,37 @@ assert.ok(
   'notification task detail rollback must drop only the detail side table',
 );
 
+const journalQueries = read('adapters/postgres-journal/src/journal_queries.rs');
+assert.match(
+  journalQueries,
+  /with inserted as \(\s*insert into im_commit_journal[\s\S]*?insert into im_commit_journal_detail/u,
+  'commit journal append must dual-write the payload detail row in one statement',
+);
+assert.match(
+  journalQueries,
+  /where inserted\.tenant_id = \$4 and inserted\.organization_id = \$5/u,
+  'commit journal append dual-write must keep explicit tenant and organization scope',
+);
+const journalBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  journalBaseline,
+  /CREATE TABLE IF NOT EXISTS im_commit_journal_detail \([\s\S]*?FOREIGN KEY \(partition_key, commit_offset\)\s*REFERENCES im_commit_journal \(partition_key, commit_offset\)\s*ON DELETE CASCADE/u,
+  'commit journal detail table must be a cascade child of im_commit_journal',
+);
+assert.match(
+  journalBaseline,
+  /im_commit_journal_detail[\s\S]*?octet_length\(payload_json::text\) <= 1048576/u,
+  'commit journal detail payload must keep the 1 MiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0028_im_commit_journal_detail.up.sql')
+    .includes('FROM im_commit_journal AS journal'),
+  'commit journal detail migration must backfill existing journal payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0028_im_commit_journal_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_commit_journal_detail'),
+  'commit journal detail rollback must drop only the detail side table',
+);
+
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

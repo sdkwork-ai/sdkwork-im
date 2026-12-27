@@ -486,6 +486,10 @@ fn test_core_im_postgres_schema_has_lifecycle_and_payload_guardrails() {
             "constraint pk_im_notification_tasks_detail\n        primary key (tenant_id, organization_id, notification_id)",
             "constraint fk_im_notification_tasks_detail_task\n        foreign key (tenant_id, organization_id, notification_id)\n        references im_notification_tasks (tenant_id, organization_id, notification_id)\n        on delete cascade",
             "constraint chk_im_notification_tasks_detail_payload_size check (\n        octet_length(payload_json::text) <= 262144\n    )",
+            "create table if not exists im_commit_journal_detail",
+            "constraint pk_im_commit_journal_detail\n        primary key (partition_key, commit_offset)",
+            "constraint fk_im_commit_journal_detail_event\n        foreign key (partition_key, commit_offset)\n        references im_commit_journal (partition_key, commit_offset)\n        on delete cascade",
+            "constraint chk_im_commit_journal_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
         ],
     );
 }

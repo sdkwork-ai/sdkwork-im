@@ -306,6 +306,30 @@ CREATE INDEX IF NOT EXISTS idx_im_commit_journal_retention_until
     ON im_commit_journal (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for an immutable commit-journal event.
+-- The hot journal row keeps partition/offset ordering, aggregate identity,
+-- hashes, idempotency, and retention columns; the bounded event payload is
+-- dual-written here during the compatibility window and cascade-deleted with
+-- its parent journal row.
+CREATE TABLE IF NOT EXISTS im_commit_journal_detail (
+    partition_key TEXT NOT NULL,
+    commit_offset BIGINT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    event_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_commit_journal_detail
+        PRIMARY KEY (partition_key, commit_offset),
+    CONSTRAINT fk_im_commit_journal_detail_event
+        FOREIGN KEY (partition_key, commit_offset)
+        REFERENCES im_commit_journal (partition_key, commit_offset)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_commit_journal_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
+);
+
 -- ============================================================
 -- 7. 幂等键表
 -- ============================================================

@@ -33,6 +33,9 @@ tables:
   - name: im_commit_journal
     lifecycle_status: active
     owner: im-platform
+  - name: im_commit_journal_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_realtime_device_events
     lifecycle_status: active
     owner: im-platform

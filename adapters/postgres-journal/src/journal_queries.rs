@@ -2,25 +2,43 @@
 
 /// Insert a single event and return its committed position.
 pub(crate) const APPEND_EVENT_SQL: &str = r#"
-insert into im_commit_journal (
-    partition_key,
-    commit_offset,
-    event_id,
-    tenant_id,
-    organization_id,
-    aggregate_type,
-    aggregate_id,
-    aggregate_seq,
-    event_type,
-    payload_json,
-    payload_hash,
-    idempotency_key,
-    occurred_at,
-    created_at,
-    retention_until
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15)
-on conflict (event_id) do nothing
-returning partition_key, commit_offset
+with inserted as (
+    insert into im_commit_journal (
+        partition_key,
+        commit_offset,
+        event_id,
+        tenant_id,
+        organization_id,
+        aggregate_type,
+        aggregate_id,
+        aggregate_seq,
+        event_type,
+        payload_json,
+        payload_hash,
+        idempotency_key,
+        occurred_at,
+        created_at,
+        retention_until
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15)
+    on conflict (event_id) do nothing
+    returning partition_key, commit_offset, tenant_id, organization_id,
+        event_id, payload_json, created_at
+), detail_inserted as (
+    insert into im_commit_journal_detail (
+        partition_key, commit_offset, tenant_id, organization_id, event_id,
+        payload_json, created_at
+    )
+    select partition_key, commit_offset, tenant_id, organization_id, event_id,
+        payload_json, created_at
+    from inserted
+    where inserted.tenant_id = $4 and inserted.organization_id = $5
+    returning partition_key, commit_offset
+)
+select inserted.partition_key, inserted.commit_offset
+from inserted
+inner join detail_inserted
+    on detail_inserted.partition_key = inserted.partition_key
+   and detail_inserted.commit_offset = inserted.commit_offset
 "#;
 
 pub(crate) const LOAD_EVENT_BY_ID_SQL: &str = r#"

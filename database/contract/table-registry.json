@@ -101,6 +101,19 @@
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
     },
     {
+      "table_name": "im_commit_journal_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "instant_messaging",
+      "table_profile": "event_log",
+      "system_of_record": true,
+      "write_owner": "comms-conversation-service",
+      "migration": "database/migrations/postgres/0028_im_commit_journal_detail.up.sql",
+      "notes": "Scoped 1:1 commit journal payload side row; dual-written transactionally with im_commit_journal and cascade-deleted with it."
+    },
+    {
       "table_name": "im_realtime_device_events",
       "owner": "im-platform",
       "compliance_level": "L2",
