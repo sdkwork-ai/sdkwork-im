@@ -190,8 +190,12 @@ Conversation
 ```
 
 Typed tables own preferences, visibility, reactions, pins, social relationships, routing,
-idempotency, signaling, streams, and delivery state. There is no second Message timeline, generic
-JSON business-state snapshot, compatibility view, dual write, or separate persisted query authority.
+idempotency, signaling, streams, and delivery state. There is no second Message timeline for the
+internal IM core: the application-scoped IM Cloud surface (`im_cloud_*`, owned by
+`im-cloud-service`) is a separate bounded context with its own canonical application/message
+timeline, not a mirror or projection of `im_conversation_messages`. Within either timeline there is
+no duplicate Message authority, generic JSON business-state snapshot, compatibility view, dual
+write, or separate persisted query authority.
 
 The [generated database inventory](../../database-design.md) lists every IM-owned table from
 `database/contract/table-registry.json`. Field, constraint, index, retention, and migration details

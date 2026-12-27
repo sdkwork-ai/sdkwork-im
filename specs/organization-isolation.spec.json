@@ -32,6 +32,7 @@
       "tables": [
         "im_commit_journal",
         "im_conversation_messages",
+        "im_cloud_messages",
         "im_message_media_refs",
         "im_outbox_events",
         "im_inbox_events",

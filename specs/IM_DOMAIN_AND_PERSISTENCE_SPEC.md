@@ -43,7 +43,12 @@ The normalized core authorities are:
 Rules:
 
 - No active table may use the `im_projection_` prefix.
-- No second Message timeline may be persisted.
+- No second Message timeline may be persisted for the normalized IM core.
+  `im_platform` owns one canonical internal Conversation/Message timeline; the
+  application-scoped IM Cloud product surface (`im_cloud_*`, owned by
+  `im-cloud-service`) owns its own canonical Conversation/Message timeline keyed
+  by `(tenant_id, organization_id, application_id, environment)`. Neither is a
+  projection, mirror, or compatibility copy of the other.
 - No generic JSON snapshot may own queryable status, membership, preferences,
   visibility, interaction, routing, or idempotency state.
 - Cache entries are disposable and never participate in correctness or recovery.

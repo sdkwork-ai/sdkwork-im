@@ -96,6 +96,12 @@ assert.match(
   'retention cleanup must purge im_rtc_sessions alongside other retention stores',
 );
 
+assert.match(
+  retentionCleanup,
+  /PURGE_CLOUD_MESSAGES_SQL/,
+  'retention cleanup must purge im_cloud_messages alongside other retention stores',
+);
+
 const postgresRtcState = readExists('adapters/postgres-rtc-state/src/lib.rs');
 assert.match(
   postgresRtcState,
@@ -152,6 +158,7 @@ for (const metric of [
   'im_retention_purge_failures_total',
   'im_retention_purge_rows_deleted_total',
   'message_media_refs',
+  'cloud_messages',
   'rtc_sessions',
   'im_retention_purge_last_duration_seconds',
 ]) {

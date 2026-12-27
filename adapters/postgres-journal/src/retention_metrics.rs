@@ -13,6 +13,7 @@ pub struct RetentionPurgeMetrics {
     failures_total: AtomicU64,
     commit_journal_deleted_total: AtomicU64,
     conversation_messages_deleted_total: AtomicU64,
+    cloud_messages_deleted_total: AtomicU64,
     message_media_refs_deleted_total: AtomicU64,
     outbox_events_deleted_total: AtomicU64,
     inbox_events_deleted_total: AtomicU64,
@@ -52,6 +53,8 @@ impl RetentionPurgeMetrics {
             .fetch_add(report.commit_journal_deleted, Ordering::Relaxed);
         self.conversation_messages_deleted_total
             .fetch_add(report.conversation_messages_deleted, Ordering::Relaxed);
+        self.cloud_messages_deleted_total
+            .fetch_add(report.cloud_messages_deleted, Ordering::Relaxed);
         self.message_media_refs_deleted_total
             .fetch_add(report.message_media_refs_deleted, Ordering::Relaxed);
         self.outbox_events_deleted_total
@@ -140,6 +143,7 @@ impl RetentionPurgeMetrics {
              # TYPE im_retention_purge_rows_deleted_total counter\n\
              im_retention_purge_rows_deleted_total{{{base_labels},store=\"commit_journal\"}} {}\n\
              im_retention_purge_rows_deleted_total{{{base_labels},store=\"conversation_messages\"}} {}\n\
+             im_retention_purge_rows_deleted_total{{{base_labels},store=\"cloud_messages\"}} {}\n\
              im_retention_purge_rows_deleted_total{{{base_labels},store=\"message_media_refs\"}} {}\n\
              im_retention_purge_rows_deleted_total{{{base_labels},store=\"outbox_events\"}} {}\n\
              im_retention_purge_rows_deleted_total{{{base_labels},store=\"inbox_events\"}} {}\n\
@@ -175,6 +179,7 @@ impl RetentionPurgeMetrics {
             self.commit_journal_deleted_total.load(Ordering::Relaxed),
             self.conversation_messages_deleted_total
                 .load(Ordering::Relaxed),
+            self.cloud_messages_deleted_total.load(Ordering::Relaxed),
             self.message_media_refs_deleted_total
                 .load(Ordering::Relaxed),
             self.outbox_events_deleted_total.load(Ordering::Relaxed),
@@ -234,6 +239,7 @@ mod tests {
             &RetentionCleanupReport {
                 commit_journal_deleted: 2,
                 conversation_messages_deleted: 3,
+                cloud_messages_deleted: 6,
                 message_media_refs_deleted: 0,
                 outbox_events_deleted: 0,
                 inbox_events_deleted: 0,
@@ -251,6 +257,8 @@ mod tests {
         assert!(body.contains("im_retention_purge_batches_total"));
         assert!(body.contains("store=\"commit_journal\""));
         assert!(body.contains("store=\"invitations\""));
+        assert!(body.contains("store=\"conversation_messages\"} 3"));
+        assert!(body.contains("store=\"cloud_messages\"} 6"));
         assert!(body.contains("store=\"audit_records\""));
         assert!(body.contains("store=\"stream_frames\""));
         assert!(body.contains("store=\"stream_frames\"} 5"));

@@ -37,6 +37,23 @@ WHERE ctid IN (
 )
 "#;
 
+/// IM Cloud application messages carry their own `retention_until` on the
+/// `im_cloud_messages` table (migration 0013). The retention sweep is a
+/// cross-organization privileged operation; its scan is served by
+/// `idx_im_cloud_messages_retention_scan` (migration 0019).
+const PURGE_CLOUD_MESSAGES_SQL: &str = r#"
+/* sdkwork:cross-organization-operation=retention-expiry-purge */
+DELETE FROM im_cloud_messages
+WHERE ctid IN (
+    SELECT ctid
+    FROM im_cloud_messages
+    WHERE retention_until IS NOT NULL
+      AND retention_until <= NOW()
+    ORDER BY retention_until ASC
+    LIMIT $1
+)
+"#;
+
 const PURGE_MESSAGE_MEDIA_REFS_SQL: &str = r#"
 /* sdkwork:cross-organization-operation=retention-expiry-purge */
 DELETE FROM im_message_media_refs
@@ -606,7 +623,8 @@ WHERE c.ctid = e.ctid
 "#;
 
 #[cfg(test)]
-const SIMPLE_RETENTION_PURGE_SQLS: [&str; 15] = [
+const SIMPLE_RETENTION_PURGE_SQLS: [&str; 16] = [
+    PURGE_CLOUD_MESSAGES_SQL,
     PURGE_REALTIME_SUBSCRIPTIONS_SQL,
     PURGE_PRESENCE_STATES_SQL,
     PURGE_REALTIME_DISCONNECT_FENCES_SQL,
@@ -630,6 +648,7 @@ const AUDIT_RETENTION_CLASSES: [&str; 4] = ["security", "access", "admin", "data
 pub struct RetentionCleanupReport {
     pub commit_journal_deleted: u64,
     pub conversation_messages_deleted: u64,
+    pub cloud_messages_deleted: u64,
     pub message_media_refs_deleted: u64,
     pub outbox_events_deleted: u64,
     pub inbox_events_deleted: u64,
@@ -659,6 +678,7 @@ impl RetentionCleanupReport {
     pub fn total_deleted(&self) -> u64 {
         self.commit_journal_deleted
             + self.conversation_messages_deleted
+            + self.cloud_messages_deleted
             + self.message_media_refs_deleted
             + self.outbox_events_deleted
             + self.inbox_events_deleted
@@ -750,6 +770,8 @@ pub(crate) fn purge_retention_batch_on_txn(
     let commit_journal_deleted = execute_retention_delete(txn, PURGE_COMMIT_JOURNAL_SQL, limit)?;
     let mut conversation_messages_deleted =
         execute_retention_delete(txn, PURGE_CONVERSATION_MESSAGES_SQL, limit)?;
+    let cloud_messages_deleted =
+        execute_retention_delete(txn, PURGE_CLOUD_MESSAGES_SQL, limit)?;
     let message_media_refs_deleted =
         execute_retention_delete(txn, PURGE_MESSAGE_MEDIA_REFS_SQL, limit)?;
     let outbox_events_deleted = execute_retention_delete(txn, PURGE_OUTBOX_EVENTS_SQL, limit)?;
@@ -845,6 +867,7 @@ pub(crate) fn purge_retention_batch_on_txn(
     Ok(RetentionCleanupReport {
         commit_journal_deleted,
         conversation_messages_deleted,
+        cloud_messages_deleted,
         message_media_refs_deleted,
         outbox_events_deleted,
         inbox_events_deleted,
@@ -936,6 +959,7 @@ mod tests {
         for sql in [
             PURGE_COMMIT_JOURNAL_SQL,
             PURGE_CONVERSATION_MESSAGES_SQL,
+            PURGE_CLOUD_MESSAGES_SQL,
             PURGE_MESSAGE_MEDIA_REFS_SQL,
             PURGE_OUTBOX_EVENTS_SQL,
             PURGE_INBOX_EVENTS_SQL,
@@ -1016,7 +1040,7 @@ mod tests {
 
     #[test]
     fn every_simple_retention_table_has_a_bounded_purge_statement() {
-        assert_eq!(SIMPLE_RETENTION_PURGE_SQLS.len(), 15);
+        assert_eq!(SIMPLE_RETENTION_PURGE_SQLS.len(), 16);
         for sql in SIMPLE_RETENTION_PURGE_SQLS {
             assert!(
                 sql.contains("LIMIT $1"),

@@ -294,6 +294,7 @@ fn run_retention_purge_tick(
             batches,
             commit_journal_deleted = aggregate.commit_journal_deleted,
             conversation_messages_deleted = aggregate.conversation_messages_deleted,
+            cloud_messages_deleted = aggregate.cloud_messages_deleted,
             message_media_refs_deleted = aggregate.message_media_refs_deleted,
             outbox_events_deleted = aggregate.outbox_events_deleted,
             inbox_events_deleted = aggregate.inbox_events_deleted,
@@ -344,6 +345,7 @@ impl RetentionCleanupReportExt for RetentionCleanupReport {
     fn merge(&mut self, other: &RetentionCleanupReport) {
         self.commit_journal_deleted += other.commit_journal_deleted;
         self.conversation_messages_deleted += other.conversation_messages_deleted;
+        self.cloud_messages_deleted += other.cloud_messages_deleted;
         self.message_media_refs_deleted += other.message_media_refs_deleted;
         self.outbox_events_deleted += other.outbox_events_deleted;
         self.inbox_events_deleted += other.inbox_events_deleted;
@@ -401,13 +403,15 @@ mod tests {
         };
         let right = RetentionCleanupReport {
             conversation_messages_deleted: 2,
+            cloud_messages_deleted: 5,
             invitations_deleted: 1,
             stream_frames_deleted: 3,
             conversations_deleted: 4,
             ..RetentionCleanupReport::default()
         };
         left.merge(&right);
-        assert_eq!(left.total_deleted(), 11);
+        assert_eq!(left.total_deleted(), 16);
+        assert_eq!(left.cloud_messages_deleted, 5);
         assert_eq!(left.stream_frames_deleted, 3);
         assert_eq!(left.invitations_deleted, 1);
         assert!(!left.is_empty());
