@@ -99,6 +99,9 @@ tables:
   - name: im_conversation_members
     lifecycle_status: active
     owner: im-platform
+  - name: im_conversation_members_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_conversation_read_cursors
     lifecycle_status: active
     owner: im-platform

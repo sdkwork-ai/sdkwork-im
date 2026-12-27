@@ -72,19 +72,36 @@ limit $6
 "#;
 
 const LOAD_MEMBER_SQL: &str = r#"
-select tenant_id, organization_id, conversation_id, principal_kind, principal_id,
-    member_id, membership_role, membership_state, invited_by, joined_at, removed_at, attributes_json::text
-from im_conversation_members
-where tenant_id = $1 and organization_id = $2 and conversation_id = $3
-    and principal_kind = $4 and principal_id = $5
+select member.tenant_id, member.organization_id, member.conversation_id,
+    member.principal_kind, member.principal_id, member.member_id, member.membership_role,
+    member.membership_state, member.invited_by, member.joined_at, member.removed_at,
+    detail.attributes_json::text
+from im_conversation_members as member
+inner join im_conversation_members_detail as detail
+    on detail.tenant_id = member.tenant_id
+   and detail.organization_id = member.organization_id
+   and detail.conversation_id = member.conversation_id
+   and detail.principal_kind = member.principal_kind
+   and detail.principal_id = member.principal_id
+where member.tenant_id = $1 and member.organization_id = $2
+    and member.conversation_id = $3
+    and member.principal_kind = $4 and member.principal_id = $5
 "#;
 
 const LOAD_MEMBER_BY_ID_SQL: &str = r#"
-select tenant_id, organization_id, conversation_id, principal_kind, principal_id,
-    member_id, membership_role, membership_state, invited_by, joined_at, removed_at, attributes_json::text
-from im_conversation_members
-where tenant_id = $1 and organization_id = $2 and conversation_id = $3
-    and member_id = $4
+select member.tenant_id, member.organization_id, member.conversation_id,
+    member.principal_kind, member.principal_id, member.member_id, member.membership_role,
+    member.membership_state, member.invited_by, member.joined_at, member.removed_at,
+    detail.attributes_json::text
+from im_conversation_members as member
+inner join im_conversation_members_detail as detail
+    on detail.tenant_id = member.tenant_id
+   and detail.organization_id = member.organization_id
+   and detail.conversation_id = member.conversation_id
+   and detail.principal_kind = member.principal_kind
+   and detail.principal_id = member.principal_id
+where member.tenant_id = $1 and member.organization_id = $2
+    and member.conversation_id = $3 and member.member_id = $4
 "#;
 
 const LOAD_EVENT_RECIPIENTS_SQL: &str = r#"
@@ -100,18 +117,33 @@ limit $7
 "#;
 
 const UPSERT_MEMBER_SQL: &str = r#"
-insert into im_conversation_members (
+with upserted as (
+    insert into im_conversation_members (
+        tenant_id, organization_id, conversation_id, principal_kind, principal_id,
+        member_id, membership_role, membership_state, invited_by, joined_at, payload_json,
+        payload_hash, created_at, updated_at
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, '{}'::jsonb, '', $11, $11)
+    on conflict (tenant_id, organization_id, conversation_id, principal_kind, principal_id)
+    do update set
+        member_id = excluded.member_id,
+        membership_role = excluded.membership_role,
+        membership_state = excluded.membership_state,
+        invited_by = excluded.invited_by,
+        joined_at = excluded.joined_at,
+        updated_at = excluded.updated_at
+    returning tenant_id, organization_id, conversation_id, principal_kind, principal_id,
+        attributes_json, created_at, updated_at
+)
+insert into im_conversation_members_detail (
     tenant_id, organization_id, conversation_id, principal_kind, principal_id,
-    member_id, membership_role, membership_state, invited_by, joined_at, payload_json, payload_hash, created_at, updated_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, '{}'::jsonb, '', $11, $11)
+    attributes_json, created_at, updated_at
+)
+select tenant_id, organization_id, conversation_id, principal_kind, principal_id,
+    attributes_json, created_at, updated_at
+from upserted
+where upserted.tenant_id = $1 and upserted.organization_id = $2
 on conflict (tenant_id, organization_id, conversation_id, principal_kind, principal_id)
-do update set
-    member_id = excluded.member_id,
-    membership_role = excluded.membership_role,
-    membership_state = excluded.membership_state,
-    invited_by = excluded.invited_by,
-    joined_at = excluded.joined_at,
-    updated_at = excluded.updated_at
+do nothing
 "#;
 
 const REMOVE_MEMBER_SQL: &str = r#"

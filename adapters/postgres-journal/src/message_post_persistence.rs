@@ -258,19 +258,35 @@ where tenant_id = $1 and organization_id = $2 and conversation_id = $3
 "#;
 
 const UPSERT_NORMALIZED_MEMBER_SQL: &str = r#"
-insert into im_conversation_members (
+with upserted as (
+    insert into im_conversation_members (
+        tenant_id, organization_id, conversation_id, principal_kind, principal_id,
+        member_id, membership_role, membership_state, invited_by, joined_at, removed_at,
+        attributes_json, payload_json, payload_hash, created_at, updated_at
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, '{}'::jsonb, $13, $10, $14)
+    on conflict (tenant_id, organization_id, conversation_id, principal_kind, principal_id)
+    do update set
+        member_id = excluded.member_id,
+        membership_role = excluded.membership_role,
+        membership_state = excluded.membership_state,
+        invited_by = excluded.invited_by,
+        joined_at = excluded.joined_at,
+        removed_at = excluded.removed_at,
+        attributes_json = excluded.attributes_json,
+        updated_at = excluded.updated_at
+    returning tenant_id, organization_id, conversation_id, principal_kind, principal_id,
+        attributes_json, created_at, updated_at
+)
+insert into im_conversation_members_detail (
     tenant_id, organization_id, conversation_id, principal_kind, principal_id,
-    member_id, membership_role, membership_state, invited_by, joined_at, removed_at,
-    attributes_json, payload_json, payload_hash, created_at, updated_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, '{}'::jsonb, $13, $10, $14)
+    attributes_json, created_at, updated_at
+)
+select tenant_id, organization_id, conversation_id, principal_kind, principal_id,
+    attributes_json, created_at, updated_at
+from upserted
+where upserted.tenant_id = $1 and upserted.organization_id = $2
 on conflict (tenant_id, organization_id, conversation_id, principal_kind, principal_id)
 do update set
-    member_id = excluded.member_id,
-    membership_role = excluded.membership_role,
-    membership_state = excluded.membership_state,
-    invited_by = excluded.invited_by,
-    joined_at = excluded.joined_at,
-    removed_at = excluded.removed_at,
     attributes_json = excluded.attributes_json,
     updated_at = excluded.updated_at
 "#;

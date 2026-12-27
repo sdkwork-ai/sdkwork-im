@@ -600,5 +600,53 @@ assert.ok(
     .includes('DROP TABLE IF EXISTS im_stream_sessions_detail'),
   'stream session detail rollback must drop only the detail side table',
 );
+const aggregateStore = read('adapters/postgres-journal/src/aggregate_store.rs');
+assert.match(
+  aggregateStore,
+  /with upserted as \(\s*insert into im_conversation_members[\s\S]*?insert into im_conversation_members_detail/u,
+  'conversation member upsert must dual-write the attributes detail row in one statement',
+);
+assert.match(
+  aggregateStore,
+  /where upserted\.tenant_id = \$1 and upserted\.organization_id = \$2/u,
+  'conversation member dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  aggregateStore,
+  /inner join im_conversation_members_detail as detail/u,
+  'single-record conversation member reads must join the attributes detail row',
+);
+const messagePostMember = read('adapters/postgres-journal/src/message_post_persistence.rs');
+assert.match(
+  messagePostMember,
+  /with upserted as \(\s*insert into im_conversation_members[\s\S]*?insert into im_conversation_members_detail/u,
+  'normalized conversation member upsert must dual-write the attributes detail row',
+);
+assert.match(
+  messagePostMember,
+  /on conflict \(tenant_id, organization_id, conversation_id, principal_kind, principal_id\)\s*do update set\s*attributes_json = excluded\.attributes_json/u,
+  'normalized conversation member detail upsert must keep attributes current',
+);
+const memberBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  memberBaseline,
+  /CREATE TABLE IF NOT EXISTS im_conversation_members_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, conversation_id, principal_kind, principal_id\)\s*REFERENCES im_conversation_members \([\s\S]*?\) ON DELETE CASCADE/u,
+  'conversation member detail table must be a scoped 1:1 cascade child of im_conversation_members',
+);
+assert.match(
+  memberBaseline,
+  /im_conversation_members_detail[\s\S]*?octet_length\(attributes_json::text\) <= 65536/u,
+  'conversation member detail attributes must keep the 64 KiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0033_im_conversation_member_detail.up.sql')
+    .includes('FROM im_conversation_members AS member'),
+  'conversation member detail migration must backfill existing attributes',
+);
+assert.ok(
+  read('database/migrations/postgres/0033_im_conversation_member_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_conversation_members_detail'),
+  'conversation member detail rollback must drop only the detail side table',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

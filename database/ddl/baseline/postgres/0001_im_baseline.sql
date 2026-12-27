@@ -1197,6 +1197,31 @@ CREATE INDEX IF NOT EXISTS idx_im_conversation_members_retention_until
     ON im_conversation_members (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for a conversation member. The hot
+-- member row keeps identity, role/state, invitation lineage, timeline, and
+-- retention columns; the bounded member attributes payload is dual-written
+-- here during the compatibility window and cascade-deleted with its parent.
+CREATE TABLE IF NOT EXISTS im_conversation_members_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    conversation_id TEXT NOT NULL,
+    principal_kind TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    attributes_json JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_conversation_members_detail
+        PRIMARY KEY (tenant_id, organization_id, conversation_id, principal_kind, principal_id),
+    CONSTRAINT fk_im_conversation_members_detail_member
+        FOREIGN KEY (tenant_id, organization_id, conversation_id, principal_kind, principal_id)
+        REFERENCES im_conversation_members (
+            tenant_id, organization_id, conversation_id, principal_kind, principal_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_conversation_members_detail_attributes_size CHECK (
+        octet_length(attributes_json::text) <= 65536
+    )
+);
+
 -- ============================================================
 -- Conversation read cursor authority
 -- ============================================================
