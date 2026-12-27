@@ -14,11 +14,17 @@ use crate::{
 };
 
 const LOAD_TASK_SQL: &str = r#"
-select tenant_id, organization_id, notification_id, source_event_id, source_event_type, category, channel,
-    recipient_kind, recipient_id, notification_status, title, body, payload_json::text,
-    requested_at, dispatched_at, failure_reason, updated_at, attempt_count, available_at
-from im_notification_tasks
-where tenant_id = $1 and organization_id = $2 and notification_id = $3
+select task.tenant_id, task.organization_id, task.notification_id, task.source_event_id,
+    task.source_event_type, task.category, task.channel, task.recipient_kind,
+    task.recipient_id, task.notification_status, task.title, task.body,
+    detail.payload_json::text, task.requested_at, task.dispatched_at,
+    task.failure_reason, task.updated_at, task.attempt_count, task.available_at
+from im_notification_tasks as task
+inner join im_notification_tasks_detail as detail
+    on detail.tenant_id = task.tenant_id
+   and detail.organization_id = task.organization_id
+   and detail.notification_id = task.notification_id
+where task.tenant_id = $1 and task.organization_id = $2 and task.notification_id = $3
 "#;
 
 /// SDKWork list-standard page size cap (default 20, max 200 per
@@ -42,42 +48,58 @@ limit $7
 "#;
 
 const UPSERT_TASK_SQL: &str = r#"
-insert into im_notification_tasks (
-    tenant_id, organization_id, notification_id, source_event_id, source_event_type, category, channel,
-    recipient_kind, recipient_id, notification_status, title, body, payload_json,
-    payload_hash, requested_at, dispatched_at, failure_reason, created_at, updated_at,
-    attempt_count, available_at
-) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19,
-    $20, $21
+with upserted as (
+    insert into im_notification_tasks (
+        tenant_id, organization_id, notification_id, source_event_id, source_event_type,
+        category, channel, recipient_kind, recipient_id, notification_status, title, body,
+        payload_json, payload_hash, requested_at, dispatched_at, failure_reason, created_at,
+        updated_at, attempt_count, available_at
+    ) values (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17,
+        $18, $19, $20, $21
+    )
+    on conflict (tenant_id, organization_id, notification_id) do update set
+        source_event_id = excluded.source_event_id,
+        source_event_type = excluded.source_event_type,
+        category = excluded.category,
+        channel = excluded.channel,
+        recipient_kind = excluded.recipient_kind,
+        recipient_id = excluded.recipient_id,
+        notification_status = excluded.notification_status,
+        title = excluded.title,
+        body = excluded.body,
+        payload_json = excluded.payload_json,
+        payload_hash = excluded.payload_hash,
+        requested_at = excluded.requested_at,
+        dispatched_at = excluded.dispatched_at,
+        failure_reason = excluded.failure_reason,
+        updated_at = excluded.updated_at
+    returning tenant_id, organization_id, notification_id, payload_json, created_at, updated_at
 )
+insert into im_notification_tasks_detail (
+    tenant_id, organization_id, notification_id, payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, notification_id, payload_json, created_at, updated_at
+from upserted
+where upserted.tenant_id = $1 and upserted.organization_id = $2
 on conflict (tenant_id, organization_id, notification_id) do update set
-    source_event_id = excluded.source_event_id,
-    source_event_type = excluded.source_event_type,
-    category = excluded.category,
-    channel = excluded.channel,
-    recipient_kind = excluded.recipient_kind,
-    recipient_id = excluded.recipient_id,
-    notification_status = excluded.notification_status,
-    title = excluded.title,
-    body = excluded.body,
     payload_json = excluded.payload_json,
-    payload_hash = excluded.payload_hash,
-    requested_at = excluded.requested_at,
-    dispatched_at = excluded.dispatched_at,
-    failure_reason = excluded.failure_reason,
     updated_at = excluded.updated_at
 "#;
 
 const CLAIM_TASKS_SQL: &str = r#"/* sdkwork:cross-organization-operation=notification-worker-claim */
 
 with candidates as materialized (
-    select tenant_id, organization_id, notification_id
-    from im_notification_tasks
-    where notification_status = 'requested'
-      and available_at <= $1
-    order by available_at, notification_id
-    for update skip locked
+    select task.tenant_id, task.organization_id, task.notification_id
+    from im_notification_tasks as task
+    inner join im_notification_tasks_detail as detail
+      on detail.tenant_id = task.tenant_id
+     and detail.organization_id = task.organization_id
+     and detail.notification_id = task.notification_id
+    where task.notification_status = 'requested'
+      and task.available_at <= $1
+    order by task.available_at, task.notification_id
+    for update of task skip locked
     limit $2
 ), claimed as (
     update im_notification_tasks as task
@@ -92,7 +114,7 @@ with candidates as materialized (
 select task.tenant_id, task.organization_id, task.notification_id,
     task.source_event_id, task.source_event_type, task.category, task.channel,
     task.recipient_kind, task.recipient_id, task.notification_status, task.title, task.body,
-    task.payload_json::text, task.requested_at, task.dispatched_at, task.failure_reason,
+    detail.payload_json::text, task.requested_at, task.dispatched_at, task.failure_reason,
     task.updated_at, task.attempt_count, task.available_at
 from candidates as candidate
 join claimed using (tenant_id, organization_id, notification_id)
@@ -100,6 +122,10 @@ join im_notification_tasks as task
   on task.tenant_id = candidate.tenant_id
  and task.organization_id = candidate.organization_id
  and task.notification_id = candidate.notification_id
+inner join im_notification_tasks_detail as detail
+  on detail.tenant_id = task.tenant_id
+ and detail.organization_id = task.organization_id
+ and detail.notification_id = task.notification_id
 order by task.available_at, task.notification_id
 "#;
 
@@ -607,16 +633,25 @@ pub(crate) fn enqueue_notification_tasks_in_transaction(
     records: &[NotificationTaskRecord],
 ) -> Result<(), ContractError> {
     const ENQUEUE_TASK_SQL: &str = r#"
-insert into im_notification_tasks (
-    tenant_id, organization_id, notification_id, source_event_id, source_event_type, category, channel,
-    recipient_kind, recipient_id, notification_status, title, body, payload_json,
-    payload_hash, requested_at, dispatched_at, failure_reason, created_at, updated_at,
-    attempt_count, available_at
-) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19,
-    $20, $21
+with inserted as (
+    insert into im_notification_tasks (
+        tenant_id, organization_id, notification_id, source_event_id, source_event_type,
+        category, channel, recipient_kind, recipient_id, notification_status, title, body,
+        payload_json, payload_hash, requested_at, dispatched_at, failure_reason, created_at,
+        updated_at, attempt_count, available_at
+    ) values (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17,
+        $18, $19, $20, $21
+    )
+    on conflict do nothing
+    returning tenant_id, organization_id, notification_id, payload_json, created_at, updated_at
 )
-on conflict do nothing
+insert into im_notification_tasks_detail (
+    tenant_id, organization_id, notification_id, payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, notification_id, payload_json, created_at, updated_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
 "#;
     for record in records {
         let task = &record.task;

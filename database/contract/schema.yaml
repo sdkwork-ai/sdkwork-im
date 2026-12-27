@@ -66,6 +66,9 @@ tables:
   - name: im_notification_tasks
     lifecycle_status: active
     owner: im-platform
+  - name: im_notification_tasks_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_automation_executions
     lifecycle_status: active
     owner: im-platform

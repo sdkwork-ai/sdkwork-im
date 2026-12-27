@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 81
+- Registered IM tables: 82
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (59)
+### instant_messaging (60)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -80,6 +80,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_message_favorites` | `user_preference` | `comms-conversation-service` | system of record | `database/migrations/postgres/0008_im_message_favorites.up.sql` |
 | `im_message_media_refs` | `relation_entity` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_notification_tasks` | `notification_task` | `notification-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
+| `im_notification_tasks_detail` | `notification_task` | `notification-service` | system of record | `database/migrations/postgres/0027_im_notification_task_detail.up.sql` |
 | `im_outbox_events` | `outbox_event` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_outbox_events_detail` | `outbox_event` | `comms-conversation-service` | system of record | `database/migrations/postgres/0024_im_outbox_event_detail.up.sql` |
 | `im_presence_states` | `presence_state` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |

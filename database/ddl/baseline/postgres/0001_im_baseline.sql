@@ -853,6 +853,28 @@ CREATE INDEX IF NOT EXISTS idx_im_notification_tasks_retention_until
     ON im_notification_tasks (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload detail row for a notification task. The hot task
+-- row keeps delivery identity, channel, status, retry/lease scheduling, and
+-- retention columns; the bounded notification payload is dual-written here
+-- during the compatibility window and cascade-deleted with its parent task.
+CREATE TABLE IF NOT EXISTS im_notification_tasks_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    notification_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_notification_tasks_detail
+        PRIMARY KEY (tenant_id, organization_id, notification_id),
+    CONSTRAINT fk_im_notification_tasks_detail_task
+        FOREIGN KEY (tenant_id, organization_id, notification_id)
+        REFERENCES im_notification_tasks (tenant_id, organization_id, notification_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_notification_tasks_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 262144
+    )
+);
+
 -- ============================================================
 -- 19. 自动化执行
 -- ============================================================

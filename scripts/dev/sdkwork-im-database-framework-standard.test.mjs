@@ -393,4 +393,52 @@ assert.ok(
   'automation execution detail rollback must drop only the detail side table',
 );
 
+const notificationStore = read('adapters/postgres-journal/src/notification_task_store.rs');
+assert.match(
+  notificationStore,
+  /with upserted as \(\s*insert into im_notification_tasks[\s\S]*?insert into im_notification_tasks_detail/u,
+  'notification task upsert must dual-write the payload detail row in one statement',
+);
+assert.match(
+  notificationStore,
+  /with inserted as \(\s*insert into im_notification_tasks[\s\S]*?insert into im_notification_tasks_detail/u,
+  'notification task enqueue must dual-write the payload detail row in one statement',
+);
+assert.match(
+  notificationStore,
+  /where inserted\.tenant_id = \$1 and inserted\.organization_id = \$2/u,
+  'notification task enqueue dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  notificationStore,
+  /inner join im_notification_tasks_detail as detail/u,
+  'notification task single-record and claim reads must join the payload detail row',
+);
+assert.match(
+  notificationStore,
+  /for update of task skip locked/u,
+  'notification task claim must lock only parent task rows while joining detail',
+);
+const notificationBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  notificationBaseline,
+  /CREATE TABLE IF NOT EXISTS im_notification_tasks_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, notification_id\)\s*REFERENCES im_notification_tasks \(tenant_id, organization_id, notification_id\)\s*ON DELETE CASCADE/u,
+  'notification task detail table must be a scoped 1:1 cascade child of im_notification_tasks',
+);
+assert.match(
+  notificationBaseline,
+  /im_notification_tasks_detail[\s\S]*?octet_length\(payload_json::text\) <= 262144/u,
+  'notification task detail payload must keep the 256 KiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0027_im_notification_task_detail.up.sql')
+    .includes('FROM im_notification_tasks AS task'),
+  'notification task detail migration must backfill existing payloads',
+);
+assert.ok(
+  read('database/migrations/postgres/0027_im_notification_task_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_notification_tasks_detail'),
+  'notification task detail rollback must drop only the detail side table',
+);
+
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

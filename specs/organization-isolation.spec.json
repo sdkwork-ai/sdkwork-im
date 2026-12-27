@@ -311,13 +311,14 @@
         "adapters/postgres-journal/src/notification_task_store.rs"
       ],
       "tables": [
-        "im_notification_tasks"
+        "im_notification_tasks",
+        "im_notification_tasks_detail"
       ],
       "sqlOperation": "select",
       "requiredSqlFragments": [
         "notification_status = 'requested'",
         "available_at <= $1",
-        "for update skip locked",
+        "for update of task skip locked",
         "limit $2"
       ],
       "maximumResultSize": 500
