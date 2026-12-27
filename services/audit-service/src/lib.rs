@@ -902,7 +902,7 @@ insert into im_audit_records (
     chain_hash,
     retention_class,
     retention_until
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::timestamptz, $13, $14, $15, $16)
 "#;
 
 const SELECT_EXISTING_BY_RECORD_ID_SQL: &str = r#"
@@ -917,7 +917,7 @@ select
     actor_kind,
     actor_session_id,
     payload,
-    recorded_at,
+    to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS recorded_at,
     chain_prev_hash,
     chain_hash
 from im_audit_records
@@ -945,7 +945,7 @@ select
     actor_kind,
     actor_session_id,
     payload,
-    recorded_at,
+    to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS recorded_at,
     chain_prev_hash,
     chain_hash
 from im_audit_records
@@ -974,7 +974,7 @@ select
     actor_kind,
     actor_session_id,
     payload,
-    recorded_at,
+    to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS recorded_at,
     chain_prev_hash,
     chain_hash
 from im_audit_records
@@ -998,7 +998,7 @@ select
     actor_kind,
     actor_session_id,
     payload,
-    recorded_at,
+    to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS recorded_at,
     chain_prev_hash,
     chain_hash
 from im_audit_records

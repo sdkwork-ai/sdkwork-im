@@ -684,7 +684,7 @@ CREATE TABLE IF NOT EXISTS im_audit_records (
     actor_kind TEXT NOT NULL,
     actor_session_id TEXT,
     payload TEXT,
-    recorded_at TEXT NOT NULL,
+    recorded_at TIMESTAMPTZ NOT NULL,
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     target_type TEXT,
     target_id TEXT,

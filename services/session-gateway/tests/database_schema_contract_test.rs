@@ -197,6 +197,20 @@ fn test_core_im_postgres_schema_defines_message_scope_and_payload_bounds() {
 }
 
 #[test]
+fn test_core_im_postgres_schema_uses_timestamptz_for_audit_recorded_at() {
+    let schema = postgres_core_schema();
+
+    assert!(
+        schema.contains("recorded_at timestamptz not null"),
+        "im_audit_records.recorded_at must use TIMESTAMPTZ"
+    );
+    assert!(
+        !schema.contains("recorded_at text not null"),
+        "im_audit_records.recorded_at must not remain TEXT"
+    );
+}
+
+#[test]
 fn test_core_im_postgres_schema_drops_primary_key_duplicate_indexes() {
     let schema = postgres_core_schema();
 
