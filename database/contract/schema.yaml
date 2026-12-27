@@ -219,6 +219,9 @@ tables:
   - name: im_cloud_applications
     lifecycle_status: active
     owner: im-platform
+  - name: im_cloud_applications_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_cloud_application_environments
     lifecycle_status: active
     owner: im-platform

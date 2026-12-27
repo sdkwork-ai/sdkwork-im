@@ -4759,6 +4759,27 @@ CREATE TABLE IF NOT EXISTS im_cloud_applications (
 CREATE INDEX IF NOT EXISTS idx_im_cloud_applications_owner
     ON im_cloud_applications (tenant_id, organization_id, created_at DESC, application_id);
 
+-- One cohesive 1:1 payload detail row for an IM Cloud application. The hot
+-- application row keeps registry identity, lifecycle, token, and timeline
+-- columns; the bounded application settings payload is dual-written here
+-- during the compatibility window and cascade-deleted with its parent.
+CREATE TABLE IF NOT EXISTS im_cloud_applications_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    settings_json        JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_applications_detail
+        PRIMARY KEY (tenant_id, organization_id, application_id),
+    CONSTRAINT fk_im_cloud_applications_detail_application
+        FOREIGN KEY (tenant_id, organization_id, application_id)
+        REFERENCES im_cloud_applications (tenant_id, organization_id, application_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_applications_detail_settings_size
+        CHECK (octet_length(settings_json::text) <= 65536)
+);
+
 -- ---------------------------------------------------------------------------
 -- 2. Application environments
 -- ---------------------------------------------------------------------------

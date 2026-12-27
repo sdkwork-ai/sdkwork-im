@@ -50,10 +50,18 @@ impl CloudService {
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
         tx.execute(
-            "INSERT INTO im_cloud_applications \
+            "WITH inserted AS ( \
+             INSERT INTO im_cloud_applications \
              (tenant_id, organization_id, application_id, app_key, name, description, icon_url, \
               app_type, settings_json, created_by, token_secret) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) \
+             RETURNING tenant_id, organization_id, application_id, settings_json, \
+                created_at, updated_at) \
+             INSERT INTO im_cloud_applications_detail \
+             (tenant_id, organization_id, application_id, settings_json, created_at, updated_at) \
+             SELECT tenant_id, organization_id, application_id, settings_json, \
+                created_at, updated_at FROM inserted \
+             WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
             &[
                 &admin.tenant_id,
                 &admin.organization_id,
@@ -211,8 +219,15 @@ impl CloudService {
                 let mut client = self.connection()?;
                 client
                     .query_one(
-                        "SELECT settings_json FROM im_cloud_applications \
-                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3",
+                        "SELECT detail.settings_json \
+                         FROM im_cloud_applications AS application \
+                         INNER JOIN im_cloud_applications_detail AS detail \
+                            ON detail.tenant_id = application.tenant_id \
+                           AND detail.organization_id = application.organization_id \
+                           AND detail.application_id = application.application_id \
+                         WHERE application.tenant_id = $1 \
+                           AND application.organization_id = $2 \
+                           AND application.application_id = $3",
                         &[&admin.tenant_id, &admin.organization_id, &application_id],
                     )?
                     .get::<_, Value>(0)
@@ -222,11 +237,22 @@ impl CloudService {
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
         tx.execute(
-            "UPDATE im_cloud_applications \
+            "WITH updated AS ( \
+             UPDATE im_cloud_applications \
              SET name = $4, description = $5, icon_url = $6, app_type = $7, status = $8, \
                  settings_json = $9, updated_at = NOW(), \
                  disabled_at = CASE WHEN $8 = 'disabled' THEN COALESCE(disabled_at, NOW()) ELSE NULL END \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3",
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+             RETURNING tenant_id, organization_id, application_id, settings_json, \
+                created_at, updated_at) \
+             INSERT INTO im_cloud_applications_detail \
+             (tenant_id, organization_id, application_id, settings_json, created_at, updated_at) \
+             SELECT tenant_id, organization_id, application_id, settings_json, \
+                created_at, updated_at FROM updated \
+             WHERE updated.tenant_id = $1 AND updated.organization_id = $2 \
+             ON CONFLICT (tenant_id, organization_id, application_id) DO UPDATE SET \
+                settings_json = EXCLUDED.settings_json, \
+                updated_at = EXCLUDED.updated_at",
             &[
                 &admin.tenant_id,
                 &admin.organization_id,

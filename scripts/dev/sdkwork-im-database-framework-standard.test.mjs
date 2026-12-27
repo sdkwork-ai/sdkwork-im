@@ -648,5 +648,52 @@ assert.ok(
     .includes('DROP TABLE IF EXISTS im_conversation_members_detail'),
   'conversation member detail rollback must drop only the detail side table',
 );
+const cloudApplication = read('services/im-cloud-service/src/application.rs');
+assert.match(
+  cloudApplication,
+  /WITH inserted AS \([\s\S]*?INSERT INTO im_cloud_applications_detail/u,
+  'IM Cloud application create must dual-write the settings detail row in one statement',
+);
+assert.match(
+  cloudApplication,
+  /WHERE inserted\.tenant_id = \$1 AND inserted\.organization_id = \$2/u,
+  'IM Cloud application create dual-write must keep explicit tenant and organization scope',
+);
+assert.match(
+  cloudApplication,
+  /WITH updated AS \([\s\S]*?INSERT INTO im_cloud_applications_detail/u,
+  'IM Cloud application update must dual-write the settings detail row in one statement',
+);
+assert.match(
+  cloudApplication,
+  /ON CONFLICT \(tenant_id, organization_id, application_id\) DO UPDATE SET[\s\\]*settings_json = EXCLUDED\.settings_json/u,
+  'IM Cloud application detail update must keep settings current',
+);
+assert.match(
+  cloudApplication,
+  /INNER JOIN im_cloud_applications_detail AS detail/u,
+  'IM Cloud application settings reads must join the detail row',
+);
+const cloudApplicationBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  cloudApplicationBaseline,
+  /CREATE TABLE IF NOT EXISTS im_cloud_applications_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, application_id\)\s*REFERENCES im_cloud_applications \(tenant_id, organization_id, application_id\)\s*ON DELETE CASCADE/u,
+  'IM Cloud application detail table must be a scoped 1:1 cascade child of im_cloud_applications',
+);
+assert.match(
+  cloudApplicationBaseline,
+  /im_cloud_applications_detail[\s\S]*?octet_length\(settings_json::text\) <= 65536/u,
+  'IM Cloud application detail settings must keep the 64 KiB database budget',
+);
+assert.ok(
+  read('database/migrations/postgres/0034_im_cloud_application_detail.up.sql')
+    .includes('FROM im_cloud_applications AS application'),
+  'IM Cloud application detail migration must backfill existing settings',
+);
+assert.ok(
+  read('database/migrations/postgres/0034_im_cloud_application_detail.down.sql')
+    .includes('DROP TABLE IF EXISTS im_cloud_applications_detail'),
+  'IM Cloud application detail rollback must drop only the detail side table',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');
