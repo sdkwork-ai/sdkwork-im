@@ -104,7 +104,6 @@ fn test_core_im_postgres_schema_defines_hot_cursor_tables_and_indexes() {
             "idx_im_messages_tenant_conv_seq",
             "create index if not exists idx_im_messages_search_vector",
             "on im_conversation_messages using gin (search_vector)",
-            "idx_im_realtime_device_events_scope_seq",
             "idx_im_realtime_checkpoints_capacity_trimmed",
             "idx_im_realtime_subscriptions_principal",
             "idx_im_realtime_subscriptions_synced_at",
@@ -112,7 +111,6 @@ fn test_core_im_postgres_schema_defines_hot_cursor_tables_and_indexes() {
             "idx_im_realtime_subscription_scopes_fanout",
             "idx_im_realtime_subscription_scopes_device",
             "idx_im_rtc_sessions_conversation",
-            "idx_im_audit_records_tenant_seq",
             "idx_im_notification_tasks_recipient_updated",
             "idx_im_notification_tasks_status",
             "idx_im_automation_executions_principal_updated",
@@ -121,7 +119,6 @@ fn test_core_im_postgres_schema_defines_hot_cursor_tables_and_indexes() {
             "idx_im_stream_sessions_updated",
             "idx_im_route_bindings_owner_node",
             "idx_im_realtime_disconnect_fences_disconnected_at",
-            "idx_im_presence_states_principal",
             "idx_im_presence_states_online_seen_at",
             "constraint chk_im_presence_states_status check (presence_status in ('online', 'offline'))",
             "constraint chk_im_route_bindings_connection_kind check (connection_kind in (",
@@ -197,6 +194,23 @@ fn test_core_im_postgres_schema_defines_message_scope_and_payload_bounds() {
             "constraint chk_im_cloud_messages_payload_size\n        check (octet_length(payload_json::text) <= 262144)",
         ],
     );
+}
+
+#[test]
+fn test_core_im_postgres_schema_drops_primary_key_duplicate_indexes() {
+    let schema = postgres_core_schema();
+
+    for redundant_index in [
+        "idx_im_realtime_device_events_scope_seq",
+        "idx_im_presence_states_principal",
+        "idx_im_audit_records_tenant_seq",
+        "idx_im_client_sync_events_window",
+    ] {
+        assert!(
+            !schema.contains(redundant_index),
+            "core IM schema must not duplicate its primary key with {redundant_index}"
+        );
+    }
 }
 
 #[test]
@@ -305,8 +319,7 @@ fn test_core_im_postgres_schema_defines_normalized_im_hot_paths() {
             "constraint pk_im_registered_client_routes primary key (tenant_id, organization_id, principal_kind, principal_id, device_id)",
             "create table if not exists im_client_sync_events",
             "constraint pk_im_client_sync_events primary key (tenant_id, organization_id, principal_kind, principal_id, device_id, sync_seq)",
-            "create index if not exists idx_im_client_sync_events_window",
-            "on im_client_sync_events (tenant_id, organization_id, principal_kind, principal_id, device_id, sync_seq)",
+            "create index if not exists idx_im_client_sync_events_conversation",
             "create table if not exists im_client_sync_cursors",
             "constraint pk_im_client_sync_cursors primary key (tenant_id, organization_id, principal_kind, principal_id, device_id)",
             "constraint chk_im_client_sync_cursors_order check (\n        trimmed_through_seq <= latest_sync_seq\n        and acked_through_sync_seq <= latest_sync_seq\n    )",

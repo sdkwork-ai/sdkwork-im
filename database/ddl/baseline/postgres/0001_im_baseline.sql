@@ -287,8 +287,8 @@ CREATE TABLE IF NOT EXISTS im_realtime_device_events (
     )
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_realtime_device_events_scope_seq
-    ON im_realtime_device_events (tenant_id, organization_id, client_route_scope_key, realtime_seq);
+-- The primary key (tenant_id, organization_id, client_route_scope_key,
+-- realtime_seq) already provides the scope-sequence access path.
 
 CREATE INDEX IF NOT EXISTS idx_im_realtime_device_events_scope_fanout
     ON im_realtime_device_events (tenant_id, organization_id, scope_type, scope_id, event_type, realtime_seq);
@@ -492,8 +492,8 @@ CREATE TABLE IF NOT EXISTS im_presence_states (
     )
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_presence_states_principal
-    ON im_presence_states (tenant_id, organization_id, principal_kind, principal_id, device_id);
+-- The primary key (tenant_id, organization_id, principal_kind, principal_id,
+-- device_id) already provides the principal scope lookup.
 
 CREATE INDEX IF NOT EXISTS idx_im_presence_states_online_seen_at
     ON im_presence_states (
@@ -705,8 +705,8 @@ CREATE TABLE IF NOT EXISTS im_audit_records (
     )
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_audit_records_tenant_seq
-    ON im_audit_records (tenant_id, organization_id, audit_seq);
+-- The primary key (tenant_id, organization_id, audit_seq) already provides
+-- tenant sequence ordering.
 
 CREATE INDEX IF NOT EXISTS idx_im_audit_records_aggregate
     ON im_audit_records (tenant_id, organization_id, aggregate_type, aggregate_id, audit_seq);
@@ -1096,8 +1096,8 @@ CREATE TABLE IF NOT EXISTS im_client_sync_events (
     )
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_client_sync_events_window
-    ON im_client_sync_events (tenant_id, organization_id, principal_kind, principal_id, device_id, sync_seq);
+-- The primary key (tenant_id, organization_id, principal_kind, principal_id,
+-- device_id, sync_seq) already provides the sync window access path.
 
 CREATE INDEX IF NOT EXISTS idx_im_client_sync_events_conversation
     ON im_client_sync_events (tenant_id, organization_id, conversation_id, sync_seq)
