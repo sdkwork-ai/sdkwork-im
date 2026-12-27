@@ -5084,6 +5084,14 @@ CREATE INDEX IF NOT EXISTS idx_im_cloud_conversations_activity
         (tenant_id, organization_id, application_id, environment, last_message_at DESC NULLS LAST,
          conversation_id);
 
+-- Active conversation inbox feed: exact keyset order and active-only partial
+-- predicate matching the per-user conversation list query.
+CREATE INDEX IF NOT EXISTS idx_im_cloud_conversations_active_inbox
+    ON im_cloud_conversations
+        (tenant_id, organization_id, application_id, environment,
+         last_message_at DESC NULLS LAST, conversation_id DESC)
+    WHERE status = 'active';
+
 CREATE TABLE IF NOT EXISTS im_cloud_conversation_members (
     tenant_id            TEXT NOT NULL,
     organization_id      TEXT NOT NULL DEFAULT '0',
