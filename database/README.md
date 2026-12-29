@@ -75,7 +75,7 @@ The module uses `baseline-plus-migrations`:
    media resource snapshot detail expand/backfill, the registered client route payload
    detail expand/backfill, and the client sync cursor payload detail expand/backfill.
 3. Baseline plus migrations is the complete 104-table IM contract and has reached migration
-   version `0062` (including outbox/notification claim queue indexes, remaining
+   version `0064` (including outbox/notification claim queue indexes, remaining
    normalized JSONB payload budgets, redundant cloud message and primary-key mounting
    index cleanup, the active conversation inbox index, channel access-rule index
    deduplication, removal of the unused subscriptions_json GIN index, IM Cloud usage
@@ -84,8 +84,8 @@ The module uses `baseline-plus-migrations`:
    cloud conversation detail, launch ticket ciphertext detail, realtime subscription
    payload detail, inbox event detail, client sync event detail, message media snapshot
    detail, registered client route detail, client sync cursor detail, notification
-   recipient keyset page index alignment, and invitation target keyset page index
-   alignment).
+   recipient keyset page index alignment, invitation target keyset page index
+   alignment, and friend-request status-agnostic inventory page indexes).
 4. `lifecycle.autoMigrate` defaults to `false`; deployment runs an explicit, elected migration
    step before application traffic.
 

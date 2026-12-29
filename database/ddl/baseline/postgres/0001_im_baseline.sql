@@ -1765,6 +1765,15 @@ CREATE INDEX IF NOT EXISTS idx_im_friend_requests_target_inventory
 CREATE INDEX IF NOT EXISTS idx_im_friend_requests_requester_inventory
     ON im_friend_requests (tenant_id, organization_id, requester_user_id, status, updated_at DESC, created_at DESC, request_id ASC);
 
+-- Status-optional inventory pages must read the full keyset order without a
+-- constrained status prefix. These partial-order-matching indexes serve the
+-- null-status inventory list; the status-aware indexes above serve filtered lists.
+CREATE INDEX IF NOT EXISTS idx_im_friend_requests_target_inventory_page
+    ON im_friend_requests (tenant_id, organization_id, target_user_id, updated_at DESC, created_at DESC, request_id ASC);
+
+CREATE INDEX IF NOT EXISTS idx_im_friend_requests_requester_inventory_page
+    ON im_friend_requests (tenant_id, organization_id, requester_user_id, updated_at DESC, created_at DESC, request_id ASC);
+
 -- 2. 好友关系表
 CREATE TABLE IF NOT EXISTS im_friendships (
     tenant_id           TEXT NOT NULL,
