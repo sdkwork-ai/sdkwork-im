@@ -1857,6 +1857,18 @@ CREATE INDEX IF NOT EXISTS idx_im_direct_chats_left_actor
 CREATE INDEX IF NOT EXISTS idx_im_direct_chats_right_actor
     ON im_direct_chats (tenant_id, organization_id, right_actor_kind, right_actor_id, status);
 
+CREATE INDEX IF NOT EXISTS idx_im_direct_chats_left_actor_page
+    ON im_direct_chats (
+        tenant_id, organization_id, left_actor_id, status,
+        updated_at DESC, direct_chat_id DESC
+    );
+
+CREATE INDEX IF NOT EXISTS idx_im_direct_chats_right_actor_page
+    ON im_direct_chats (
+        tenant_id, organization_id, right_actor_id, status,
+        updated_at DESC, direct_chat_id DESC
+    );
+
 CREATE INDEX IF NOT EXISTS idx_im_direct_chats_conversation
     ON im_direct_chats (tenant_id, organization_id, conversation_id)
     WHERE conversation_id IS NOT NULL;
