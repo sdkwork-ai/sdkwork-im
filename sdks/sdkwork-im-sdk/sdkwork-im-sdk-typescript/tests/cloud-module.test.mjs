@@ -151,20 +151,34 @@ describe('IM Cloud multi-tenant SDK facade', () => {
     });
   });
 
-  it('uses the application user token pair and syncs user.updated profile changes', async () => {
+  it('pages through sync events and refreshes profile on user.updated', async () => {
     await withMockFetch((request) => {
       if (request.url.includes('/im/v3/api/cloud/client/sync')) {
-        if (request.url.endsWith('since=5&page_size=20')) {
+        if (request.url.endsWith('since=0&page_size=1')) {
           return jsonResponse({
             code: 0,
             data: {
               items: [{
-                eventSeq: '6',
+                eventSeq: '1',
+                eventType: 'message.created',
+                payload: { conversationId: 'c1' },
+                createdAt: '2026-12-29T00:00:00Z',
+              }],
+              pageInfo: { mode: 'cursor', hasMore: true, nextCursor: '1' },
+            },
+          });
+        }
+        if (request.url.endsWith('since=1&page_size=1')) {
+          return jsonResponse({
+            code: 0,
+            data: {
+              items: [{
+                eventSeq: '2',
                 eventType: 'user.updated',
                 payload: { userId: 'alice' },
                 createdAt: '2026-12-29T00:00:01Z',
               }],
-              pageInfo: { mode: 'cursor', hasMore: false, nextCursor: '6' },
+              pageInfo: { mode: 'cursor', hasMore: false, nextCursor: '2' },
             },
           });
         }
@@ -172,7 +186,7 @@ describe('IM Cloud multi-tenant SDK facade', () => {
           code: 0,
           data: {
             items: [],
-            pageInfo: { mode: 'cursor', hasMore: false, nextCursor: '6' },
+            pageInfo: { mode: 'cursor', hasMore: false, nextCursor: '2' },
           },
         });
       }
@@ -190,19 +204,21 @@ describe('IM Cloud multi-tenant SDK facade', () => {
       });
       assert.ok(client instanceof CloudAppUserClient);
 
-      const first = await client.syncProfile({ since: '5', pageSize: 20 });
+      const first = await client.syncProfile({ since: '0', pageSize: 1 });
       assert.equal(first.profileUpdated, true);
       assert.equal(first.profile.nickname, 'Alice From Cloud');
-      assert.equal(first.nextEventSeq, '6');
-      assert.equal(first.events.length, 1);
-      assert.equal(first.events[0].eventType, 'user.updated');
+      assert.equal(first.nextEventSeq, '2');
+      assert.equal(first.hasMore, false);
+      assert.equal(first.events.length, 2);
+      assert.equal(first.events[1].eventType, 'user.updated');
 
       const second = await client.syncProfile({ since: first.nextEventSeq, pageSize: 20 });
       assert.equal(second.profileUpdated, false);
-      assert.equal(second.nextEventSeq, '6');
+      assert.equal(second.nextEventSeq, '2');
       assert.equal(second.events.length, 0);
+      assert.equal(second.hasMore, false);
 
-      assert.equal(requests.length, 4);
+      assert.equal(requests.length, 5);
       for (const request of requests) {
         assert.equal(request.headers.get('authorization'), `Bearer ${APP_USER_TOKEN}`);
         assert.equal(request.headers.get('access-token'), APP_USER_TOKEN);
@@ -210,12 +226,55 @@ describe('IM Cloud multi-tenant SDK facade', () => {
       }
       assert.equal(
         requests[0].url,
-        `${BASE_URL}/im/v3/api/cloud/client/sync?since=5&page_size=20`,
+        `${BASE_URL}/im/v3/api/cloud/client/sync?since=0&page_size=1`,
       );
-      assert.equal(requests[1].url, `${BASE_URL}/im/v3/api/cloud/client/me`);
       assert.equal(
-        requests[2].url,
-        `${BASE_URL}/im/v3/api/cloud/client/sync?since=6&page_size=20`,
+        requests[1].url,
+        `${BASE_URL}/im/v3/api/cloud/client/sync?since=1&page_size=1`,
+      );
+      assert.equal(requests[2].url, `${BASE_URL}/im/v3/api/cloud/client/me`);
+      assert.equal(
+        requests[3].url,
+        `${BASE_URL}/im/v3/api/cloud/client/sync?since=2&page_size=20`,
+      );
+      assert.equal(requests[4].url, `${BASE_URL}/im/v3/api/cloud/client/me`);
+
+      // Bounded page walk reports hasMore instead of looping unboundedly.
+      const limitedRequests = [];
+      await withMockFetch((request) => {
+        limitedRequests.push(request.url);
+        if (request.url.endsWith('/me')) {
+          return jsonResponse({
+            code: 0,
+            data: { item: cloudUser({ nickname: 'Alice From Cloud' }) },
+          });
+        }
+        return jsonResponse({
+          code: 0,
+          data: {
+            items: [{
+              eventSeq: '9',
+              eventType: 'conversation.updated',
+              payload: {},
+              createdAt: '2026-12-29T00:00:02Z',
+            }],
+            pageInfo: { mode: 'cursor', hasMore: true, nextCursor: '9' },
+          },
+        });
+      }, async () => {
+        const bounded = await client.syncProfile({
+          since: '0',
+          pageSize: 1,
+          maxPages: 2,
+        });
+        assert.equal(bounded.hasMore, true);
+        assert.equal(bounded.profileUpdated, false);
+        assert.equal(bounded.events.length, 2);
+      });
+      assert.equal(
+        limitedRequests.filter((url) => url.includes('/sync')).length,
+        2,
+        'syncProfile must honor maxPages bound',
       );
     });
   });

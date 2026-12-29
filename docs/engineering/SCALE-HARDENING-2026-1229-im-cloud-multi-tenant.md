@@ -264,6 +264,15 @@ Executed on 2026-12-29:
   dual-token auth support in every generated HTTP client.
 - SDKWork IAM facade tests also cover token-manager/provider mode and reject
   incomplete providers or credential-mode mixing before request dispatch.
+  `CloudAppUserClient.syncProfile` walks sync pages with a bounded `maxPages`
+  limit (default 10), detects `user.updated` across pages, reports `hasMore`,
+  and refreshes the authoritative profile through `me`.
+- Static API/SDK contract gates pass after the changes:
+  `check-api-operation-patterns.mjs`, `check-api-response-envelope.mjs`,
+  `check-pagination.mjs`, `check-tenant-isolation-sql.mjs`,
+  `check-rust-crate-naming-standard.mjs` (0 errors), and
+  `check-rust-manifest-standard.mjs` (0 errors),
+  `check-rust-backend-composition.mjs` passed.
 - Presence tests (`presence.rs` module tests in an isolated harness):
   8 passed, 0 failed, including the new bounded-cache/rehydration test.
 - `node tests/contract/0047_im_cloud_usage_summary_index-indexes.contract.test.mjs`:

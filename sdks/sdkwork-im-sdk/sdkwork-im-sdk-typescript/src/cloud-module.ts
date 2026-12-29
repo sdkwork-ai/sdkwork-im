@@ -68,6 +68,8 @@ export interface CloudProfileSyncOptions extends CloudCallOptions {
   /** Last processed per-user event sequence (decimal int64 string). */
   since?: string;
   pageSize?: number;
+  /** Bounded page walk for a single sync call. Defaults to 10 pages. */
+  maxPages?: number;
 }
 
 export interface CloudProfileSyncResult {
@@ -75,6 +77,7 @@ export interface CloudProfileSyncResult {
   events: CloudSyncEvent[];
   nextEventSeq: string;
   profileUpdated: boolean;
+  hasMore: boolean;
 }
 
 export interface CloudMessagePage {
@@ -275,24 +278,38 @@ export class CloudAppUserClient {
   }
 
   /**
-   * Pulls per-user sync events and refreshes the current user profile. When a
-   * `user.updated` event is present (emitted by application user profile or
-   * status updates), `profileUpdated` is true and `profile` reflects the
-   * server-side update. The returned `nextEventSeq` is the cursor to pass as
-   * `since` on the next call.
+   * Pulls per-user sync events (walking pages up to a bounded page count) and
+   * refreshes the current user profile. When a `user.updated` event is present
+   * on any fetched page (emitted by application user profile or status
+   * updates), `profileUpdated` is true and `profile` reflects the server-side
+   * update. The returned `nextEventSeq` is the cursor to pass as `since` on the
+   * next call; `hasMore` reports whether the bounded page walk stopped early.
    */
   async syncProfile(options: CloudProfileSyncOptions = {}): Promise<CloudProfileSyncResult> {
-    const eventsPage = await this.sync(
-      { since: options.since, pageSize: options.pageSize },
-      options,
-    );
-    const events = eventsPage.items;
+    const maxPages = Math.max(1, Math.floor(options.maxPages ?? 10));
+    const events: CloudSyncEvent[] = [];
+    let cursor = options.since;
+    let hasMore = false;
+    for (let pageIndex = 0; pageIndex < maxPages; pageIndex += 1) {
+      const eventsPage = await this.sync(
+        { since: cursor, pageSize: options.pageSize },
+        options,
+      );
+      events.push(...eventsPage.items);
+      if (eventsPage.items.length > 0) {
+        cursor = eventsPage.items[eventsPage.items.length - 1].eventSeq;
+      }
+      hasMore = Boolean(eventsPage.pageInfo.hasMore) && eventsPage.items.length > 0;
+      if (!hasMore) {
+        break;
+      }
+    }
     const profileUpdated = events.some((event) => event.eventType === 'user.updated');
     const profile = await this.me(options);
     const nextEventSeq = events.length > 0
       ? events[events.length - 1].eventSeq
       : (options.since ?? '0');
-    return { profile, events, nextEventSeq, profileUpdated };
+    return { profile, events, nextEventSeq, profileUpdated, hasMore };
   }
 
   listConversations(

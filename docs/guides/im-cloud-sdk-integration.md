@@ -92,12 +92,16 @@ const appUser = createCloudAppUserClient({
 
 const me = await appUser.me();
 
-// Pull sync events and refresh profile when `user.updated` is present.
+// Pull sync events (bounded page walk) and refresh profile when
+// `user.updated` is present anywhere in the fetched pages.
 let since = '0';
-const sync = await appUser.syncProfile({ since, pageSize: 100 });
+const sync = await appUser.syncProfile({ since, pageSize: 100, maxPages: 10 });
 since = sync.nextEventSeq;
 if (sync.profileUpdated) {
   renderProfile(sync.profile);
+}
+if (sync.hasMore) {
+  // Schedule an immediate follow-up with the returned cursor; the walk is bounded.
 }
 
 const inbox = await appUser.listConversations({ pageSize: 30 });
