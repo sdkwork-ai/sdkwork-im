@@ -2051,6 +2051,11 @@ CREATE TABLE IF NOT EXISTS im_space_members (
 CREATE INDEX IF NOT EXISTS idx_im_space_members_user
     ON im_space_members (tenant_id, organization_id, user_id, role);
 
+CREATE INDEX IF NOT EXISTS idx_im_space_members_space_page
+    ON im_space_members (
+        tenant_id, organization_id, space_id, joined_at ASC, user_id ASC
+    );
+
 -- 10. 群组表
 CREATE TABLE IF NOT EXISTS im_chat_groups (
     tenant_id           TEXT NOT NULL,
@@ -2108,6 +2113,11 @@ CREATE INDEX IF NOT EXISTS idx_im_group_members_user
 
 CREATE INDEX IF NOT EXISTS idx_im_group_members_role
     ON im_group_members (tenant_id, organization_id, group_id, role, joined_at);
+
+CREATE INDEX IF NOT EXISTS idx_im_group_members_group_page
+    ON im_group_members (
+        tenant_id, organization_id, group_id, joined_at ASC, user_id ASC
+    );
 
 -- 12. 频道表
 CREATE TABLE IF NOT EXISTS im_chat_channels (
