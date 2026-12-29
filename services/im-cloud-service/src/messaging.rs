@@ -1,6 +1,8 @@
 //! Application-scoped conversations, membership, messages, read cursors, and
 //! per-user sync events.
 
+use std::collections::{HashMap, HashSet};
+
 use chrono::{DateTime, Duration, Utc};
 use postgres::GenericClient;
 use serde_json::{Value, json};
@@ -99,40 +101,12 @@ impl CloudService {
                         "the direct conversation has been dissolved and cannot be reopened",
                     ));
                 }
-                for member in [user.user_id.as_str(), peer.user_id.as_str()] {
-                    tx.execute(
-                        "INSERT INTO im_cloud_conversation_members \
-                         (tenant_id, organization_id, application_id, environment, conversation_id, \
-                          user_id, role, state, joined_at) \
-                         VALUES ($1, $2, $3, $4, $5, $6, 'member', 'joined', NOW()) \
-                         ON CONFLICT (tenant_id, organization_id, application_id, environment, \
-                                      conversation_id, user_id) \
-                         DO UPDATE SET state = 'joined', updated_at = NOW(), \
-                             joined_at = COALESCE(im_cloud_conversation_members.joined_at, NOW())",
-                        &[
-                            &app.tenant_id,
-                            &app.organization_id,
-                            &app.application_id,
-                            &app.environment,
-                            &conversation_id,
-                            &member,
-                        ],
-                    )?;
-                    tx.execute(
-                        "INSERT INTO im_cloud_read_cursors \
-                         (tenant_id, organization_id, application_id, environment, conversation_id, \
-                          user_id) \
-                         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
-                        &[
-                            &app.tenant_id,
-                            &app.organization_id,
-                            &app.application_id,
-                            &app.environment,
-                            &conversation_id,
-                            &member,
-                        ],
-                    )?;
-                }
+                upsert_direct_members(
+                    &mut tx,
+                    app,
+                    &conversation_id,
+                    &[user.user_id.clone(), peer.user_id.clone()],
+                )?;
                 tx.execute(
                     "UPDATE im_cloud_conversations SET member_count = 2, updated_at = NOW() \
                      WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
@@ -177,36 +151,12 @@ impl CloudService {
                         &conversation_id,
                     ],
                 )?;
-                for member in [user.user_id.as_str(), peer.user_id.as_str()] {
-                    tx.execute(
-                        "INSERT INTO im_cloud_conversation_members \
-                         (tenant_id, organization_id, application_id, environment, conversation_id, \
-                          user_id, role, state, joined_at) \
-                         VALUES ($1, $2, $3, $4, $5, $6, 'member', 'joined', NOW())",
-                        &[
-                            &app.tenant_id,
-                            &app.organization_id,
-                            &app.application_id,
-                            &app.environment,
-                            &conversation_id,
-                            &member,
-                        ],
-                    )?;
-                    tx.execute(
-                        "INSERT INTO im_cloud_read_cursors \
-                         (tenant_id, organization_id, application_id, environment, conversation_id, \
-                          user_id) \
-                         VALUES ($1, $2, $3, $4, $5, $6)",
-                        &[
-                            &app.tenant_id,
-                            &app.organization_id,
-                            &app.application_id,
-                            &app.environment,
-                            &conversation_id,
-                            &member,
-                        ],
-                    )?;
-                }
+                upsert_direct_members(
+                    &mut tx,
+                    app,
+                    &conversation_id,
+                    &[user.user_id.clone(), peer.user_id.clone()],
+                )?;
                 conversation_id
             }
         };
@@ -239,10 +189,6 @@ impl CloudService {
             }
             _ => creator.user_id.clone(),
         };
-        let owner = self.get_user_ref(&creator.app, &owner_user_id)?;
-        if owner.status != "active" {
-            return Err(CloudError::forbidden("the group owner is not active"));
-        }
         let mut members: Vec<String> = vec![owner_user_id.clone()];
         for member in &request.member_user_ids {
             let member = member.trim();
@@ -270,17 +216,45 @@ impl CloudService {
                 "at most 500 members can be added when creating a group",
             ));
         }
-        for member in &members {
-            let app_user = self.get_user_ref(&creator.app, member)?;
-            if app_user.status != "active" {
-                return Err(CloudError::bad_request(format!(
-                    "application user {member} is not active"
-                )));
-            }
-        }
         let app = &creator.app;
         let conversation_id = new_id("imconv", 24);
         let mut client = self.connection()?;
+        // Validate every requested member in one set-based lookup instead of
+        // one round trip per member (groups may hold hundreds of members).
+        let user_rows = client.query(
+            "SELECT user_id, status FROM im_cloud_users \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = ANY($5::text[])",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &members,
+            ],
+        )?;
+        let user_statuses: HashMap<String, String> = user_rows
+            .iter()
+            .map(|row| (row.get("user_id"), row.get("status")))
+            .collect();
+        match user_statuses.get(&owner_user_id) {
+            None => return Err(CloudError::not_found("application user not found")),
+            Some(status) if status != "active" => {
+                return Err(CloudError::forbidden("the group owner is not active"));
+            }
+            Some(_) => {}
+        }
+        for member in &members {
+            match user_statuses.get(member) {
+                None => return Err(CloudError::not_found("application user not found")),
+                Some(status) if status != "active" => {
+                    return Err(CloudError::bad_request(format!(
+                        "application user {member} is not active"
+                    )));
+                }
+                Some(_) => {}
+            }
+        }
         let mut tx = client.transaction()?;
         tx.execute(
             "INSERT INTO im_cloud_conversations \
@@ -314,42 +288,39 @@ impl CloudService {
                 &conversation_id,
             ],
         )?;
-        for member in &members {
-            let role = if member == &owner_user_id {
-                "owner"
-            } else {
-                "member"
-            };
-            tx.execute(
-                "INSERT INTO im_cloud_conversation_members \
-                 (tenant_id, organization_id, application_id, environment, conversation_id, \
-                  user_id, role, state, joined_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, 'joined', NOW())",
-                &[
-                    &app.tenant_id,
-                    &app.organization_id,
-                    &app.application_id,
-                    &app.environment,
-                    &conversation_id,
-                    member,
-                    &role,
-                ],
-            )?;
-            tx.execute(
-                "INSERT INTO im_cloud_read_cursors \
-                 (tenant_id, organization_id, application_id, environment, conversation_id, \
-                  user_id) \
-                 VALUES ($1, $2, $3, $4, $5, $6)",
-                &[
-                    &app.tenant_id,
-                    &app.organization_id,
-                    &app.application_id,
-                    &app.environment,
-                    &conversation_id,
-                    member,
-                ],
-            )?;
-        }
+        tx.execute(
+            "INSERT INTO im_cloud_conversation_members \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              user_id, role, state, joined_at) \
+             SELECT $1, $2, $3, $4, $5, member.user_id, \
+                    CASE WHEN member.user_id = $7 THEN 'owner' ELSE 'member' END, \
+                    'joined', NOW() \
+             FROM unnest($6::text[]) AS member(user_id)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &members,
+                &owner_user_id,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO im_cloud_read_cursors \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              user_id) \
+             SELECT $1, $2, $3, $4, $5, member.user_id \
+             FROM unnest($6::text[]) AS member(user_id)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &members,
+            ],
+        )?;
         tx.commit()?;
         let viewer = UserScope::new(creator.app.clone(), owner_user_id);
         self.get_conversation_sync(&viewer, &conversation_id)
@@ -435,14 +406,45 @@ impl CloudService {
             ],
         )?;
         let has_more = rows.len() as i64 > limit;
-        let mut items = Vec::new();
-        for row in rows.iter().take(limit as usize) {
-            items.push(conversation_from_joined_row(
-                &mut *client,
-                &user.app,
-                row,
-                &user.user_id,
-            )?);
+        let page_rows: Vec<&postgres::Row> = rows.iter().take(limit as usize).collect();
+        // Batch-hydrate the direct-chat peer for the whole page in one query:
+        // the page query above is the only other statement, so the pagination
+        // path issues a constant number of statements regardless of page size.
+        let direct_ids: Vec<String> = page_rows
+            .iter()
+            .filter(|row| row.get::<_, String>("conversation_type") == "direct")
+            .map(|row| row.get::<_, String>("conversation_id"))
+            .collect();
+        let mut peer_by_conversation: HashMap<String, String> = HashMap::new();
+        if !direct_ids.is_empty() {
+            let peer_rows = client.query(
+                "SELECT conversation_id, MIN(user_id) AS peer_user_id \
+                 FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = ANY($5::text[]) \
+                   AND user_id <> $6 AND state = 'joined' \
+                 GROUP BY conversation_id",
+                &[
+                    &user.app.tenant_id,
+                    &user.app.organization_id,
+                    &user.app.application_id,
+                    &user.app.environment,
+                    &direct_ids,
+                    &user.user_id,
+                ],
+            )?;
+            for peer_row in &peer_rows {
+                peer_by_conversation.insert(
+                    peer_row.get("conversation_id"),
+                    peer_row.get("peer_user_id"),
+                );
+            }
+        }
+        let mut items = Vec::with_capacity(page_rows.len());
+        for row in page_rows {
+            let conversation_id: String = row.get("conversation_id");
+            let peer_user_id = peer_by_conversation.get(&conversation_id).cloned();
+            items.push(conversation_from_joined_row(row, peer_user_id));
         }
         let next_cursor = if has_more {
             items
@@ -632,11 +634,13 @@ impl CloudService {
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
         let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        // Locking the conversation row serializes membership-limit checks so
+        // concurrent join requests cannot both pass the maxMembers check.
         let (conversation_type, max_members): (String, i32) = tx
             .query_one(
                 "SELECT conversation_type, max_members FROM im_cloud_conversations \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5",
+                   AND environment = $4 AND conversation_id = $5 FOR UPDATE",
                 &[
                     &actor.app.tenant_id,
                     &actor.app.organization_id,
@@ -670,44 +674,71 @@ impl CloudService {
                 ],
             )?
             .get(0);
-        let mut to_add = Vec::new();
+        // Resolve target existence/status and existing membership in two
+        // set-based reads inside the transaction. The previous implementation
+        // issued three statements per target plus a second pooled connection,
+        // which could starve the pool and scaled linearly with batch size.
+        let target_status_rows = tx.query(
+            "SELECT user_id, status FROM im_cloud_users \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = ANY($5::text[])",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &targets,
+            ],
+        )?;
+        let target_statuses: HashMap<String, String> = target_status_rows
+            .iter()
+            .map(|row| (row.get("user_id"), row.get("status")))
+            .collect();
         for target in &targets {
-            let target_user = self.get_user_ref(&actor.app, target)?;
-            if target_user.status != "active" {
-                return Err(CloudError::bad_request(format!(
-                    "application user {target} is not active"
-                )));
-            }
-            let state: Option<String> = tx
-                .query_opt(
-                    "SELECT state FROM im_cloud_conversation_members \
-                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                       AND environment = $4 AND conversation_id = $5 AND user_id = $6",
-                    &[
-                        &actor.app.tenant_id,
-                        &actor.app.organization_id,
-                        &actor.app.application_id,
-                        &actor.app.environment,
-                        &conversation_id,
-                        target,
-                    ],
-                )?
-                .map(|row| row.get(0));
-            if state.as_deref() != Some("joined") {
-                to_add.push(target.clone());
+            match target_statuses.get(target) {
+                None => return Err(CloudError::not_found("application user not found")),
+                Some(status) if status != "active" => {
+                    return Err(CloudError::bad_request(format!(
+                        "application user {target} is not active"
+                    )));
+                }
+                Some(_) => {}
             }
         }
+        let existing_rows = tx.query(
+            "SELECT user_id, state FROM im_cloud_conversation_members \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND user_id = ANY($6::text[])",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &targets,
+            ],
+        )?;
+        let joined_existing: HashSet<String> = existing_rows
+            .iter()
+            .filter(|row| row.get::<_, String>("state") == "joined")
+            .map(|row| row.get("user_id"))
+            .collect();
+        let to_add: Vec<String> = targets
+            .into_iter()
+            .filter(|target| !joined_existing.contains(target))
+            .collect();
         if current_joined + to_add.len() as i64 > i64::from(max_members) {
             return Err(CloudError::conflict(
                 "adding these members would exceed the conversation member limit",
             ));
         }
-        for target in &to_add {
+        if !to_add.is_empty() {
             tx.execute(
                 "INSERT INTO im_cloud_conversation_members \
                  (tenant_id, organization_id, application_id, environment, conversation_id, \
                   user_id, role, state, invited_by, joined_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, 'member', 'joined', $7, NOW()) \
+                 SELECT $1, $2, $3, $4, $5, added.user_id, 'member', 'joined', $7, NOW() \
+                 FROM unnest($6::text[]) AS added(user_id) \
                  ON CONFLICT (tenant_id, organization_id, application_id, environment, \
                               conversation_id, user_id) \
                  DO UPDATE SET state = 'joined', role = 'member', invited_by = EXCLUDED.invited_by, \
@@ -718,27 +749,29 @@ impl CloudService {
                     &actor.app.application_id,
                     &actor.app.environment,
                     &conversation_id,
-                    target,
+                    &to_add,
                     &actor.user_id,
                 ],
             )?;
             tx.execute(
                 "INSERT INTO im_cloud_read_cursors \
                  (tenant_id, organization_id, application_id, environment, conversation_id, \
-                  user_id) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+                  user_id) \
+                 SELECT $1, $2, $3, $4, $5, added.user_id \
+                 FROM unnest($6::text[]) AS added(user_id) ON CONFLICT DO NOTHING",
                 &[
                     &actor.app.tenant_id,
                     &actor.app.organization_id,
                     &actor.app.application_id,
                     &actor.app.environment,
                     &conversation_id,
-                    target,
+                    &to_add,
                 ],
             )?;
-            append_user_event(
+            append_user_events(
                 &mut tx,
                 &actor.app,
-                target,
+                &to_add,
                 "conversation.member_joined",
                 Some(&conversation_id),
                 None,
@@ -1479,10 +1512,12 @@ impl CloudService {
         let rows = if let Some(after_seq) = after_seq {
             client.query(
                 &format!(
-                    "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
-                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                       AND environment = $4 AND conversation_id = $5 AND message_seq > $6 \
-                     ORDER BY message_seq ASC LIMIT $7"
+                    "SELECT {DETAIL_MESSAGE_COLUMNS} FROM im_cloud_messages AS m \
+                     {MESSAGE_DETAIL_JOIN} \
+                     WHERE m.tenant_id = $1 AND m.organization_id = $2 \
+                       AND m.application_id = $3 AND m.environment = $4 \
+                       AND m.conversation_id = $5 AND m.message_seq > $6 \
+                     ORDER BY m.message_seq ASC LIMIT $7"
                 ),
                 &[
                     &app.tenant_id,
@@ -1498,10 +1533,12 @@ impl CloudService {
             match before_seq {
                 Some(before_seq) => client.query(
                     &format!(
-                        "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
-                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                           AND environment = $4 AND conversation_id = $5 AND message_seq < $6 \
-                         ORDER BY message_seq DESC LIMIT $7"
+                        "SELECT {DETAIL_MESSAGE_COLUMNS} FROM im_cloud_messages AS m \
+                         {MESSAGE_DETAIL_JOIN} \
+                         WHERE m.tenant_id = $1 AND m.organization_id = $2 \
+                           AND m.application_id = $3 AND m.environment = $4 \
+                           AND m.conversation_id = $5 AND m.message_seq < $6 \
+                         ORDER BY m.message_seq DESC LIMIT $7"
                     ),
                     &[
                         &app.tenant_id,
@@ -1515,10 +1552,12 @@ impl CloudService {
                 )?,
                 None => client.query(
                     &format!(
-                        "SELECT {MESSAGE_COLUMNS} FROM im_cloud_messages \
-                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                           AND environment = $4 AND conversation_id = $5 \
-                         ORDER BY message_seq DESC LIMIT $6"
+                        "SELECT {DETAIL_MESSAGE_COLUMNS} FROM im_cloud_messages AS m \
+                         {MESSAGE_DETAIL_JOIN} \
+                         WHERE m.tenant_id = $1 AND m.organization_id = $2 \
+                           AND m.application_id = $3 AND m.environment = $4 \
+                           AND m.conversation_id = $5 \
+                         ORDER BY m.message_seq DESC LIMIT $6"
                     ),
                     &[
                         &app.tenant_id,
@@ -1811,14 +1850,18 @@ impl CloudService {
             )?
             .get(0);
         let effective_seq = requested_seq.min(last_seq);
-        let row = tx.query_one(
+        // Only advance when the cursor actually moves. Repeated mark-read calls
+        // at the same (or an older) sequence are common from multi-device
+        // clients and must not append duplicate sync events that every device
+        // would then page through.
+        let advanced = tx.query_opt(
             "INSERT INTO im_cloud_read_cursors \
              (tenant_id, organization_id, application_id, environment, conversation_id, user_id, \
               read_seq) VALUES ($1, $2, $3, $4, $5, $6, $7) \
              ON CONFLICT (tenant_id, organization_id, application_id, environment, \
                           conversation_id, user_id) \
-             DO UPDATE SET read_seq = GREATEST(im_cloud_read_cursors.read_seq, EXCLUDED.read_seq), \
-                 updated_at = NOW() \
+             DO UPDATE SET read_seq = EXCLUDED.read_seq, updated_at = NOW() \
+             WHERE im_cloud_read_cursors.read_seq < EXCLUDED.read_seq \
              RETURNING read_seq, updated_at",
             &[
                 &actor.app.tenant_id,
@@ -1830,17 +1873,41 @@ impl CloudService {
                 &effective_seq,
             ],
         )?;
-        append_user_event(
-            &mut tx,
-            &actor.app,
-            &actor.user_id,
-            "conversation.read",
-            Some(&conversation_id),
-            None,
-            &json!({"conversationId": conversation_id, "readSeq": row.get::<_, i64>(0).to_string()}),
-        )?;
-        let read_seq: i64 = row.get(0);
-        let updated_at: DateTime<Utc> = row.get(1);
+        let (read_seq, updated_at): (i64, DateTime<Utc>) = match advanced {
+            Some(row) => {
+                let read_seq: i64 = row.get(0);
+                let updated_at: DateTime<Utc> = row.get(1);
+                append_user_event(
+                    &mut tx,
+                    &actor.app,
+                    &actor.user_id,
+                    "conversation.read",
+                    Some(&conversation_id),
+                    None,
+                    &json!({
+                        "conversationId": conversation_id,
+                        "readSeq": read_seq.to_string(),
+                    }),
+                )?;
+                (read_seq, updated_at)
+            }
+            None => {
+                let row = tx.query_one(
+                    "SELECT read_seq, updated_at FROM im_cloud_read_cursors \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND conversation_id = $5 AND user_id = $6",
+                    &[
+                        &actor.app.tenant_id,
+                        &actor.app.organization_id,
+                        &actor.app.application_id,
+                        &actor.app.environment,
+                        &conversation_id,
+                        &actor.user_id,
+                    ],
+                )?;
+                (row.get(0), row.get(1))
+            }
+        };
         tx.commit()?;
         Ok(ReadCursorView {
             conversation_id,
@@ -1861,11 +1928,16 @@ impl CloudService {
         let limit = normalize_limit(limit, 100, 500)?;
         let mut client = self.connection()?;
         let rows = client.query(
-            "SELECT event_seq, event_type, conversation_id, message_id, payload_json, created_at \
-             FROM im_cloud_user_events \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND user_id = $5 AND event_seq > $6 \
-             ORDER BY event_seq ASC LIMIT $7",
+            "SELECT e.event_seq, e.event_type, e.conversation_id, e.message_id, \
+                    d.payload_json AS payload_json, e.created_at \
+             FROM im_cloud_user_events AS e \
+             INNER JOIN im_cloud_user_events_detail AS d \
+               ON d.tenant_id = e.tenant_id AND d.organization_id = e.organization_id \
+              AND d.application_id = e.application_id AND d.environment = e.environment \
+              AND d.user_id = e.user_id AND d.event_seq = e.event_seq \
+             WHERE e.tenant_id = $1 AND e.organization_id = $2 AND e.application_id = $3 \
+               AND e.environment = $4 AND e.user_id = $5 AND e.event_seq > $6 \
+             ORDER BY e.event_seq ASC LIMIT $7",
             &[
                 &user.app.tenant_id,
                 &user.app.organization_id,
@@ -1965,36 +2037,14 @@ fn member_from_row(row: &postgres::Row) -> ConversationMemberView {
 }
 
 fn conversation_from_joined_row(
-    client: &mut impl GenericClient,
-    app: &AppScope,
     row: &postgres::Row,
-    viewer_user_id: &str,
-) -> Result<ConversationView, CloudError> {
+    peer_user_id: Option<String>,
+) -> ConversationView {
     let conversation_type: String = row.get("conversation_type");
     let conversation_id: String = row.get("conversation_id");
-    let peer_user_id = if conversation_type == "direct" {
-        client
-            .query_opt(
-                "SELECT user_id FROM im_cloud_conversation_members \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5 AND user_id <> $6 \
-                   AND state = 'joined' ORDER BY user_id ASC LIMIT 1",
-                &[
-                    &app.tenant_id,
-                    &app.organization_id,
-                    &app.application_id,
-                    &app.environment,
-                    &conversation_id,
-                    &viewer_user_id,
-                ],
-            )?
-            .map(|row| row.get(0))
-    } else {
-        None
-    };
     let read_seq: i64 = row.get("read_seq");
     let last_message_seq: i64 = row.get("last_message_seq");
-    Ok(ConversationView {
+    ConversationView {
         conversation_id,
         conversation_type,
         name: row.get("name"),
@@ -2014,7 +2064,7 @@ fn conversation_from_joined_row(
         muted: row.get("muted"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
-    })
+    }
 }
 
 fn load_conversation_view(
@@ -2162,30 +2212,23 @@ fn append_user_event(
     message_id: Option<&str>,
     payload: &Value,
 ) -> Result<(), CloudError> {
-    let seq: i64 = client
-        .query_one(
-            "INSERT INTO im_cloud_user_event_counters \
-             (tenant_id, organization_id, application_id, environment, user_id, last_seq) \
-             VALUES ($1, $2, $3, $4, $5, 1) \
-             ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id) \
-             DO UPDATE SET last_seq = im_cloud_user_event_counters.last_seq + 1, \
-                 updated_at = NOW() \
-             RETURNING last_seq",
-            &[
-                &app.tenant_id,
-                &app.organization_id,
-                &app.application_id,
-                &app.environment,
-                &user_id,
-            ],
-        )?
-        .get(0);
+    // One statement allocates the per-user sequence, inserts the event row and
+    // dual-writes its payload detail row.
     client.execute(
-        "WITH inserted AS ( \
+        "WITH upserted AS ( \
+         INSERT INTO im_cloud_user_event_counters \
+         (tenant_id, organization_id, application_id, environment, user_id, last_seq) \
+         VALUES ($1, $2, $3, $4, $5, 1) \
+         ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id) \
+         DO UPDATE SET last_seq = im_cloud_user_event_counters.last_seq + 1, \
+             updated_at = NOW() \
+         RETURNING user_id, last_seq), \
+         inserted AS ( \
          INSERT INTO im_cloud_user_events \
          (tenant_id, organization_id, application_id, environment, user_id, event_seq, \
           event_type, conversation_id, message_id, payload_json) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
+         SELECT $1, $2, $3, $4, user_id, last_seq, $6::text, $7::text, $8::text, $9::jsonb \
+         FROM upserted \
          RETURNING tenant_id, organization_id, application_id, environment, user_id, \
            event_seq, payload_json, created_at) \
          INSERT INTO im_cloud_user_events_detail \
@@ -2200,7 +2243,6 @@ fn append_user_event(
             &app.application_id,
             &app.environment,
             &user_id,
-            &seq,
             &event_type,
             &conversation_id,
             &message_id,
@@ -2210,6 +2252,65 @@ fn append_user_event(
     Ok(())
 }
 
+/// Appends the same sync event for a bounded set of target users in one
+/// statement: a single counter upsert per user, one event insert and one
+/// payload detail insert. Statements are constant regardless of user count.
+fn append_user_events(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    user_ids: &[String],
+    event_type: &str,
+    conversation_id: Option<&str>,
+    message_id: Option<&str>,
+    payload: &Value,
+) -> Result<(), CloudError> {
+    if user_ids.is_empty() {
+        return Ok(());
+    }
+    let user_ids = user_ids.to_vec();
+    client.execute(
+        "WITH targets AS ( \
+         SELECT DISTINCT user_id FROM unnest($5::text[]) AS target(user_id)), \
+         upserted AS ( \
+         INSERT INTO im_cloud_user_event_counters \
+         (tenant_id, organization_id, application_id, environment, user_id, last_seq) \
+         SELECT $1, $2, $3, $4, user_id, 1 FROM targets \
+         ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id) \
+         DO UPDATE SET last_seq = im_cloud_user_event_counters.last_seq + 1, \
+             updated_at = NOW() \
+         RETURNING user_id, last_seq), \
+         inserted AS ( \
+         INSERT INTO im_cloud_user_events \
+         (tenant_id, organization_id, application_id, environment, user_id, event_seq, \
+          event_type, conversation_id, message_id, payload_json) \
+         SELECT $1, $2, $3, $4, user_id, last_seq, $6::text, $7::text, $8::text, $9::jsonb \
+         FROM upserted \
+         RETURNING tenant_id, organization_id, application_id, environment, user_id, \
+           event_seq, payload_json, created_at) \
+         INSERT INTO im_cloud_user_events_detail \
+         (tenant_id, organization_id, application_id, environment, user_id, event_seq, \
+          payload_json, created_at) \
+         SELECT tenant_id, organization_id, application_id, environment, user_id, \
+           event_seq, payload_json, created_at FROM inserted \
+         WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &user_ids,
+            &event_type,
+            &conversation_id,
+            &message_id,
+            payload,
+        ],
+    )?;
+    Ok(())
+}
+
+/// Appends a conversation event to every joined member with one set-based
+/// statement instead of two round trips per member (previously O(members)
+/// statements per message, which dominated group-message latency).
 fn append_conversation_event(
     client: &mut impl GenericClient,
     app: &AppScope,
@@ -2217,31 +2318,91 @@ fn append_conversation_event(
     event_type: &str,
     payload: &Value,
 ) -> Result<(), CloudError> {
-    let rows = client.query(
-        "SELECT user_id FROM im_cloud_conversation_members \
+    let message_id = payload.get("messageId").and_then(Value::as_str);
+    client.execute(
+        "WITH members AS ( \
+         SELECT user_id FROM im_cloud_conversation_members \
          WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-           AND environment = $4 AND conversation_id = $5 AND state = 'joined' \
-         ORDER BY user_id ASC",
+           AND environment = $4 AND conversation_id = $5 AND state = 'joined'), \
+         upserted AS ( \
+         INSERT INTO im_cloud_user_event_counters \
+         (tenant_id, organization_id, application_id, environment, user_id, last_seq) \
+         SELECT $1, $2, $3, $4, user_id, 1 FROM members \
+         ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id) \
+         DO UPDATE SET last_seq = im_cloud_user_event_counters.last_seq + 1, \
+             updated_at = NOW() \
+         RETURNING user_id, last_seq), \
+         inserted AS ( \
+         INSERT INTO im_cloud_user_events \
+         (tenant_id, organization_id, application_id, environment, user_id, event_seq, \
+          event_type, conversation_id, message_id, payload_json) \
+         SELECT $1, $2, $3, $4, user_id, last_seq, $6::text, $5, $7::text, $8::jsonb \
+         FROM upserted \
+         RETURNING tenant_id, organization_id, application_id, environment, user_id, \
+           event_seq, payload_json, created_at) \
+         INSERT INTO im_cloud_user_events_detail \
+         (tenant_id, organization_id, application_id, environment, user_id, event_seq, \
+          payload_json, created_at) \
+         SELECT tenant_id, organization_id, application_id, environment, user_id, \
+           event_seq, payload_json, created_at FROM inserted \
+         WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
         &[
             &app.tenant_id,
             &app.organization_id,
             &app.application_id,
             &app.environment,
             &conversation_id,
+            &event_type,
+            &message_id,
+            payload,
         ],
     )?;
-    let members: Vec<String> = rows.iter().map(|row| row.get(0)).collect();
-    for user_id in members {
-        append_user_event(
-            client,
-            app,
-            &user_id,
-            event_type,
-            Some(conversation_id),
-            payload.get("messageId").and_then(Value::as_str),
-            payload,
-        )?;
-    }
+    Ok(())
+}
+
+/// Re-opens/creates the two membership rows and read cursors of a direct
+/// conversation in two set-based statements instead of one pair per member.
+fn upsert_direct_members(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    conversation_id: &str,
+    user_ids: &[String],
+) -> Result<(), CloudError> {
+    let user_ids = user_ids.to_vec();
+    client.execute(
+        "INSERT INTO im_cloud_conversation_members \
+         (tenant_id, organization_id, application_id, environment, conversation_id, \
+          user_id, role, state, joined_at) \
+         SELECT $1, $2, $3, $4, $5, member.user_id, 'member', 'joined', NOW() \
+         FROM unnest($6::text[]) AS member(user_id) \
+         ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                      conversation_id, user_id) \
+         DO UPDATE SET state = 'joined', updated_at = NOW(), \
+             joined_at = COALESCE(im_cloud_conversation_members.joined_at, NOW())",
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &conversation_id,
+            &user_ids,
+        ],
+    )?;
+    client.execute(
+        "INSERT INTO im_cloud_read_cursors \
+         (tenant_id, organization_id, application_id, environment, conversation_id, user_id) \
+         SELECT $1, $2, $3, $4, $5, member.user_id \
+         FROM unnest($6::text[]) AS member(user_id) \
+         ON CONFLICT DO NOTHING",
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &conversation_id,
+            &user_ids,
+        ],
+    )?;
     Ok(())
 }
 

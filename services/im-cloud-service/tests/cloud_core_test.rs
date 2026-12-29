@@ -10,10 +10,11 @@ use std::sync::Once;
 
 use chrono::{Duration, Utc};
 use im_cloud_service::{
-    AdminScope, AppScope, CloudService, CreateApplicationRequest, CreateCredentialRequest,
-    CreateGroupConversationRequest, CreateUserRequest, IssueTokenRequest, MarkReadRequest,
-    SendMessageRequest, TransferOwnerRequest, UpdateApplicationRequest, UpdateConversationRequest,
-    UpdateMemberRequest, UpdateUserRequest, UserScope, VerifiedServerCredential,
+    AddMembersRequest, AdminScope, AppScope, CloudService, CreateApplicationRequest,
+    CreateCredentialRequest, CreateGroupConversationRequest, CreateUserRequest, IssueTokenRequest,
+    MarkReadRequest, SendMessageRequest, TransferOwnerRequest, UpdateApplicationRequest,
+    UpdateConversationRequest, UpdateMemberRequest, UpdateUserRequest, UserScope,
+    VerifiedServerCredential,
 };
 use serde_json::json;
 
@@ -567,7 +568,7 @@ fn group_membership_rules_and_role_enforcement() {
             .add_members_sync(
                 &member,
                 &group.conversation_id,
-                &im_cloud_service::AddMembersRequest {
+                &AddMembersRequest {
                     user_ids: vec!["outsider".to_owned()],
                 },
             )
@@ -591,7 +592,7 @@ fn group_membership_rules_and_role_enforcement() {
         .add_members_sync(
             &owner,
             &group.conversation_id,
-            &im_cloud_service::AddMembersRequest {
+            &AddMembersRequest {
                 user_ids: vec!["admin".to_owned()],
             },
         )
@@ -613,7 +614,7 @@ fn group_membership_rules_and_role_enforcement() {
         .add_members_sync(
             &admin_scope,
             &group.conversation_id,
-            &im_cloud_service::AddMembersRequest {
+            &AddMembersRequest {
                 user_ids: vec!["outsider".to_owned()],
             },
         )
@@ -852,4 +853,161 @@ fn user_updates_validation_and_list_cursor() {
         "tester",
     );
     assert!(expired.is_err());
+}
+
+#[test]
+fn large_group_batch_fanout_membership_and_inbox_hydration() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "scale");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "development");
+    let app = app_scope_from_credential(
+        &service
+            .verify_server_key_sync(&credential.secret)
+            .expect("verify"),
+    );
+    let member_ids: Vec<String> = (0..60).map(|index| format!("member-{index:03}")).collect();
+    for user_id in &member_ids {
+        create_user(&service, &app, user_id);
+    }
+    let owner = user_scope(&app, &member_ids[0]);
+
+    let group = service
+        .create_group_conversation_sync(
+            &owner,
+            &CreateGroupConversationRequest {
+                name: "Scale Group".to_owned(),
+                member_user_ids: member_ids[1..].to_vec(),
+                ..Default::default()
+            },
+            false,
+        )
+        .expect("large group creation");
+    assert_eq!(group.member_count, 60);
+    let members = service
+        .list_members_sync(&owner, &group.conversation_id, 100, None)
+        .expect("member list");
+    assert_eq!(members.items.len(), 60);
+
+    // Direct-conversation inbox hydration resolves peerUserId for the page in
+    // one batch query rather than one query per conversation.
+    let direct = service
+        .create_direct_conversation_sync(&owner, &member_ids[1])
+        .expect("direct conversation");
+    let owner_inbox = service
+        .list_conversations_sync(&owner, 30, None)
+        .expect("owner inbox");
+    let direct_view = owner_inbox
+        .items
+        .iter()
+        .find(|item| item.conversation_id == direct.conversation_id)
+        .expect("direct conversation in owner inbox");
+    assert_eq!(
+        direct_view.peer_user_id.as_deref(),
+        Some(member_ids[1].as_str())
+    );
+    let peer = user_scope(&app, &member_ids[1]);
+    let peer_inbox = service
+        .list_conversations_sync(&peer, 30, None)
+        .expect("peer inbox");
+    let peer_direct = peer_inbox
+        .items
+        .iter()
+        .find(|item| item.conversation_id == direct.conversation_id)
+        .expect("direct conversation in peer inbox");
+    assert_eq!(
+        peer_direct.peer_user_id.as_deref(),
+        Some(member_ids[0].as_str())
+    );
+
+    // One group message must append a complete sync event for every joined
+    // member through the set-based fan-out.
+    let message = service
+        .send_message_sync(
+            &app,
+            &group.conversation_id,
+            "user",
+            Some(&member_ids[0]),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "hello group"})),
+                client_msg_id: Some("scale-message-1".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("send group message");
+    for user_id in &member_ids {
+        let scope = user_scope(&app, user_id);
+        let events = service
+            .list_sync_events_sync(&scope, 0, 200)
+            .expect("sync events");
+        let created = events
+            .items
+            .iter()
+            .find(|event| event.message_id.as_deref() == Some(message.message_id.as_str()))
+            .expect("message.created event for every member");
+        assert_eq!(created.event_type, "message.created");
+        assert_eq!(created.payload["messageId"], json!(message.message_id));
+    }
+
+    // Batch membership addition validates and inserts all targets and emits
+    // one member_joined event for each newly added user.
+    let added_ids: Vec<String> = (0..20).map(|index| format!("added-{index:03}")).collect();
+    for user_id in &added_ids {
+        create_user(&service, &app, user_id);
+    }
+    let updated = service
+        .add_members_sync(
+            &owner,
+            &group.conversation_id,
+            &AddMembersRequest {
+                user_ids: added_ids.clone(),
+            },
+        )
+        .expect("batch add members");
+    assert_eq!(updated.member_count, 80);
+    for user_id in &added_ids {
+        let scope = user_scope(&app, user_id);
+        let events = service
+            .list_sync_events_sync(&scope, 0, 200)
+            .expect("added member events");
+        assert!(events.items.iter().any(|event| {
+            event.event_type == "conversation.member_joined"
+                && event.conversation_id.as_deref() == Some(group.conversation_id.as_str())
+        }));
+    }
+
+    // Repeating mark-read at the same sequence is a no-op and must not append
+    // duplicate conversation.read sync events.
+    let reader = user_scope(&app, &member_ids[1]);
+    service
+        .mark_read_sync(
+            &reader,
+            &group.conversation_id,
+            &MarkReadRequest {
+                read_seq: message.message_seq.clone(),
+            },
+        )
+        .expect("mark read");
+    let after_first = service
+        .list_sync_events_sync(&reader, 0, 200)
+        .expect("events after first mark read");
+    service
+        .mark_read_sync(
+            &reader,
+            &group.conversation_id,
+            &MarkReadRequest {
+                read_seq: message.message_seq.clone(),
+            },
+        )
+        .expect("repeat mark read");
+    let after_second = service
+        .list_sync_events_sync(&reader, 0, 200)
+        .expect("events after repeated mark read");
+    assert_eq!(
+        after_first.items.len(),
+        after_second.items.len(),
+        "repeated mark-read at an unchanged cursor must not emit another event"
+    );
 }

@@ -67,11 +67,11 @@ The module uses `baseline-plus-migrations`:
    payload detail expand/backfill, the audit record payload detail expand/backfill, and the
    IM Cloud usage and audit metadata payload detail expand/backfill.
 3. Baseline plus migrations is the complete 93-table IM contract and has reached migration
-   version `0046` (including outbox/notification claim queue indexes, remaining
+   version `0047` (including outbox/notification claim queue indexes, remaining
    normalized JSONB payload budgets, redundant cloud message and primary-key mounting
    index cleanup, the active conversation inbox index, channel access-rule index
-   deduplication, removal of the unused subscriptions_json GIN index, and IM Cloud usage
-   and audit metadata detail tables).
+   deduplication, removal of the unused subscriptions_json GIN index, IM Cloud usage
+   and audit metadata detail tables, and the period-first cloud usage summary index).
 4. `lifecycle.autoMigrate` defaults to `false`; deployment runs an explicit, elected migration
    step before application traffic.
 

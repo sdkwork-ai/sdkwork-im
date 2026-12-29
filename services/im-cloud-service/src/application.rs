@@ -1,5 +1,7 @@
 //! Application registry, environments, and application credentials.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use postgres::GenericClient;
 use serde_json::Value;
@@ -139,10 +141,45 @@ impl CloudService {
             )?,
         };
         let has_more = rows.len() as i64 > limit;
-        let mut applications = Vec::with_capacity(rows.len());
-        for row in rows.iter().take(limit as usize) {
+        let page_rows: Vec<&postgres::Row> = rows.iter().take(limit as usize).collect();
+        // Batch-load environments for the whole application page in one query
+        // so list latency does not grow with page size (was one query per app).
+        let application_ids: Vec<String> = page_rows
+            .iter()
+            .map(|row| row.get("application_id"))
+            .collect();
+        let environments_by_application: HashMap<String, Vec<EnvironmentView>> =
+            if application_ids.is_empty() {
+                HashMap::new()
+            } else {
+                let environment_rows = client.query(
+                    &format!(
+                        "SELECT application_id, {ENVIRONMENT_COLUMNS} \
+                         FROM im_cloud_application_environments \
+                         WHERE tenant_id = $1 AND organization_id = $2 \
+                           AND application_id = ANY($3::text[]) \
+                         ORDER BY application_id ASC, CASE environment \
+                           WHEN 'development' THEN 1 WHEN 'test' THEN 2 ELSE 3 END"
+                    ),
+                    &[&admin.tenant_id, &admin.organization_id, &application_ids],
+                )?;
+                let mut grouped: HashMap<String, Vec<EnvironmentView>> = HashMap::new();
+                for row in &environment_rows {
+                    let application_id: String = row.get("application_id");
+                    grouped
+                        .entry(application_id)
+                        .or_default()
+                        .push(environment_from_row(row));
+                }
+                grouped
+            };
+        let mut applications = Vec::with_capacity(page_rows.len());
+        for row in page_rows {
             let mut view = application_from_row(row);
-            view.environments = load_environments(&mut *client, admin, &view.application_id)?;
+            view.environments = environments_by_application
+                .get(&view.application_id)
+                .cloned()
+                .unwrap_or_default();
             applications.push(view);
         }
         let next_cursor = if has_more {

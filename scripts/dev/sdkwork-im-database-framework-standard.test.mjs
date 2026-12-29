@@ -880,5 +880,19 @@ for (const [version, table] of [
     `${version} rollback must drop only ${table}`,
   );
 }
+assert.ok(
+  !cloudUsageAuditDetailBaseline.includes('idx_im_cloud_usage_records_metric'),
+  'IM Cloud usage facts must not keep the metric-first historical scan index',
+);
+assert.match(
+  cloudUsageAuditDetailBaseline,
+  /CREATE INDEX IF NOT EXISTS idx_im_cloud_usage_records_summary\s+ON im_cloud_usage_records\s+\(tenant_id, organization_id, application_id, environment, period, metric\)\s+INCLUDE \(quantity\);/u,
+  'IM Cloud usage facts must define the period-first covering summary index',
+);
+assert.ok(
+  read('database/migrations/postgres/0047_im_cloud_usage_summary_index.up.sql')
+    .includes('CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_im_cloud_usage_records_summary'),
+  'IM Cloud usage summary index migration must build concurrently',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');
