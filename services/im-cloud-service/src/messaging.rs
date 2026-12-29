@@ -62,24 +62,46 @@ impl CloudService {
         peer_user_id: &str,
     ) -> Result<ConversationView, CloudError> {
         validate_user_scope(user)?;
-        let peer = self.get_user_ref(&user.app, peer_user_id)?;
-        if peer.status != "active" {
-            return Err(CloudError::forbidden("the peer application user is not active"));
-        }
-        if peer.user_id == user.user_id {
-            return Err(CloudError::bad_request(
-                "a direct conversation requires two different users",
-            ));
-        }
-        let (first, second) = if user.user_id <= peer.user_id {
-            (user.user_id.as_str(), peer.user_id.as_str())
+        let peer_user_id = normalize_user_id(peer_user_id)?;
+        let (first, second) = if user.user_id <= peer_user_id {
+            (user.user_id.as_str(), peer_user_id.as_str())
         } else {
-            (peer.user_id.as_str(), user.user_id.as_str())
+            (peer_user_id.as_str(), user.user_id.as_str())
         };
         let direct_key = sha256_hash(format!("{first}\u{1f}{second}").as_bytes());
         let app = &user.app;
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
+        // Validate the peer inside the same transaction/connection so the
+        // direct-chat open path does not acquire a second pooled connection.
+        let peer_status: Option<String> = tx
+            .query_opt(
+                "SELECT status FROM im_cloud_users \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND user_id = $5",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &peer_user_id,
+                ],
+            )?
+            .map(|row| row.get(0));
+        match peer_status.as_deref() {
+            None => return Err(CloudError::not_found("application user not found")),
+            Some("active") => {}
+            Some(_) => {
+                return Err(CloudError::forbidden(
+                    "the peer application user is not active",
+                ));
+            }
+        }
+        if peer_user_id == user.user_id {
+            return Err(CloudError::bad_request(
+                "a direct conversation requires two different users",
+            ));
+        }
         let existing: Option<(String, String)> = tx
             .query_opt(
                 "SELECT conversation_id, status FROM im_cloud_conversations \
@@ -105,7 +127,7 @@ impl CloudService {
                     &mut tx,
                     app,
                     &conversation_id,
-                    &[user.user_id.clone(), peer.user_id.clone()],
+                    &[user.user_id.clone(), peer_user_id.clone()],
                 )?;
                 tx.execute(
                     "UPDATE im_cloud_conversations SET member_count = 2, updated_at = NOW() \
@@ -164,13 +186,20 @@ impl CloudService {
                     &mut tx,
                     app,
                     &conversation_id,
-                    &[user.user_id.clone(), peer.user_id.clone()],
+                    &[user.user_id.clone(), peer_user_id.clone()],
                 )?;
                 conversation_id
             }
         };
+        let view = load_conversation_view(
+            &mut tx,
+            app,
+            &conversation_id,
+            Some(&user.user_id),
+        )?
+        .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         tx.commit()?;
-        self.get_conversation_sync(user, &conversation_id)
+        Ok(view)
     }
 
     pub fn create_group_conversation_sync(
@@ -339,9 +368,15 @@ impl CloudService {
                 &members,
             ],
         )?;
+        let view = load_conversation_view(
+            &mut tx,
+            app,
+            &conversation_id,
+            Some(&owner_user_id),
+        )?
+        .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         tx.commit()?;
-        let viewer = UserScope::new(creator.app.clone(), owner_user_id);
-        self.get_conversation_sync(&viewer, &conversation_id)
+        Ok(view)
     }
 
     pub fn get_conversation_sync(
@@ -2084,15 +2119,6 @@ impl CloudService {
         let mut client = self.connection()?;
         load_conversation_view(&mut *client, app, &conversation_id, None)?
             .ok_or_else(|| CloudError::not_found("conversation not found"))
-    }
-
-    fn get_user_ref(
-        &self,
-        app: &AppScope,
-        user_id: &str,
-    ) -> Result<crate::model::AppUserView, CloudError> {
-        let user_id = normalize_user_id(user_id)?;
-        self.get_user_sync(app, &user_id)
     }
 }
 

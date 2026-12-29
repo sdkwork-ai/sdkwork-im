@@ -128,6 +128,11 @@ upsert and detail-table inserts.
   membership when the page is empty, removing a separate membership query from
   every successful history read while preserving the forbidden error for
   non-members and empty pages for members.
+- `create_direct_conversation_sync` validates the peer inside the creation
+  transaction and both direct/group creation load their response view inside
+  the same transaction before commit, collapsing three/pooled connection
+  acquisitions into one and removing the post-commit view query; the obsolete
+  `get_user_ref` helper was removed.
 
 ### 2.3 Usage summary covering index
 
