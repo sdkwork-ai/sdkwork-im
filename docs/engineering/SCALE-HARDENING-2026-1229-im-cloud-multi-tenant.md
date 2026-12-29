@@ -1,0 +1,200 @@
+# IM Cloud Multi-Tenant Scale Hardening (2026-12-29)
+
+Status: evidence
+Owner: `im-platform`
+Scope: IM Cloud data plane (`im-cloud-service`), IM database lifecycle,
+session-gateway presence runtime, and multi-tenant cloud deployment design.
+
+## 1. Audit Summary
+
+The regression pass reviewed the cloud data plane against the repository
+standards (`DATABASE_SPEC.md`, `API_SPEC.md`, `LIST_QUERY_SPEC.md`,
+`MULTI_TENANT_SPEC.md`, `SECURITY_SPEC.md`, `PERFORMANCE_SPEC.md`) and the
+cloud contract in
+[ADR-20261217](../architecture/decisions/ADR-20261217-im-cloud-application-scope.md).
+
+Findings that were fixed in this pass:
+
+1. Group message fan-out executed `2 * N` SQL statements per message (one
+   sequence upsert and one event insert per joined member). A 500-member group
+   therefore issued about 1,000 round trips inside one transaction.
+2. Group creation and batch member addition issued per-member validation reads,
+   per-member membership/read-cursor inserts, and per-member event writes.
+   `add_members_sync` additionally checked out a second pooled connection while
+   the transaction connection was held, which could exhaust a small pool under
+   concurrency.
+3. Direct and group conversation creation, and direct inbox listing, used
+   per-row queries for members and direct-chat peer hydration.
+4. Application listing loaded environments with one query per application.
+5. Repeated `mark_read` calls at the same sequence appended duplicate
+   `conversation.read` sync events, amplifying per-user event logs for
+   multi-device clients.
+6. The cloud usage summary index was metric-first, forcing a monthly summary to
+   scan every historical metric row for the scope.
+7. The session-gateway presence runtime cache kept every principal/device
+   entry for the life of the process even though presence state is fully
+   reconstructible from the durable `PresenceStateStore`.
+
+## 2. Database And Query Changes
+
+### 2.1 Constant-statement cloud write paths
+
+`services/im-cloud-service/src/messaging.rs`:
+
+- `append_conversation_event` is now a single data-modifying CTE that selects
+  joined members, increments their per-user event counters, inserts
+  `im_cloud_user_events`, and dual-writes `im_cloud_user_events_detail`.
+- `append_user_events` batches the same fan-out for an explicit user-id array
+  using `unnest($ids::text[])`.
+- `append_user_event` allocates the sequence, inserts the event, and inserts
+  its detail row in one statement.
+- `create_group_conversation_sync` validates all requested users in one
+  `user_id = ANY($ids)` query and inserts members/read cursors with set-based
+  `INSERT ... SELECT ... FROM unnest(...)` statements.
+- `add_members_sync` locks the conversation row (`FOR UPDATE`) for the
+  max-members check, validates users and reads existing memberships in two
+  set-based reads inside the same transaction (no second pooled connection),
+  batch-inserts members/read cursors, and emits joined events through the
+  batched fan-out helper.
+- `create_direct_conversation_sync` uses `upsert_direct_members` for both the
+  existing and new conversation paths.
+- `list_conversations_sync` batch-hydrates `peerUserId` for the direct
+  conversations on the page with one grouped `ANY($ids)` query.
+- `list_messages_inner_sync` and `list_sync_events_sync` read payloads from the
+  scoped detail tables, matching the single-message read path and keeping the
+  hot rows slim.
+- `mark_read_sync` only advances the cursor when the new sequence is greater
+  than the stored cursor; an unchanged or older sequence returns the current
+  cursor without appending another sync event.
+
+`services/im-cloud-service/src/application.rs`:
+
+- `list_applications_sync` loads all environments for the page in one query and
+  groups them by application id.
+
+Statement complexity per request:
+
+| Operation | Before | After |
+| --- | --- | --- |
+| Send message to an N-member group | O(N) (about 2N + 8) | O(1) (9 statements including commit read-back) |
+| Create group with N members | O(N) validation + 2N inserts | O(1) (5 statements) |
+| Add N members | 3N + 2 (plus nested pool checkout) | O(1) (about 10 statements) |
+| List conversation page of M chats | 1 + M (direct peer queries) | 2 |
+| List application page of M apps | 1 + M | 2 |
+| Mark read unchanged cursor | 5 + 1 event | no cursor write and no event |
+
+All statements keep the full `(tenant_id, organization_id, application_id,
+environment)` predicate on every table and CTE, including the event counter
+upsert and detail-table inserts.
+
+### 2.2 Usage summary covering index
+
+`database/migrations/postgres/0047_im_cloud_usage_summary_index.up.sql`
+replaces `idx_im_cloud_usage_records_metric` with
+`idx_im_cloud_usage_records_summary` on
+`(tenant_id, organization_id, application_id, environment, period, metric)
+INCLUDE (quantity)`. The monthly usage summary filters by scope and period and
+aggregates `SUM(quantity)` by metric, so the new index supports a bounded
+index-only scan while the old index left `period` behind `metric`.
+
+The baseline snapshot, `database/README.md`, the migration contract test
+`tests/contract/0047_im_cloud_usage_summary_index-indexes.contract.test.mjs`,
+and the database framework standard test were updated consistently. The
+migration is reversible and uses concurrent index operations outside a
+transaction.
+
+## 3. Memory Design
+
+- IM Cloud payload-bearing rows already keep bounded JSONB payloads and
+  dual-write 1:1 detail rows; the list/read paths were aligned to the detail
+  tables in this pass.
+- `session-gateway` realtime state already bounds rebuildable per-route maps
+  (`REALTIME_CLIENT_ROUTE_MAPS_MAX_ENTRIES`) and drops route state on
+  disconnect.
+- `PresenceRuntime` previously retained entries for every principal/device
+  observed by the process. It now enforces
+  `SDKWORK_IM_PRESENCE_CACHE_MAX_ENTRIES` (default `100000`, minimum `16`) and
+  a scope cap. Eviction prefers offline entries and oldest `last_seen_at`
+  first, drops touched scopes from `restored_principals`, and re-hydrates the
+  complete scope from `PresenceStateStore` on the next access. Maintenance is
+  throttled (`PRESENCE_RUNTIME_CACHE_MAINTENANCE_INTERVAL = 64`) so the steady
+  state path stays O(1).
+- Every cache in this path remains disposable: durable presence state is the
+  source of record and correctness never depends on cache residency.
+
+## 4. Multi-Tenancy
+
+- The cloud isolation hierarchy remains
+  `tenant -> organization -> application -> environment`. Cloud tables keep all
+  four scope columns in primary keys, unique constraints, and hot-path indexes;
+  every query in the changed paths binds all four values from a validated
+  `AppScope` or `UserScope`.
+- Missing scope fields fail closed in `validate_admin_scope`,
+  `validate_app_scope`, and `validate_user_scope`; no query widens when a scope
+  value is absent.
+- The batch CTEs use `unnest` / `SELECT ... FROM members` filtered by the full
+  scope, so batching does not relax isolation.
+- `node ../sdkwork-specs/tools/check-tenant-isolation-sql.mjs --root .` passes
+  with zero findings after the change.
+
+## 5. Distributed And Multi-Process Deployment Design
+
+The cloud profile keeps PostgreSQL as the single durable authority and Redis as
+the cross-node coordination/cache layer:
+
+- **Stateless HTTP replicas**: IM Cloud Open API and Backend API handlers share
+  the process-installed PostgreSQL pool (`sdkwork_im_database_pool`) and carry
+  no per-connection state; any replica can serve any request.
+- **Realtime session nodes**: `session-gateway` processes register a unique
+  node id (`SDKWORK_IM_REALTIME_NODE_ID`), publish route bindings in the shared
+  route store, and use the Redis cluster bus (`cluster:route:{node_id}`) to
+  forward scope events to the node that owns the device route. A publish with
+  no live subscriber fails and the caller falls back to the durable per-device
+  event pull path, so node loss does not lose messages.
+- **Ordered writes per conversation**: `message_seq` is allocated under a row
+  lock on the scoped conversation counter, which serializes writers for one
+  conversation across replicas while unrelated conversations proceed in
+  parallel.
+- **Sync fan-out durability**: per-user sync events and their payload detail
+  rows are written in the same transaction as the message and its conversation
+  summary; clients catch up by `event_seq > since` per user, independent of
+  which gateway node handled earlier requests.
+- **Graceful drain/rebalance**: route drain and reconnect use the existing
+  disconnect fences and route directory; the presence cache change performs no
+  I/O while holding its mutex, so it cannot block gateway shutdown or heartbeat
+  paths.
+- **Capacity guidance**: keep per-process database connections bounded by the
+  shared pool configuration, size Redis `cluster:route:*` subscriptions per
+  active node, and treat the presence cache limit as a per-process memory
+  budget. Multi-node deployments must set distinct `SDKWORK_IAM_ID_NODE_ID` /
+  snowflake node ids and the cluster bus secret.
+
+## 6. Verification Evidence
+
+Executed on 2026-12-29:
+
+- `cargo check -p im-cloud-service --tests` (isolated offline workspace against
+  the same sources): passed.
+- `cargo test -p im-cloud-service --test cloud_core_test` against PostgreSQL
+  with the cloud migrations applied to an isolated schema: 7 passed, 0 failed,
+  including the new
+  `large_group_batch_fanout_membership_and_inbox_hydration` test covering a
+  60-member group message fan-out, 20-member batch add, direct inbox peer
+  hydration, and repeated mark-read event suppression.
+- Presence tests (`presence.rs` module tests in an isolated harness):
+  8 passed, 0 failed, including the new bounded-cache/rehydration test.
+- `node tests/contract/0047_im_cloud_usage_summary_index-indexes.contract.test.mjs`:
+  passed.
+- `node scripts/dev/sdkwork-im-database-framework-standard.test.mjs`: passed.
+- `node ../sdkwork-specs/tools/check-tenant-isolation-sql.mjs --root .`: passed
+  (`tenant isolation SQL standard ok (1 root(s) scanned)`).
+
+## 7. Follow-Up Roadmap (Not Required For This Change)
+
+- Evaluate declarative partitioning for the highest-volume log tables
+  (`im_cloud_user_events`, `im_cloud_usage_records`, audit) by time once
+  retention windows are fixed.
+- Add a per-tenant quota/rate-limit policy backed by Redis for cross-replica
+  admission control at extreme fan-out.
+- Add SQL-level statement-count assertions (or integration plan checks) for the
+  hot cloud paths in a dedicated performance environment.
