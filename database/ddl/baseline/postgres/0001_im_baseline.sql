@@ -2283,8 +2283,8 @@ CREATE INDEX IF NOT EXISTS idx_im_invitations_invitee
     ON im_invitations (tenant_id, organization_id, invitee_user_id, status, created_at DESC)
     WHERE invitee_user_id IS NOT NULL;
 
-CREATE INDEX IF NOT EXISTS idx_im_invitations_target
-    ON im_invitations (tenant_id, organization_id, target_type, target_id, status);
+CREATE INDEX IF NOT EXISTS idx_im_invitations_target_page
+    ON im_invitations (tenant_id, organization_id, target_type, target_id, created_at DESC, invitation_id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_im_invitations_retention_until
     ON im_invitations (tenant_id, organization_id, retention_until)
