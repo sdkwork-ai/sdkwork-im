@@ -5,7 +5,7 @@
 //! console operations.
 
 use chrono::{Duration, Utc};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::application::{
     normalize_limit, normalize_name, normalize_object, normalize_optional_text,
@@ -222,7 +222,8 @@ impl CloudService {
         let tags_json = serde_json::json!(tags);
 
         let mut client = self.connection()?;
-        client.execute(
+        let mut tx = client.transaction()?;
+        tx.execute(
             "WITH updated AS ( \
              UPDATE im_cloud_users \
              SET nickname = $6, avatar_url = $7, gender = $8, profile_json = $9, \
@@ -258,6 +259,19 @@ impl CloudService {
                 &status,
             ],
         )?;
+        // Profile/status changes are observable through the per-user sync log
+        // so multi-device clients can refresh cached user identity without
+        // requiring a full user-list rescan.
+        crate::messaging::append_user_event(
+            &mut tx,
+            app,
+            &user_id,
+            "user.updated",
+            None,
+            None,
+            &json!({"userId": user_id}),
+        )?;
+        tx.commit()?;
         self.get_user_sync(app, &user_id)
     }
 

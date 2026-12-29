@@ -141,6 +141,14 @@ upsert and detail-table inserts.
   conversation members: `pageInfo.nextCursor` is now encoded with the same
   `IdCursor` format the decoders accept, instead of returning a raw id that the
   next request rejected.
+- `update_user_sync` now appends a per-user `user.updated` sync event in the
+  same transaction as the profile/status update so multi-device clients can
+  refresh cached user identity through `cloudClient.sync` / `me`. The
+  TypeScript SDK adds explicit credential modes (`createSdkworkIamClient`,
+  `CloudServerClient` with `imsk_` keys, `CloudAppUserClient` with `imut_`
+  tokens and `syncProfile`) and exposes the generated `cloud` API on
+  `ImSdkClient`; all nine generated language transports are covered by the
+  cloud SDK parity gate.
 
 ### 2.3 Usage summary covering index
 
@@ -244,8 +252,14 @@ Executed on 2026-12-29:
   encode/decode, scope validation, and canonical error-to-HTTP status mapping.
   The integration suite also covers device listing/revocation, token issuance
   validation, preferences partial updates, message input bounds, read-cursor
-  clamping/no-regression, usage summary period validation, and server-side
-  conversation lookup.
+  clamping/no-regression, usage summary period validation, server-side
+  conversation lookup, and `user.updated` sync event emission.
+- TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
+  (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
+  user update/token issuance headers and routes, `imut_` dual-header client
+  auth, and `syncProfile` `user.updated` refresh behavior.
+- Cross-language SDK parity: `node sdks/test/cloud-sdk-parity.test.mjs` passes
+  for all nine generated language transports.
 - Presence tests (`presence.rs` module tests in an isolated harness):
   8 passed, 0 failed, including the new bounded-cache/rehydration test.
 - `node tests/contract/0047_im_cloud_usage_summary_index-indexes.contract.test.mjs`:

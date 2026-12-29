@@ -2361,7 +2361,7 @@ fn sync_member_count(
     Ok(())
 }
 
-fn append_user_event(
+pub(crate) fn append_user_event(
     client: &mut impl GenericClient,
     app: &AppScope,
     user_id: &str,

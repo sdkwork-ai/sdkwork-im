@@ -1909,6 +1909,17 @@ fn validation_devices_usage_and_mark_read_bounds() {
             },
         )
         .expect("disable bob");
+    let bob_events = service
+        .list_sync_events_sync(&bob, 0, 50)
+        .expect("bob sync events");
+    assert!(
+        bob_events
+            .items
+            .iter()
+            .any(|event| event.event_type == "user.updated"
+                && event.payload["userId"] == json!("bob")),
+        "profile update must append a user.updated sync event"
+    );
     let disabled_users = service
         .list_users_sync(&app, 10, None, Some("disabled"))
         .expect("disabled users");

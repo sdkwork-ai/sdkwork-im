@@ -98,6 +98,16 @@ families:
 - It does not replace `sdkwork-im-sdk`, `sdkwork-im-app-sdk`, or `sdkwork-im-backend-sdk`; browser
   and app UI packages continue to use those HTTP SDKs unless gRPC-Web is explicitly approved.
 
+## IM Cloud Multi-Tenant SDK Surface
+
+All nine generated language transports include the IM Cloud server/application-user
+operations from the `sdkwork-im-sdk` authority OpenAPI; the TypeScript consumer
+package adds authored `CloudServerClient` (`imsk_` server key) and
+`CloudAppUserClient` (`imut_` application user token + `syncProfile` for
+`user.updated` events) facades, and `createSdkworkIamClient` for the IAM
+dual-token mode. See `../docs/guides/im-cloud-sdk-integration.md` and the
+cross-language parity check `node sdks/test/cloud-sdk-parity.test.mjs`.
+
 ## API Boundary Rules
 
 Every API must map to exactly one SDK family:

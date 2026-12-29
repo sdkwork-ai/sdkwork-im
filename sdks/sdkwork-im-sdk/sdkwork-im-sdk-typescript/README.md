@@ -7,6 +7,27 @@ transport is consumed through the local `generated/server-openapi` boundary, who
 transport id is `sdkwork-im-sdk-generated-typescript`; applications import only `@sdkwork/im-sdk`.
 Realtime websocket behavior and semantic convenience modules live in `src/`.
 
+## Identity Modes
+
+The package supports two credential models without mixing them:
+
+- **SDKWork IAM mode**: `createSdkworkIamClient({ baseUrl, authToken, accessToken })`
+  uses the verified IAM dual-token pair for `/im/v3/api/chat/**` and the
+  IAM-backed realtime transports. `ImSdkClient` also exposes the generated
+  `cloud` API namespace.
+- **IM Cloud application-owned users**: `CloudServerClient` uses an
+  application server key (`imsk_...`) for server-side user/token/message/usage
+  management; `CloudAppUserClient` uses an application user token (`imut_...`)
+  in both `Authorization` and `Access-Token` for client messaging, sync, and
+  device/session management. No SDKWork account is required for end users.
+
+`CloudServerClient.updateUserProfile(...)` emits a `user.updated` per-user sync
+event; `CloudAppUserClient.syncProfile({ since })` pulls sync events, detects
+that event, and refreshes the authoritative profile through `me.retrieve()`.
+See `docs/guides/im-cloud-sdk-integration.md` for full examples, and
+`node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
+for the contract test.
+
 ## Realtime Websocket
 
 `ImSdkClient.connect()` opens `/im/v3/api/realtime/ws` through the authored

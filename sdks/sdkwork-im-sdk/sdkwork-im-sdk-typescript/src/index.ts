@@ -16,6 +16,7 @@ export type {
 } from './openapi-compat-types.js';
 export { SdkworkImClient as GeneratedSdkworkImClient } from '../generated/server-openapi/dist/index.js';
 export * from './calls-module.js';
+export * from './cloud-module.js';
 export * from './conversations-module.js';
 export * from './messages-module.js';
 export * from './rooms-module.js';

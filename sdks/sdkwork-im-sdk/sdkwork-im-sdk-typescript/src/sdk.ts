@@ -1,4 +1,5 @@
 import { SdkworkImClient as GeneratedSdkworkImClient } from '../generated/server-openapi/dist/index.js';
+import type { CloudApi } from '../generated/server-openapi/dist/index.js';
 import type {
   EditMessageRequest,
   FavoriteMessageRequest,
@@ -236,6 +237,7 @@ function assertCredentialMode(options: ImSdkClientOptions): void {
 export class ImSdkClient {
   readonly chat: ImTransportClientLike['chat'];
   readonly presence: ImTransportClientLike['presence'];
+  readonly cloud: CloudApi;
   readonly calls: ImCallsModule;
   readonly conversations: ImConversationsModule;
   readonly messages: ImMessagesModule;
@@ -253,6 +255,7 @@ export class ImSdkClient {
     this.transportClient = generatedClient as unknown as ImTransportClientLike;
     this.chat = this.transportClient.chat;
     this.presence = this.transportClient.presence;
+    this.cloud = generatedClient.cloud;
     this.social = composeSocialSurface(generatedClient.social);
     this.messages = new ImMessagesModule(this.transportClient);
     this.conversations = new ImConversationsModule(this.transportClient);
