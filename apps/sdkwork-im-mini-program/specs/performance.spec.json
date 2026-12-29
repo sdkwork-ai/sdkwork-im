@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../sdkwork-specs/schemas/sdkwork.performance.spec.schema.v1.json",
+  "schemaVersion": 1,
+  "applicationCode": "sdkwork-im-mini-program",
+  "entries": [
+    {
+      "id": "mini-program-root-package",
+      "architecture": "mini-program",
+      "kind": "mini-program-package",
+      "pageClass": "mini-program",
+      "runtimeTargets": [
+        "mini-program"
+      ],
+      "budget": {
+        "rootPackageBytesMax": 1572864,
+        "subpackageBytesMax": 1572864,
+        "firstInteractiveMsP75": 2000,
+        "routeTransitionMs": 300,
+        "jankFrameRatioPercent": 5
+      },
+      "lazyBoundaries": [
+        "pages/inbox",
+        "pages/login",
+        "package-chat/pages/contacts",
+        "package-chat/pages/conversation",
+        "package-chat/pages/create-group",
+        "package-chat/pages/group-profile",
+        "package-chat/pages/settings"
+      ],
+      "gateCommand": "pnpm run build:mini-program && pnpm run test:routes",
+      "evidence": [
+        "The root package contains startup/auth/tab pages and shared primitives; chat conversation, contacts, group creation, group profile, and settings are projected into the package-chat subpackage.",
+        "Page state updates are bounded/batched through the runtime store and lists are paginated; no large base64 assets are emitted in the root package."
+      ]
+    }
+  ]
+}

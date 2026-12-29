@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../sdkwork-specs/schemas/sdkwork.performance.spec.schema.v1.json",
+  "schemaVersion": 1,
+  "applicationCode": "sdkwork-im-pc",
+  "entries": [
+    {
+      "id": "pc-browser-entry",
+      "architecture": "pc",
+      "kind": "browser-entry",
+      "pageClass": "web-desktop",
+      "runtimeTargets": [
+        "browser",
+        "desktop"
+      ],
+      "html": "index.html",
+      "budget": {
+        "initialJsGzipBytes": 409600,
+        "initialCssGzipBytes": 49152,
+        "initialTotalGzipBytes": 458752,
+        "largestInitialChunkGzipBytes": 163840,
+        "initialAssetCount": 96,
+        "minLazyRouteChunks": 1
+      },
+      "lazyBoundaries": [
+        "chat",
+        "community",
+        "workspace",
+        "devices",
+        "console-admin",
+        "admin-modules",
+        "media-editor",
+        "mail",
+        "approvals",
+        "calendar",
+        "orders",
+        "ai-generation"
+      ],
+      "gateCommand": "pnpm run audit:bundle-budget",
+      "evidence": [
+        "Route pages are loaded through React.lazy dynamic imports in the PC shell and package route contributions; the shell entry imports bootstrap, session/auth, router, i18n, and theme only.",
+        "Generated admin/backend SDK clients reside behind route-scoped lazy service boundaries; heavy editors, charts, and media capabilities stay out of the initial graph.",
+        "The SDKWork webserver serves dynamic gzip/brotli compression for emitted assets, so the budget gate runs with --no-sidecars against fresh dist/standalone/prod output."
+      ]
+    }
+  ]
+}

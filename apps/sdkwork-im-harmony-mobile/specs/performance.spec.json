@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../sdkwork-specs/schemas/sdkwork.performance.spec.schema.v1.json",
+  "schemaVersion": 1,
+  "applicationCode": "sdkwork-im-harmony-mobile",
+  "entries": [
+    {
+      "id": "harmony-native-routes",
+      "architecture": "harmony-mobile",
+      "kind": "native-route",
+      "pageClass": "native-mobile",
+      "runtimeTargets": [
+        "harmony",
+        "harmonyos"
+      ],
+      "budget": {
+        "firstInteractiveMsP75": 2000,
+        "routeTransitionMs": 300,
+        "jankFrameRatioPercent": 5
+      },
+      "lazyBoundaries": [
+        "chat.inbox",
+        "contacts.index",
+        "contacts.friend-requests",
+        "contacts.add-friend",
+        "contacts.organization"
+      ],
+      "gateCommand": "pnpm run _sdkwork:check",
+      "evidence": [
+        "Bootstrap registers route contributions by module and resolves SDK clients lazily; page screens are loaded from the route registry instead of building every feature at startup.",
+        "Lists use virtualised rendering primitives and image assets are decoded/cached at display size; release build enables shrinking and resource optimization."
+      ]
+    }
+  ]
+}

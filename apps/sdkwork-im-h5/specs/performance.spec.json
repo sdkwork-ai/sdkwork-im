@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../sdkwork-specs/schemas/sdkwork.performance.spec.schema.v1.json",
+  "schemaVersion": 1,
+  "applicationCode": "sdkwork-im-h5",
+  "entries": [
+    {
+      "id": "h5-mobile-entry",
+      "architecture": "h5",
+      "kind": "browser-entry",
+      "pageClass": "web-mobile",
+      "runtimeTargets": [
+        "browser",
+        "h5"
+      ],
+      "html": "index.html",
+      "budget": {
+        "initialJsGzipBytes": 266240,
+        "initialCssGzipBytes": 40960,
+        "initialTotalGzipBytes": 307200,
+        "largestInitialChunkGzipBytes": 153600,
+        "initialAssetCount": 64,
+        "minLazyRouteChunks": 1
+      },
+      "lazyBoundaries": [
+        "chat",
+        "contacts",
+        "moments",
+        "channels",
+        "meeting",
+        "calendar",
+        "attendance",
+        "approval",
+        "cloud-drive",
+        "shopping",
+        "ai-generation",
+        "auth-sign-in"
+      ],
+      "gateCommand": "pnpm run audit:bundle-budget",
+      "evidence": [
+        "H5 route pages are loaded through lazy route boundaries; bootstrap keeps only the shell, session/auth gate, router, i18n, and theme.",
+        "Feature runtimes and generated SDK clients load on demand per capability; unauthenticated sign-in is isolated from the authenticated mobile shell.",
+        "The SDKWork webserver serves dynamic gzip/brotli compression for emitted assets, so the budget gate runs with --no-sidecars against fresh dist/standalone/prod output."
+      ]
+    }
+  ]
+}
