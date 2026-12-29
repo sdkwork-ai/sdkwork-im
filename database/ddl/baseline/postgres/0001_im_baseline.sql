@@ -518,6 +518,28 @@ CREATE INDEX IF NOT EXISTS idx_im_realtime_subscriptions_retention_until
     ON im_realtime_subscriptions (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 subscription-list payload side row for a realtime client
+-- route. The hot row keeps principal/device identity, subscription count, and
+-- sync ordering; the bounded JSON array is dual-written here and cascade
+-- deleted with the parent subscription row.
+CREATE TABLE IF NOT EXISTS im_realtime_subscriptions_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    client_route_scope_key TEXT NOT NULL,
+    subscriptions_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_realtime_subscriptions_detail
+        PRIMARY KEY (tenant_id, organization_id, client_route_scope_key),
+    CONSTRAINT fk_im_realtime_subscriptions_detail_subscription
+        FOREIGN KEY (tenant_id, organization_id, client_route_scope_key)
+        REFERENCES im_realtime_subscriptions (tenant_id, organization_id, client_route_scope_key)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_realtime_subscriptions_detail_payload_size CHECK (
+        octet_length(subscriptions_json::text) <= 65536
+    )
+);
+
 -- ============================================================
 -- 11. 实时订阅范围
 -- ============================================================

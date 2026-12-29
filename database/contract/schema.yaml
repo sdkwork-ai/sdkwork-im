@@ -48,6 +48,9 @@ tables:
   - name: im_realtime_subscriptions
     lifecycle_status: active
     owner: im-platform
+  - name: im_realtime_subscriptions_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_realtime_subscription_scopes
     lifecycle_status: active
     owner: im-platform

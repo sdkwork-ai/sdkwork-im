@@ -254,18 +254,25 @@ limit $1
 
 pub const LOAD_REALTIME_SUBSCRIPTION_SQL: &str = r#"
 select
-    tenant_id,
-    organization_id,
-    principal_kind,
-    principal_id,
-    device_id,
-    subscriptions_json::text as subscriptions_json,
-    synced_at
-from im_realtime_subscriptions
-where tenant_id = $1 and organization_id = $2 and client_route_scope_key = $3
+    subscription.tenant_id,
+    subscription.organization_id,
+    subscription.principal_kind,
+    subscription.principal_id,
+    subscription.device_id,
+    detail.subscriptions_json::text as subscriptions_json,
+    subscription.synced_at
+from im_realtime_subscriptions as subscription
+inner join im_realtime_subscriptions_detail as detail
+    on detail.tenant_id = subscription.tenant_id
+   and detail.organization_id = subscription.organization_id
+   and detail.client_route_scope_key = subscription.client_route_scope_key
+where subscription.tenant_id = $1
+  and subscription.organization_id = $2
+  and subscription.client_route_scope_key = $3
 "#;
 
 pub const UPSERT_REALTIME_SUBSCRIPTION_SQL: &str = r#"
+with inserted as (
 insert into im_realtime_subscriptions (
     tenant_id,
     organization_id,
@@ -290,6 +297,29 @@ on conflict (tenant_id, organization_id, client_route_scope_key) do update set
     synced_at = excluded.synced_at,
     updated_at = excluded.updated_at
 where excluded.synced_at >= im_realtime_subscriptions.synced_at
+returning tenant_id, organization_id, client_route_scope_key,
+    subscriptions_json, created_at, updated_at
+)
+insert into im_realtime_subscriptions_detail (
+    tenant_id,
+    organization_id,
+    client_route_scope_key,
+    subscriptions_json,
+    created_at,
+    updated_at
+)
+select
+    tenant_id,
+    organization_id,
+    client_route_scope_key,
+    subscriptions_json,
+    created_at,
+    updated_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
+on conflict (tenant_id, organization_id, client_route_scope_key) do update set
+    subscriptions_json = excluded.subscriptions_json,
+    updated_at = excluded.updated_at
 "#;
 
 pub const CLEAR_REALTIME_SUBSCRIPTION_SQL: &str = r#"
@@ -370,13 +400,17 @@ select distinct
     s.principal_kind,
     s.principal_id,
     s.device_id,
-    s.subscriptions_json::text as subscriptions_json,
+    detail.subscriptions_json::text as subscriptions_json,
     s.synced_at
 from im_realtime_subscription_scopes fs
 join im_realtime_subscriptions s
   on s.tenant_id = fs.tenant_id
  and s.organization_id = fs.organization_id
  and s.client_route_scope_key = fs.client_route_scope_key
+inner join im_realtime_subscriptions_detail detail
+  on detail.tenant_id = s.tenant_id
+ and detail.organization_id = s.organization_id
+ and detail.client_route_scope_key = s.client_route_scope_key
 where fs.tenant_id = $1
   and fs.organization_id = $2
   and fs.principal_kind = $3
@@ -1802,7 +1836,7 @@ const SAVE_SUBSCRIPTION_STEPS: &[RealtimePostgresMethodStep] = &[
     step(
         "UPSERT_REALTIME_SUBSCRIPTION_SQL",
         "RealtimeSubscriptionRecord plus serialized subscriptions_json.",
-        "No rows returned.",
+        "No rows returned; payload detail row is dual-written in the same statement.",
     ),
     step(
         "CLEAR_REALTIME_SUBSCRIPTION_SCOPES_SQL",

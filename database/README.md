@@ -49,7 +49,7 @@ must not mirror this server schema or appear under this directory.
 
 The module uses `baseline-plus-migrations`:
 
-1. `ddl/baseline/postgres/0001_im_baseline.sql` is the current 98-table bootstrap snapshot.
+1. `ddl/baseline/postgres/0001_im_baseline.sql` is the current 99-table bootstrap snapshot.
 2. `migrations/postgres/` upgrades installed databases in version order, including
    Conversation preferences/profiles, Message favorites, IM Cloud core, message scope and
    payload budgets, high-volume payload budgets, primary-key duplicate index cleanup,
@@ -68,16 +68,18 @@ The module uses `baseline-plus-migrations`:
    IM Cloud usage and audit metadata payload detail expand/backfill, the user profile
    status/preference payload detail expand/backfill, the realtime disconnect fence
    payload detail expand/backfill, the IM Cloud application environment settings
-   detail expand/backfill, the IM Cloud conversation settings detail expand/backfill, and the
-   group knowledgebase launch ticket ciphertext detail expand/backfill.
-3. Baseline plus migrations is the complete 98-table IM contract and has reached migration
-   version `0052` (including outbox/notification claim queue indexes, remaining
+   detail expand/backfill, the IM Cloud conversation settings detail expand/backfill, the
+   group knowledgebase launch ticket ciphertext detail expand/backfill, and the realtime
+   subscription payload detail expand/backfill.
+3. Baseline plus migrations is the complete 99-table IM contract and has reached migration
+   version `0053` (including outbox/notification claim queue indexes, remaining
    normalized JSONB payload budgets, redundant cloud message and primary-key mounting
    index cleanup, the active conversation inbox index, channel access-rule index
    deduplication, removal of the unused subscriptions_json GIN index, IM Cloud usage
    and audit metadata detail tables, the period-first cloud usage summary index, user
    profile detail, disconnect fence detail, cloud application environment detail,
-   cloud conversation detail, and launch ticket ciphertext detail).
+   cloud conversation detail, launch ticket ciphertext detail, and realtime subscription
+   payload detail).
 4. `lifecycle.autoMigrate` defaults to `false`; deployment runs an explicit, elected migration
    step before application traffic.
 
@@ -123,7 +125,7 @@ pnpm test:database-naming-standard
 
 `db:materialize:contract` deterministically composes the PostgreSQL baseline and ordered up
 migrations, then aligns the schema and table registry. `db:contract:check` verifies the same
-98-table contract without writing files.
+99-table contract without writing files.
 
 PostgreSQL repository and migration changes also require their focused live tests when a test
 database is available:
