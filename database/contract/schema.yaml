@@ -21,6 +21,9 @@ tables:
   - name: im_message_media_refs
     lifecycle_status: active
     owner: im-platform
+  - name: im_message_media_refs_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_outbox_events
     lifecycle_status: active
     owner: im-platform
@@ -120,6 +123,9 @@ tables:
   - name: im_registered_client_routes
     lifecycle_status: active
     owner: im-platform
+  - name: im_registered_client_routes_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_client_sync_events
     lifecycle_status: active
     owner: im-platform
@@ -127,6 +133,9 @@ tables:
     lifecycle_status: active
     owner: im-platform
   - name: im_client_sync_cursors
+    lifecycle_status: active
+    owner: im-platform
+  - name: im_client_sync_cursors_detail
     lifecycle_status: active
     owner: im-platform
   - name: im_stream_sessions

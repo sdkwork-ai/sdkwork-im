@@ -175,6 +175,31 @@ CREATE INDEX IF NOT EXISTS idx_im_message_media_refs_retention_until
     ON im_message_media_refs (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 media snapshot side row for a message media reference.
+-- The hot media reference keeps message identity, Drive URIs, role, hashes,
+-- and retention columns; the bounded resource snapshot lives here, is
+-- backfilled from existing rows, and cascade-deletes with its parent.
+CREATE TABLE IF NOT EXISTS im_message_media_refs_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    conversation_id TEXT NOT NULL,
+    message_seq BIGINT NOT NULL,
+    part_index INTEGER NOT NULL CHECK (part_index >= 0),
+    media_resource_snapshot JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_message_media_refs_detail
+        PRIMARY KEY (tenant_id, organization_id, conversation_id, message_seq, part_index),
+    CONSTRAINT fk_im_message_media_refs_detail_media
+        FOREIGN KEY (tenant_id, organization_id, conversation_id, message_seq, part_index)
+        REFERENCES im_message_media_refs (
+            tenant_id, organization_id, conversation_id, message_seq, part_index
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_message_media_refs_detail_snapshot_size CHECK (
+        octet_length(media_resource_snapshot::text) <= 65536
+    )
+);
+
 -- ============================================================
 -- 4. Outbox 事件表（重建，支持 FOR UPDATE SKIP LOCKED）
 -- ============================================================
@@ -1389,6 +1414,31 @@ CREATE INDEX IF NOT EXISTS idx_im_registered_client_routes_retention_until
     ON im_registered_client_routes (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 route payload side row for a registered realtime client
+-- route. The hot route row keeps identity and registration time; the bounded
+-- route payload is backfilled here and will be dual-written by the route
+-- writer path, and cascade-deletes with the parent route row.
+CREATE TABLE IF NOT EXISTS im_registered_client_routes_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    principal_kind TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_registered_client_routes_detail
+        PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id),
+    CONSTRAINT fk_im_registered_client_routes_detail_route
+        FOREIGN KEY (tenant_id, organization_id, principal_kind, principal_id, device_id)
+        REFERENCES im_registered_client_routes (
+            tenant_id, organization_id, principal_kind, principal_id, device_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_registered_client_routes_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 65536
+    )
+);
+
 -- ============================================================
 -- Realtime client sync event log
 -- ============================================================
@@ -1493,6 +1543,31 @@ CREATE TABLE IF NOT EXISTS im_client_sync_cursors (
 CREATE INDEX IF NOT EXISTS idx_im_client_sync_cursors_retention_until
     ON im_client_sync_cursors (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
+
+-- One cohesive 1:1 cursor payload side row for a client sync cursor. The hot
+-- cursor row keeps device identity and sync/ack/trim sequence numbers; the
+-- bounded cursor payload is backfilled here and will be dual-written by the
+-- sync writer path, and cascade-deletes with the parent cursor row.
+CREATE TABLE IF NOT EXISTS im_client_sync_cursors_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    principal_kind TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_client_sync_cursors_detail
+        PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id),
+    CONSTRAINT fk_im_client_sync_cursors_detail_cursor
+        FOREIGN KEY (tenant_id, organization_id, principal_kind, principal_id, device_id)
+        REFERENCES im_client_sync_cursors (
+            tenant_id, organization_id, principal_kind, principal_id, device_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_client_sync_cursors_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 65536
+    )
+);
 
 -- ============================================================
 -- Stream sessions
