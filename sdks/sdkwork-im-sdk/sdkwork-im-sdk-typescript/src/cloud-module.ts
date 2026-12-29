@@ -124,9 +124,14 @@ export function createSdkworkIamClient(options: ImSdkClientOptions): ImSdkClient
   }
   const authToken = typeof options.authToken === 'string' ? options.authToken.trim() : '';
   const accessToken = typeof options.accessToken === 'string' ? options.accessToken.trim() : '';
-  if (!authToken || !accessToken) {
+  const provider = options.tokenManager ?? options.tokenProvider;
+  const validProvider = provider
+    && typeof provider === 'object'
+    && typeof (provider as { getAccessToken?: unknown }).getAccessToken === 'function'
+    && typeof (provider as { getAuthToken?: unknown }).getAuthToken === 'function';
+  if ((!authToken || !accessToken) && !validProvider) {
     throw new Error(
-      'SDKWork IAM mode requires both authToken and accessToken from the verified IAM session.',
+      'SDKWork IAM mode requires both authToken and accessToken, or a tokenManager/tokenProvider exposing getAccessToken and getAuthToken.',
     );
   }
   return new ImSdkClient(options);

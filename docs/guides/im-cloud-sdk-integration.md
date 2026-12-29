@@ -12,7 +12,7 @@ model without mixing credentials or duplicating transport code.
 
 | Mode | End-user identity | Credentials | Surface |
 | --- | --- | --- | --- |
-| SDKWork IAM mode | SDKWork platform user inside an IAM tenant/organization | IAM dual token: `authToken` + `accessToken` (or token manager/provider) | `/im/v3/api/chat/**`, presence, social, calls, and IAM-backed realtime transports (WebSocket / TCP / UDP via CCP) |
+| SDKWork IAM mode | SDKWork platform user inside an IAM tenant/organization | IAM dual token: `authToken` + `accessToken` (or a token manager/provider exposing both token getters) | `/im/v3/api/chat/**`, presence, social, calls, and IAM-backed realtime transports (WebSocket / TCP / UDP via CCP) |
 | IM Cloud application-owned user mode | Customer-owned communication user (`userId` unique inside application + environment); no SDKWork account required | Server side: application server key `imsk_...`; client side: device-bound application user token `imut_...` | `/im/v3/api/cloud/**` (server) and `/im/v3/api/cloud/client/**` (app user) |
 
 Rules:

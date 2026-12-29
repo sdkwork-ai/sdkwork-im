@@ -259,7 +259,11 @@ Executed on 2026-12-29:
   user update/token issuance headers and routes, `imut_` dual-header client
   auth, and `syncProfile` `user.updated` refresh behavior.
 - Cross-language SDK parity: `node sdks/test/cloud-sdk-parity.test.mjs` passes
-  for all nine generated language transports.
+  for all nine generated language transports, verifying cloud API/model files,
+  cloud operations, `X-API-Key` server-auth support, and `Access-Token`
+  dual-token auth support in every generated HTTP client.
+- SDKWork IAM facade tests also cover token-manager/provider mode and reject
+  incomplete providers or credential-mode mixing before request dispatch.
 - Presence tests (`presence.rs` module tests in an isolated harness):
   8 passed, 0 failed, including the new bounded-cache/rehydration test.
 - `node tests/contract/0047_im_cloud_usage_summary_index-indexes.contract.test.mjs`:

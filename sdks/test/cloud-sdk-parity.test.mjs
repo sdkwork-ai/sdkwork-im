@@ -47,6 +47,8 @@ function hasCloudSurface(workspace) {
   }
   let cloudFile = false;
   let cloudOperation = false;
+  let serverKeyAuth = false;
+  let dualTokenAuth = false;
   for (const file of walk(generatedRoot)) {
     const base = path.basename(file);
     if (/cloud/iu.test(base)) {
@@ -55,18 +57,25 @@ function hasCloudSurface(workspace) {
     if (!/\.(ts|go|py|java|kt|cs|swift|rs|dart)$/u.test(file)) {
       continue;
     }
-    if (!cloudOperation) {
-      const text = readFileSync(file, 'utf8');
-      if (
+    const text = readFileSync(file, 'utf8');
+    if (!serverKeyAuth && /x-api-key/iu.test(text)) {
+      serverKeyAuth = true;
+    }
+    if (!dualTokenAuth && /access-token/iu.test(text)) {
+      dualTokenAuth = true;
+    }
+    if (
+      !cloudOperation
+      && (
         /\/cloud\/client/iu.test(text)
         || /cloudClient/iu.test(text)
         || /cloud_client/iu.test(text)
-      ) {
-        cloudOperation = true;
-      }
+      )
+    ) {
+      cloudOperation = true;
     }
   }
-  return { generated: true, cloudFile, cloudOperation };
+  return { generated: true, cloudFile, cloudOperation, serverKeyAuth, dualTokenAuth };
 }
 
 for (const language of LANGUAGES) {
@@ -86,6 +95,16 @@ for (const language of LANGUAGES) {
     surface.cloudOperation,
     true,
     `${language} generated transport must include cloud client/server operations`,
+  );
+  assert.equal(
+    surface.serverKeyAuth,
+    true,
+    `${language} generated HTTP client must support X-API-Key server authentication`,
+  );
+  assert.equal(
+    surface.dualTokenAuth,
+    true,
+    `${language} generated HTTP client must support dual-token/Access-Token authentication`,
   );
 }
 

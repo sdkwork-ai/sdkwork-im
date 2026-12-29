@@ -75,6 +75,10 @@ describe('IM Cloud multi-tenant SDK facade', () => {
       () => createSdkworkIamClient({ baseUrl: BASE_URL, authToken: 'auth-token' }),
       /authToken and accessToken/u,
     );
+    assert.throws(
+      () => createSdkworkIamClient({ baseUrl: BASE_URL, tokenManager: {} }),
+      /tokenManager\/tokenProvider/u,
+    );
     const iamClient = createSdkworkIamClient({
       baseUrl: BASE_URL,
       authToken: 'auth-token',
@@ -83,6 +87,14 @@ describe('IM Cloud multi-tenant SDK facade', () => {
     assert.ok(iamClient instanceof ImSdkClient);
     assert.ok(iamClient.cloud);
     assert.equal(typeof iamClient.cloud.cloudClient.me.retrieve, 'function');
+    const providerClient = createSdkworkIamClient({
+      baseUrl: BASE_URL,
+      tokenManager: {
+        getAccessToken: () => 'access-token',
+        getAuthToken: () => 'auth-token',
+      },
+    });
+    assert.ok(providerClient instanceof ImSdkClient);
   });
 
   it('uses server key only for server-side user profile updates and token issuance', async () => {
