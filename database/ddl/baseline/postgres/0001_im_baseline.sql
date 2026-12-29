@@ -2047,6 +2047,10 @@ CREATE INDEX IF NOT EXISTS idx_im_chat_groups_space
     ON im_chat_groups (tenant_id, organization_id, space_id, created_at DESC)
     WHERE space_id IS NOT NULL;
 
+CREATE INDEX IF NOT EXISTS idx_im_chat_groups_space_page
+    ON im_chat_groups (tenant_id, organization_id, space_id, created_at DESC, group_id DESC)
+    WHERE space_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_im_chat_groups_owner
     ON im_chat_groups (tenant_id, organization_id, owner_user_id, created_at DESC);
 
@@ -2099,6 +2103,9 @@ CREATE TABLE IF NOT EXISTS im_chat_channels (
 
 CREATE INDEX IF NOT EXISTS idx_im_chat_channels_space
     ON im_chat_channels (tenant_id, organization_id, space_id, position, channel_name);
+
+CREATE INDEX IF NOT EXISTS idx_im_chat_channels_space_page
+    ON im_chat_channels (tenant_id, organization_id, space_id, created_at DESC, channel_id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_im_chat_channels_conversation
     ON im_chat_channels (tenant_id, organization_id, conversation_id)
