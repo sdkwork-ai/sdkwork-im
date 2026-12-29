@@ -1921,8 +1921,11 @@ CREATE TABLE IF NOT EXISTS im_external_member_links (
     CONSTRAINT chk_im_external_member_links_status CHECK (status IN ('active', 'revoked'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_external_member_links_connection
-    ON im_external_member_links (tenant_id, organization_id, connection_id, status);
+CREATE INDEX IF NOT EXISTS idx_im_external_member_links_connection_page
+    ON im_external_member_links (
+        tenant_id, organization_id, connection_id, status,
+        linked_at DESC, link_id DESC
+    );
 
 CREATE INDEX IF NOT EXISTS idx_im_external_member_links_local_actor
     ON im_external_member_links (tenant_id, organization_id, local_actor_kind, local_actor_id, status);
@@ -1946,8 +1949,11 @@ CREATE TABLE IF NOT EXISTS im_shared_channel_policies (
     CONSTRAINT chk_im_shared_channel_policies_status CHECK (status IN ('active', 'suspended'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_shared_channel_policies_connection
-    ON im_shared_channel_policies (tenant_id, organization_id, connection_id, status);
+CREATE INDEX IF NOT EXISTS idx_im_shared_channel_policies_connection_page
+    ON im_shared_channel_policies (
+        tenant_id, organization_id, connection_id, status,
+        applied_at DESC, policy_id DESC
+    );
 
 -- ============================================================
 -- 第二部分：组织模型（IM 专有）
