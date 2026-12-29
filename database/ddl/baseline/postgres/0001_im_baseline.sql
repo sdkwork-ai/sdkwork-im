@@ -62,9 +62,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_im_conversation_messages_client
     ON im_conversation_messages (tenant_id, organization_id, conversation_id, sender_principal_kind, sender_principal_id, client_msg_id)
     WHERE client_msg_id IS NOT NULL;
 
--- timeline 读取索引
-CREATE INDEX IF NOT EXISTS idx_im_messages_tenant_conv_seq
-    ON im_conversation_messages (tenant_id, organization_id, conversation_id, message_seq DESC);
+-- Timeline reads use the primary key (tenant_id, organization_id,
+-- conversation_id, message_seq); the primary-key b-tree serves both scan
+-- directions, so no duplicate DESC index is maintained.
 
 -- 发送者消息索引
 CREATE INDEX IF NOT EXISTS idx_im_messages_sender_created
@@ -1938,8 +1938,9 @@ CREATE TABLE IF NOT EXISTS im_channel_access_rules (
     CONSTRAINT chk_im_channel_access_rules_type CHECK (rule_type IN ('allow', 'deny'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_channel_access_rules_channel
-    ON im_channel_access_rules (tenant_id, organization_id, channel_id, rule_type);
+-- Channel access-rule lookups use uk_im_channel_access_rules_target, whose
+-- leading columns (tenant_id, organization_id, channel_id, rule_type) cover
+-- the same access paths without maintaining a second index.
 
 -- ============================================================
 -- 第三部分：消息互动表
