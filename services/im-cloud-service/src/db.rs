@@ -281,6 +281,17 @@ mod tests {
     }
 
     #[test]
+    fn error_kinds_map_to_canonical_http_statuses() {
+        assert_eq!(http_status_for(CloudErrorKind::BadRequest), 400);
+        assert_eq!(http_status_for(CloudErrorKind::Unauthorized), 401);
+        assert_eq!(http_status_for(CloudErrorKind::Forbidden), 403);
+        assert_eq!(http_status_for(CloudErrorKind::NotFound), 404);
+        assert_eq!(http_status_for(CloudErrorKind::Conflict), 409);
+        assert_eq!(http_status_for(CloudErrorKind::Unavailable), 503);
+        assert_eq!(http_status_for(CloudErrorKind::Internal), 500);
+    }
+
+    #[test]
     fn scope_validation_rejects_missing_scope_or_unknown_environment() {
         let missing_app = AppScope::new("t1", "0", "  ", "production");
         assert!(validate_app_scope(&missing_app).is_err());

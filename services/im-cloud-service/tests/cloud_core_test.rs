@@ -1875,3 +1875,299 @@ fn application_updates_environments_and_disabled_enforcement() {
     assert!(service.verify_server_key_sync(&credential.secret).is_ok());
     assert!(service.verify_user_token_sync(&token.token).is_ok());
 }
+
+#[test]
+fn validation_devices_usage_and_mark_read_bounds() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "validation");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "production");
+    let app = app_scope_from_credential(
+        &service
+            .verify_server_key_sync(&credential.secret)
+            .expect("verify"),
+    );
+    for user in ["alice", "bob", "outsider"] {
+        create_user(&service, &app, user);
+    }
+    let alice = user_scope(&app, "alice");
+    let bob = user_scope(&app, "bob");
+    let outsider = user_scope(&app, "outsider");
+    let direct = service
+        .create_direct_conversation_sync(&alice, "bob")
+        .expect("direct conversation");
+
+    // User list status filtering and cursor pagination.
+    service
+        .update_user_sync(
+            &app,
+            "bob",
+            &UpdateUserRequest {
+                status: Some("disabled".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("disable bob");
+    let disabled_users = service
+        .list_users_sync(&app, 10, None, Some("disabled"))
+        .expect("disabled users");
+    assert_eq!(disabled_users.items.len(), 1);
+    assert_eq!(disabled_users.items[0].user_id, "bob");
+    let active_users = service
+        .list_users_sync(&app, 10, None, Some("active"))
+        .expect("active users");
+    assert!(
+        active_users
+            .items
+            .iter()
+            .all(|user| user.user_id != "bob")
+    );
+    assert!(
+        service
+            .list_users_sync(&app, 0, None, None)
+            .is_ok(),
+        "limit 0 uses the default page size"
+    );
+    assert!(service.list_users_sync(&app, -1, None, None).is_err());
+
+    // Device listing and revocation state, plus token input validation.
+    let device_one = issue_token_with_device(&service, &app, "alice", "device-1");
+    let device_two = issue_token_with_device(&service, &app, "alice", "device-2");
+    assert!(service.issue_user_token_sync(&app, "ghost", &IssueTokenRequest::default()).is_err());
+    assert!(
+        service
+            .issue_user_token_sync(
+                &app,
+                "alice",
+                &IssueTokenRequest {
+                    device_name: Some("x".repeat(129)),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .issue_user_token_sync(
+                &app,
+                "alice",
+                &IssueTokenRequest {
+                    device_name: Some("bad\nname".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .issue_user_token_sync(
+                &app,
+                "alice",
+                &IssueTokenRequest {
+                    device_id: Some("bad device id".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    let devices = service.list_devices_sync(&alice).expect("devices");
+    assert_eq!(devices.len(), 2);
+    assert!(devices.iter().any(|device| device.device_id == device_one.device_id));
+    assert!(devices.iter().any(|device| device.device_id == device_two.device_id));
+    service
+        .revoke_device_sync(&alice, &device_two.device_id)
+        .expect("revoke device two");
+    let devices = service.list_devices_sync(&alice).expect("devices after revoke");
+    let revoked = devices
+        .iter()
+        .find(|device| device.device_id == device_two.device_id)
+        .expect("revoked device listed");
+    assert_eq!(revoked.status, "revoked");
+    assert!(revoked.revoked_at.is_some());
+    assert!(service.verify_user_token_sync(&device_two.token).is_err());
+    assert!(service.verify_user_token_sync(&device_one.token).is_ok());
+    assert!(service.revoke_session_sync(&alice, "missing-session").is_err());
+
+    // Preferences support partial updates that preserve unspecified flags.
+    let pinned = service
+        .set_conversation_preferences_sync(
+            &alice,
+            &direct.conversation_id,
+            &im_cloud_service::ConversationPreferencesRequest {
+                pinned: Some(true),
+                muted: Some(true),
+                hidden: None,
+            },
+        )
+        .expect("pin and mute");
+    assert!(pinned.pinned && pinned.muted && !pinned.hidden);
+    let hidden = service
+        .set_conversation_preferences_sync(
+            &alice,
+            &direct.conversation_id,
+            &im_cloud_service::ConversationPreferencesRequest {
+                hidden: Some(true),
+                ..Default::default()
+            },
+        )
+        .expect("hide while preserving flags");
+    assert!(hidden.pinned && hidden.muted && hidden.hidden);
+    assert!(
+        service
+            .set_conversation_preferences_sync(
+                &outsider,
+                &direct.conversation_id,
+                &im_cloud_service::ConversationPreferencesRequest {
+                    pinned: Some(true),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    service
+        .set_conversation_preferences_sync(
+            &alice,
+            &direct.conversation_id,
+            &im_cloud_service::ConversationPreferencesRequest {
+                hidden: Some(false),
+                ..Default::default()
+            },
+        )
+        .expect("unhide");
+
+    // Message validation boundaries.
+    let invalid_messages = [
+        SendMessageRequest {
+            message_type: "Bad Type".to_owned(),
+            ..Default::default()
+        },
+        SendMessageRequest {
+            message_type: "text".to_owned(),
+            payload: Some(json!(["not", "an", "object"])),
+            ..Default::default()
+        },
+        SendMessageRequest {
+            message_type: "text".to_owned(),
+            payload: Some(json!({"text": "x".repeat(300 * 1024)})),
+            ..Default::default()
+        },
+        SendMessageRequest {
+            message_type: "text".to_owned(),
+            client_msg_id: Some("x".repeat(129)),
+            ..Default::default()
+        },
+        SendMessageRequest {
+            message_type: "text".to_owned(),
+            client_msg_id: Some("bad\u{0001}id".to_owned()),
+            ..Default::default()
+        },
+        SendMessageRequest {
+            message_type: "text".to_owned(),
+            reply_to_message_id: Some("bad reply id".to_owned()),
+            ..Default::default()
+        },
+    ];
+    for request in invalid_messages {
+        assert!(
+            service
+                .send_message_sync(&app, &direct.conversation_id, "user", Some("alice"), &request)
+                .is_err()
+        );
+    }
+
+    // Send two valid messages and verify read-cursor clamping/no-regression.
+    let first = service
+        .send_message_sync(
+            &app,
+            &direct.conversation_id,
+            "user",
+            Some("alice"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "one"})),
+                ..Default::default()
+            },
+        )
+        .expect("first message");
+    let second = service
+        .send_message_sync(
+            &app,
+            &direct.conversation_id,
+            "user",
+            Some("alice"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "two"})),
+                ..Default::default()
+            },
+        )
+        .expect("second message");
+    assert_eq!(first.message_seq, "1");
+    assert_eq!(second.message_seq, "2");
+    let clamped = service
+        .mark_read_sync(
+            &bob,
+            &direct.conversation_id,
+            &MarkReadRequest {
+                read_seq: "999".to_owned(),
+            },
+        )
+        .expect("mark read clamps to latest sequence");
+    assert_eq!(clamped.read_seq, "2");
+    let stale = service
+        .mark_read_sync(
+            &bob,
+            &direct.conversation_id,
+            &MarkReadRequest {
+                read_seq: "1".to_owned(),
+            },
+        )
+        .expect("older mark read does not regress");
+    assert_eq!(stale.read_seq, "2");
+    assert!(
+        service
+            .mark_read_sync(
+                &outsider,
+                &direct.conversation_id,
+                &MarkReadRequest {
+                    read_seq: "1".to_owned(),
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .mark_read_sync(
+                &bob,
+                &direct.conversation_id,
+                &MarkReadRequest {
+                    read_seq: "-1".to_owned(),
+                },
+            )
+            .is_err()
+    );
+
+    // Server-side conversation lookup bypasses membership; unknown id fails.
+    let server_view = service
+        .get_conversation_for_app_sync(&app, &direct.conversation_id)
+        .expect("server conversation view");
+    assert_eq!(server_view.conversation_id, direct.conversation_id);
+    assert_eq!(server_view.peer_user_id, None);
+    assert!(service.get_conversation_for_app_sync(&app, "missing-conversation").is_err());
+
+    // Usage summary returns the current month by default and validates period.
+    let usage = service
+        .usage_summary_sync(&app, None)
+        .expect("default usage period");
+    assert_eq!(
+        usage
+            .metrics
+            .iter()
+            .find(|metric| metric.metric == "message_accepted")
+            .map(|metric| metric.quantity.as_str()),
+        Some("2")
+    );
+    assert!(service.usage_summary_sync(&app, Some("2026-13")).is_err());
+    assert!(service.usage_summary_sync(&app, Some("bad")).is_err());
+}
