@@ -115,8 +115,10 @@ upsert and detail-table inserts.
   updates user last-active in one data-modifying CTE instead of two reads and
   three separate writes.
 - `load_conversation_view` hydrates the direct-chat `peerUserId` with a scoped
-  correlated subquery in the primary lookup instead of issuing a second member
-  query for every single-conversation read.
+  correlated subquery and enforces joined membership in the primary lookup
+  instead of issuing a separate peer query and membership query for every
+  single-conversation read; the explicit membership probe remains only on the
+  not-found error path to preserve the forbidden-vs-not-found response split.
 
 ### 2.3 Usage summary covering index
 

@@ -352,16 +352,39 @@ impl CloudService {
         validate_user_scope(user)?;
         let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
         let mut client = self.connection()?;
-        let member = joined_member(&mut *client, &user.app, &conversation_id, &user.user_id)?;
-        let view = load_conversation_view(
+        match load_conversation_view(
             &mut *client,
             &user.app,
             &conversation_id,
             Some(&user.user_id),
-        )?
-        .ok_or_else(|| CloudError::not_found("conversation not found"))?;
-        let _ = member;
-        Ok(view)
+        )? {
+            Some(view) => Ok(view),
+            None => {
+                let joined: Option<i32> = client
+                    .query_opt(
+                        "SELECT 1 FROM im_cloud_conversation_members \
+                         WHERE tenant_id = $1 AND organization_id = $2 \
+                           AND application_id = $3 AND environment = $4 \
+                           AND conversation_id = $5 AND user_id = $6 AND state = 'joined'",
+                        &[
+                            &user.app.tenant_id,
+                            &user.app.organization_id,
+                            &user.app.application_id,
+                            &user.app.environment,
+                            &conversation_id,
+                            &user.user_id,
+                        ],
+                    )?
+                    .map(|row| row.get(0));
+                if joined.is_some() {
+                    Err(CloudError::not_found("conversation not found"))
+                } else {
+                    Err(CloudError::forbidden(
+                        "the user is not a member of this conversation",
+                    ))
+                }
+            }
+        }
     }
 
     pub fn list_conversations_sync(
@@ -2111,7 +2134,16 @@ fn load_conversation_view(
               AND p.application_id = c.application_id AND p.environment = c.environment \
               AND p.conversation_id = c.conversation_id AND p.user_id = $5 \
              WHERE c.tenant_id = $1 AND c.organization_id = $2 AND c.application_id = $3 \
-               AND c.environment = $4 AND c.conversation_id = $6"
+               AND c.environment = $4 AND c.conversation_id = $6 \
+               AND ($5 = '' OR EXISTS ( \
+                   SELECT 1 FROM im_cloud_conversation_members AS viewer_member \
+                   WHERE viewer_member.tenant_id = c.tenant_id \
+                     AND viewer_member.organization_id = c.organization_id \
+                     AND viewer_member.application_id = c.application_id \
+                     AND viewer_member.environment = c.environment \
+                     AND viewer_member.conversation_id = c.conversation_id \
+                     AND viewer_member.user_id = $5 AND viewer_member.state = 'joined' \
+               ))"
         ),
         &[
             &app.tenant_id,
