@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 91
+- Registered IM tables: 93
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (69)
+### instant_messaging (71)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -47,6 +47,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_cloud_applications` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_applications_detail` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0034_im_cloud_application_detail.up.sql` |
 | `im_cloud_audit_records` | `audit_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
+| `im_cloud_audit_records_detail` | `audit_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0046_im_cloud_audit_detail.up.sql` |
 | `im_cloud_conversation_counters` | `sequence_allocator` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_conversation_members` | `relation_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_conversation_preferences` | `user_preference` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
@@ -58,6 +59,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_cloud_messages_detail` | `operational_state` | `im-cloud-service` | system of record | `database/migrations/postgres/0020_im_cloud_message_detail.up.sql` |
 | `im_cloud_read_cursors` | `operational_state` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_usage_records` | `event_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
+| `im_cloud_usage_records_detail` | `event_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0045_im_cloud_usage_detail.up.sql` |
 | `im_cloud_user_event_counters` | `sequence_allocator` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_user_events` | `client_sync_event_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_user_events_detail` | `client_sync_event_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0023_im_cloud_user_event_detail.up.sql` |

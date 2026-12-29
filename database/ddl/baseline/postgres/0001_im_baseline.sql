@@ -5347,6 +5347,32 @@ CREATE INDEX IF NOT EXISTS idx_im_cloud_usage_records_metric
     ON im_cloud_usage_records
         (tenant_id, organization_id, application_id, environment, metric, period);
 
+-- One cohesive 1:1 metadata side row for a cloud usage fact. The hot fact row
+-- keeps scope, metric, quantity, period, and occurrence time so usage
+-- summaries never touch the extension metadata payload; writes dual-write
+-- both rows in one statement and cascade-delete keeps them together.
+CREATE TABLE IF NOT EXISTS im_cloud_usage_records_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    environment          TEXT NOT NULL,
+    usage_id             TEXT NOT NULL,
+    metadata_json        JSONB NOT NULL DEFAULT '{}'::JSONB,
+    occurred_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_usage_records_detail
+        PRIMARY KEY (
+            tenant_id, organization_id, application_id, environment, usage_id
+        ),
+    CONSTRAINT fk_im_cloud_usage_records_detail_record
+        FOREIGN KEY (
+            tenant_id, organization_id, application_id, environment, usage_id
+        ) REFERENCES im_cloud_usage_records (
+            tenant_id, organization_id, application_id, environment, usage_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_usage_records_detail_metadata_size
+        CHECK (octet_length(metadata_json::text) <= 65536)
+);
+
 -- ---------------------------------------------------------------------------
 -- 10. Audit records
 -- ---------------------------------------------------------------------------
@@ -5374,6 +5400,31 @@ CREATE TABLE IF NOT EXISTS im_cloud_audit_records (
 CREATE INDEX IF NOT EXISTS idx_im_cloud_audit_records_created
     ON im_cloud_audit_records
         (tenant_id, organization_id, application_id, environment, created_at DESC, audit_id);
+
+-- One cohesive 1:1 metadata side row for a cloud audit event. The hot audit
+-- row keeps scope, action, actor, target, and creation time; the bounded
+-- extension metadata lives here and cascade-deletes with its audit row.
+CREATE TABLE IF NOT EXISTS im_cloud_audit_records_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    environment          TEXT NOT NULL,
+    audit_id             TEXT NOT NULL,
+    metadata_json        JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_audit_records_detail
+        PRIMARY KEY (
+            tenant_id, organization_id, application_id, environment, audit_id
+        ),
+    CONSTRAINT fk_im_cloud_audit_records_detail_record
+        FOREIGN KEY (
+            tenant_id, organization_id, application_id, environment, audit_id
+        ) REFERENCES im_cloud_audit_records (
+            tenant_id, organization_id, application_id, environment, audit_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_audit_records_detail_metadata_size
+        CHECK (octet_length(metadata_json::text) <= 65536)
+);
 
 COMMIT;
 

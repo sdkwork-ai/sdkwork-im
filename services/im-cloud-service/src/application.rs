@@ -706,10 +706,19 @@ pub(crate) fn insert_audit<C: GenericClient>(
     target_id: &str,
 ) -> Result<(), CloudError> {
     client.execute(
-        "INSERT INTO im_cloud_audit_records \
+        "WITH inserted AS ( \
+         INSERT INTO im_cloud_audit_records \
          (tenant_id, organization_id, application_id, environment, audit_id, action, \
           actor_kind, actor_id, target_type, target_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
+         RETURNING tenant_id, organization_id, application_id, environment, audit_id, \
+            metadata_json, created_at) \
+         INSERT INTO im_cloud_audit_records_detail \
+         (tenant_id, organization_id, application_id, environment, audit_id, metadata_json, \
+          created_at) \
+         SELECT tenant_id, organization_id, application_id, environment, audit_id, \
+            metadata_json, created_at FROM inserted \
+         WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
         &[
             &admin.tenant_id,
             &admin.organization_id,

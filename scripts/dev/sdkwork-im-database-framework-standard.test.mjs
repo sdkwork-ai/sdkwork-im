@@ -846,5 +846,39 @@ assert.ok(
     .includes('DROP INDEX CONCURRENTLY IF EXISTS idx_im_realtime_subscriptions_items_gin'),
   'realtime subscription GIN index removal must run concurrently',
 );
+const cloudUsageAuditDetailBaseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
+assert.match(
+  cloudUsageAuditDetailBaseline,
+  /CREATE TABLE IF NOT EXISTS im_cloud_usage_records_detail \([\s\S]*?REFERENCES im_cloud_usage_records \([\s\S]*?\) ON DELETE CASCADE[\s\S]*?octet_length\(metadata_json::text\) <= 65536/u,
+  'IM Cloud usage metadata detail table must cascade from its hot fact row with the metadata budget',
+);
+assert.match(
+  cloudUsageAuditDetailBaseline,
+  /CREATE TABLE IF NOT EXISTS im_cloud_audit_records_detail \([\s\S]*?REFERENCES im_cloud_audit_records \([\s\S]*?\) ON DELETE CASCADE[\s\S]*?octet_length\(metadata_json::text\) <= 65536/u,
+  'IM Cloud audit metadata detail table must cascade from its hot audit row with the metadata budget',
+);
+assert.match(
+  read('services/im-cloud-service/src/metering.rs'),
+  /WITH inserted AS \([\s\S]*?INSERT INTO im_cloud_usage_records_detail/u,
+  'usage recording must dual-write the metadata detail row in one statement',
+);
+assert.match(
+  cloudApplication,
+  /WITH inserted AS \([\s\S]*?INSERT INTO im_cloud_audit_records_detail/u,
+  'audit recording must dual-write the metadata detail row in one statement',
+);
+for (const [version, table] of [
+  ['0045_im_cloud_usage_detail', 'im_cloud_usage_records_detail'],
+  ['0046_im_cloud_audit_detail', 'im_cloud_audit_records_detail'],
+]) {
+  assert.ok(
+    read(`database/migrations/postgres/${version}.up.sql`).includes(`CREATE TABLE IF NOT EXISTS ${table}`),
+    `${version} must create ${table}`,
+  );
+  assert.ok(
+    read(`database/migrations/postgres/${version}.down.sql`).includes(`DROP TABLE IF EXISTS ${table}`),
+    `${version} rollback must drop only ${table}`,
+  );
+}
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

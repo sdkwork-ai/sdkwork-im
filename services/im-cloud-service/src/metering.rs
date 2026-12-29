@@ -53,10 +53,19 @@ pub(crate) fn record_usage(
     }
     let period = Utc::now().format("%Y-%m").to_string();
     client.execute(
-        "INSERT INTO im_cloud_usage_records \
+        "WITH inserted AS ( \
+         INSERT INTO im_cloud_usage_records \
          (tenant_id, organization_id, application_id, environment, usage_id, metric, quantity, \
           period) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+         RETURNING tenant_id, organization_id, application_id, environment, usage_id, \
+            metadata_json, occurred_at) \
+         INSERT INTO im_cloud_usage_records_detail \
+         (tenant_id, organization_id, application_id, environment, usage_id, metadata_json, \
+          occurred_at) \
+         SELECT tenant_id, organization_id, application_id, environment, usage_id, \
+            metadata_json, occurred_at FROM inserted \
+         WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
         &[
             &app.tenant_id,
             &app.organization_id,
