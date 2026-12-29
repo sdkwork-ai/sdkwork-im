@@ -110,6 +110,10 @@ upsert and detail-table inserts.
   cross-request write bottleneck. The SELECT now carries `last_used_at` and
   the update is throttled to at most once per 60 seconds per credential;
   last-used telemetry remains best-effort and never gates authentication.
+- `issue_user_token_sync` resolves user status and application token secret
+  in one scoped lookup, then upserts the device, inserts the session, and
+  updates user last-active in one data-modifying CTE instead of two reads and
+  three separate writes.
 
 ### 2.3 Usage summary covering index
 

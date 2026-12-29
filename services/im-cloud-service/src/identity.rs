@@ -267,10 +267,37 @@ impl CloudService {
     ) -> Result<TokenView, CloudError> {
         validate_app_scope(app)?;
         let user_id = normalize_user_id(user_id)?;
-        let user = self.get_user_sync(app, &user_id)?;
-        if user.status != "active" {
+        let mut client = self.connection()?;
+        // One scoped lookup resolves the user status and application token
+        // secret; the previous flow issued a full user/detail read plus a
+        // separate secret query before any write.
+        let account_row = client
+            .query_opt(
+                "SELECT user_row.status, app.token_secret \
+                 FROM im_cloud_users AS user_row \
+                 LEFT JOIN im_cloud_applications AS app \
+                   ON app.tenant_id = user_row.tenant_id \
+                  AND app.organization_id = user_row.organization_id \
+                  AND app.application_id = user_row.application_id \
+                 WHERE user_row.tenant_id = $1 AND user_row.organization_id = $2 \
+                   AND user_row.application_id = $3 AND user_row.environment = $4 \
+                   AND user_row.user_id = $5",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &user_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("application user not found"))?;
+        let status: String = account_row.get("status");
+        if status != "active" {
             return Err(CloudError::forbidden("the application user is not active"));
         }
+        let token_secret: String = account_row
+            .get::<_, Option<String>>("token_secret")
+            .ok_or_else(|| CloudError::internal("application token secret is unavailable"))?;
         let device_id = match request
             .device_id
             .as_deref()
@@ -303,15 +330,6 @@ impl CloudService {
         let expires_at = Utc::now() + Duration::seconds(lifetime);
         let session_id = new_id("imsess", 24);
 
-        let mut client = self.connection()?;
-        let token_secret: String = client
-            .query_one(
-                "SELECT token_secret FROM im_cloud_applications \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3",
-                &[&app.tenant_id, &app.organization_id, &app.application_id],
-            )
-            .map(|row| row.get(0))?;
-
         let payload = TokenPayload {
             v: 1,
             sid: session_id.clone(),
@@ -324,16 +342,35 @@ impl CloudService {
         };
         let token = mint_user_token(&payload, &token_secret)?;
 
+        // Upsert the device, create the session, and touch the user in one
+        // data-modifying CTE so token issuance stays a compact transaction.
         let mut tx = client.transaction()?;
-        tx.execute(
-            "INSERT INTO im_cloud_devices \
+        tx.query_one(
+            "WITH device AS ( \
+             INSERT INTO im_cloud_devices \
              (tenant_id, organization_id, application_id, environment, user_id, device_id, \
               device_name, device_type, os_version, client_version, status, last_active_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', NOW()) \
-             ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id, device_id) \
-             DO UPDATE SET device_name = EXCLUDED.device_name, device_type = EXCLUDED.device_type, \
-                 os_version = EXCLUDED.os_version, client_version = EXCLUDED.client_version, \
-                 status = 'active', revoked_at = NULL, last_active_at = NOW()",
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, user_id, \
+                          device_id) \
+             DO UPDATE SET device_name = EXCLUDED.device_name, \
+                 device_type = EXCLUDED.device_type, os_version = EXCLUDED.os_version, \
+                 client_version = EXCLUDED.client_version, status = 'active', \
+                 revoked_at = NULL, last_active_at = NOW() \
+             RETURNING tenant_id), \
+             session AS ( \
+             INSERT INTO im_cloud_user_sessions \
+             (tenant_id, organization_id, application_id, environment, session_id, user_id, \
+              device_id, expires_at) \
+             SELECT $1, $2, $3, $4, $11, $5, $6, $12 FROM device \
+             RETURNING session_id), \
+             touched_user AS ( \
+             UPDATE im_cloud_users SET last_active_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = $5 \
+             RETURNING user_id) \
+             SELECT (SELECT session_id FROM session) AS session_id, \
+                    (SELECT user_id FROM touched_user) AS user_id",
             &[
                 &app.tenant_id,
                 &app.organization_id,
@@ -345,34 +382,8 @@ impl CloudService {
                 &device_type,
                 &os_version,
                 &client_version,
-            ],
-        )?;
-        tx.execute(
-            "INSERT INTO im_cloud_user_sessions \
-             (tenant_id, organization_id, application_id, environment, session_id, user_id, \
-              device_id, expires_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-            &[
-                &app.tenant_id,
-                &app.organization_id,
-                &app.application_id,
-                &app.environment,
                 &session_id,
-                &user_id,
-                &device_id,
                 &expires_at,
-            ],
-        )?;
-        tx.execute(
-            "UPDATE im_cloud_users SET last_active_at = NOW() \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND user_id = $5",
-            &[
-                &app.tenant_id,
-                &app.organization_id,
-                &app.application_id,
-                &app.environment,
-                &user_id,
             ],
         )?;
         tx.commit()?;
