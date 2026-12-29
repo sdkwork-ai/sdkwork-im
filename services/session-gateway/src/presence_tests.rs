@@ -140,6 +140,61 @@ fn test_presence_state_store_isolates_organizations_for_same_principal_and_devic
 }
 
 #[test]
+fn test_presence_runtime_cache_is_bounded_and_rehydrates_from_store() {
+    let store = Arc::new(RuntimeMemoryPresenceStateStore::default());
+    for (device, seen) in [
+        ("d1", "2026-05-06T00:00:01.000Z"),
+        ("d2", "2026-05-06T00:00:02.000Z"),
+        ("d3", "2026-05-06T00:00:03.000Z"),
+    ] {
+        store
+            .save_state(presence_record(device, seen))
+            .expect("presence state save");
+    }
+    let runtime = PresenceRuntime::with_store_and_cache_limit(store, 2);
+    let auth = AppContext {
+        tenant_id: "100001".into(),
+        organization_id: "0".into(),
+        user_id: "1".into(),
+        session_id: Some("s_d3".into()),
+        app_id: None,
+        environment: None,
+        deployment_mode: None,
+        auth_level: None,
+        data_scope: Default::default(),
+        permission_scope: Default::default(),
+        actor_id: "1".into(),
+        actor_kind: "user".into(),
+        device_id: Some("d3".into()),
+    };
+    runtime
+        .ensure_client_route_entry(&auth, "d3")
+        .expect("ensure route entry");
+    runtime.enforce_runtime_cache_capacity();
+    let cached_entries: usize = lock_presence_mutex(&runtime.entries, "presence store")
+        .values()
+        .map(|devices| devices.len())
+        .sum();
+    assert!(
+        cached_entries <= 2,
+        "presence runtime cache must stay within its bound, cached {cached_entries}"
+    );
+
+    let snapshot = runtime
+        .presence_snapshot(&auth, Some("d3".into()), Vec::new())
+        .expect("presence snapshot rehydrates from store");
+    let device_ids: Vec<&str> = snapshot
+        .devices
+        .iter()
+        .map(|device| device.device_id.as_str())
+        .collect();
+    assert!(
+        device_ids.contains(&"d1") && device_ids.contains(&"d2") && device_ids.contains(&"d3"),
+        "rehydrated snapshot must include every stored device: {device_ids:?}"
+    );
+}
+
+#[test]
 fn test_memory_presence_stores_share_principal_scope_key_shape() {
     use im_adapters_local_memory::MemoryPresenceStateStore;
 

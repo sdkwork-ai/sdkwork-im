@@ -7,6 +7,7 @@ use sdkwork_im_contract_core::{
 };
 use sdkwork_im_runtime_link::decide_resume;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use im_app_context::AppContext;
@@ -21,6 +22,25 @@ use crate::session_fence::{SessionFenceDecision, decide_session_fence};
 const PRESENCE_EXPIRATION_BATCH_LIMIT: usize = 1_000;
 const PRESENCE_MAINTENANCE_WORKER_ID: &str = "session-gateway-maintenance";
 
+/// Upper bound on cached (principal, device) presence runtime entries.
+/// The runtime cache is fully reconstructible from the durable
+/// `PresenceStateStore`, so exceeding this bound evicts entries (offline and
+/// oldest-seen first) and clears the scope's restore marker so the next access
+/// re-hydrates from the store. This keeps a long-lived gateway process bounded
+/// across millions of device identities.
+const PRESENCE_RUNTIME_CACHE_MAX_ENTRIES_DEFAULT: usize = 100_000;
+const PRESENCE_RUNTIME_CACHE_MAX_SCOPES: usize = 50_000;
+const PRESENCE_RUNTIME_CACHE_MAINTENANCE_INTERVAL: u64 = 64;
+const PRESENCE_RUNTIME_CACHE_MAX_ENTRIES_ENV: &str = "SDKWORK_IM_PRESENCE_CACHE_MAX_ENTRIES";
+
+fn resolve_presence_cache_max_entries() -> usize {
+    std::env::var(PRESENCE_RUNTIME_CACHE_MAX_ENTRIES_ENV)
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .filter(|value| *value >= 16)
+        .unwrap_or(PRESENCE_RUNTIME_CACHE_MAX_ENTRIES_DEFAULT)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct PresenceRuntimeEntry {
     view: PresenceClientView,
@@ -32,6 +52,8 @@ pub struct PresenceRuntime {
     entries: Arc<Mutex<HashMap<String, HashMap<String, PresenceRuntimeEntry>>>>,
     restored_principals: Arc<Mutex<HashSet<String>>>,
     state_store: Arc<dyn PresenceStateStore>,
+    max_cached_entries: usize,
+    cache_maintenance_tick: Arc<AtomicU64>,
 }
 
 #[derive(Clone, Default)]
@@ -228,10 +250,100 @@ impl PresenceRuntime {
     where
         S: PresenceStateStore + 'static,
     {
+        Self::with_store_and_cache_limit(state_store, resolve_presence_cache_max_entries())
+    }
+
+    fn with_store_and_cache_limit<S>(state_store: Arc<S>, max_cached_entries: usize) -> Self
+    where
+        S: PresenceStateStore + 'static,
+    {
         Self {
             entries: Arc::new(Mutex::new(HashMap::new())),
             restored_principals: Arc::new(Mutex::new(HashSet::new())),
             state_store,
+            max_cached_entries: max_cached_entries.max(1),
+            cache_maintenance_tick: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    /// Throttled cache-capacity check. Runs every N inserts so the steady
+    /// path stays O(1) while memory remains bounded.
+    fn maintain_runtime_cache_capacity(&self) {
+        let tick = self.cache_maintenance_tick.fetch_add(1, Ordering::Relaxed);
+        if tick % PRESENCE_RUNTIME_CACHE_MAINTENANCE_INTERVAL != 0 {
+            return;
+        }
+        self.enforce_runtime_cache_capacity();
+    }
+
+    /// Trims the reconstructible presence cache to its configured bounds.
+    /// Evicts offline entries with the oldest last-seen timestamp first, then
+    /// connected entries, and drops the restore marker of every touched scope
+    /// so the next access re-hydrates the complete scope from `state_store`.
+    fn enforce_runtime_cache_capacity(&self) {
+        let mut entries = lock_presence_mutex(&self.entries, "presence runtime");
+        let total_entries: usize = entries.values().map(|devices| devices.len()).sum();
+        if total_entries <= self.max_cached_entries
+            && entries.len() <= PRESENCE_RUNTIME_CACHE_MAX_SCOPES
+        {
+            return;
+        }
+        let mut candidates: Vec<(bool, String, String, String)> =
+            Vec::with_capacity(total_entries);
+        for (scope, devices) in entries.iter() {
+            for (device_id, entry) in devices {
+                let evict_after_offline = if matches!(entry.view.status, PresenceStatus::Offline) {
+                    false
+                } else {
+                    true
+                };
+                let seen_at = entry
+                    .view
+                    .last_seen_at
+                    .clone()
+                    .or_else(|| entry.view.last_resume_at.clone())
+                    .unwrap_or_default();
+                candidates.push((
+                    evict_after_offline,
+                    seen_at,
+                    scope.clone(),
+                    device_id.clone(),
+                ));
+            }
+        }
+        candidates.sort_by(|left, right| {
+            left.0
+                .cmp(&right.0)
+                .then_with(|| left.1.cmp(&right.1))
+        });
+        let mut excess = total_entries.saturating_sub(self.max_cached_entries);
+        let mut touched_scopes: HashSet<String> = HashSet::new();
+        for (_, _, scope, device_id) in candidates {
+            if excess == 0 {
+                break;
+            }
+            if let Some(devices) = entries.get_mut(scope.as_str())
+                && devices.remove(device_id.as_str()).is_some()
+            {
+                excess -= 1;
+                touched_scopes.insert(scope.clone());
+                if devices.is_empty() {
+                    entries.remove(scope.as_str());
+                }
+            }
+        }
+        while entries.len() > PRESENCE_RUNTIME_CACHE_MAX_SCOPES {
+            let Some(scope) = entries.keys().next().cloned() else {
+                break;
+            };
+            entries.remove(scope.as_str());
+            touched_scopes.insert(scope);
+        }
+        if !touched_scopes.is_empty() {
+            let mut restored = lock_presence_mutex(&self.restored_principals, "presence runtime");
+            for scope in touched_scopes {
+                restored.remove(scope.as_str());
+            }
         }
     }
 
@@ -582,12 +694,16 @@ impl PresenceRuntime {
                 .map_err(PresenceRuntimeError::presence_store)?;
         }
 
+        // Keep entries locked while publishing the restore marker so cache
+        // eviction (entries -> restored lock order) observes a complete scope
+        // and cannot remove a marker that was not yet inserted.
         let mut entries = lock_presence_mutex(&self.entries, "presence runtime");
-        let scope_entries = entries.entry(scope_key.clone()).or_default();
-        for (device_id, entry) in runtime_entries {
-            scope_entries.entry(device_id).or_insert(entry);
+        {
+            let scope_entries = entries.entry(scope_key.clone()).or_default();
+            for (device_id, entry) in runtime_entries {
+                scope_entries.entry(device_id).or_insert(entry);
+            }
         }
-        drop(entries);
         lock_presence_mutex(&self.restored_principals, "presence runtime").insert(scope_key);
 
         Ok(())
@@ -639,6 +755,7 @@ impl PresenceRuntime {
             auth.actor_kind.as_str(),
             auth.actor_id.as_str(),
         )?;
+        self.maintain_runtime_cache_capacity();
 
         Ok(entry)
     }
@@ -734,10 +851,15 @@ impl PresenceRuntime {
         }
 
         let mut entries = lock_presence_mutex(&self.entries, "presence runtime");
-        entries
+        let inserted = entries
             .entry(scope_key)
             .or_default()
-            .insert(device_id.to_owned(), expired_entry);
+            .insert(device_id.to_owned(), expired_entry)
+            .is_none();
+        drop(entries);
+        if inserted {
+            self.maintain_runtime_cache_capacity();
+        }
     }
 }
 
