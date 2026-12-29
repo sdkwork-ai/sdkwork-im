@@ -2051,6 +2051,11 @@ CREATE TABLE IF NOT EXISTS im_space_members (
 CREATE INDEX IF NOT EXISTS idx_im_space_members_user
     ON im_space_members (tenant_id, organization_id, user_id, role);
 
+CREATE INDEX IF NOT EXISTS idx_im_space_members_user_page
+    ON im_space_members (
+        tenant_id, organization_id, user_id, joined_at DESC, space_id
+    );
+
 CREATE INDEX IF NOT EXISTS idx_im_space_members_space_page
     ON im_space_members (
         tenant_id, organization_id, space_id, joined_at ASC, user_id ASC
