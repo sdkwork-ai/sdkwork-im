@@ -35,7 +35,7 @@
         "ai-generation",
         "auth-sign-in"
       ],
-      "gateCommand": "pnpm run audit:bundle-budget",
+      "gateCommand": "pnpm run check:bundle-budget",
       "evidence": [
         "H5 route pages are loaded through lazy route boundaries; bootstrap keeps only the shell, session/auth gate, router, i18n, and theme.",
         "Feature runtimes and generated SDK clients load on demand per capability; unauthenticated sign-in is isolated from the authenticated mobile shell.",

@@ -35,7 +35,7 @@
         "orders",
         "ai-generation"
       ],
-      "gateCommand": "pnpm run audit:bundle-budget",
+      "gateCommand": "pnpm run check:bundle-budget",
       "evidence": [
         "Route pages are loaded through React.lazy dynamic imports in the PC shell and package route contributions; the shell entry imports bootstrap, session/auth, router, i18n, and theme only.",
         "Generated admin/backend SDK clients reside behind route-scoped lazy service boundaries; heavy editors, charts, and media capabilities stay out of the initial graph.",

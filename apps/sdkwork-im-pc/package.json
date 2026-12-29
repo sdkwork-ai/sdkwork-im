@@ -63,7 +63,7 @@
     "build:test:cloud": "node ../../../sdkwork-specs/tools/build-browser-client.mjs --app-root . --environment test --deployment-profile cloud",
     "build:staging:cloud": "node ../../../sdkwork-specs/tools/build-browser-client.mjs --app-root . --environment staging --deployment-profile cloud",
     "build:prod:cloud": "node ../../../sdkwork-specs/tools/build-browser-client.mjs --app-root . --environment prod --deployment-profile cloud",
-    "audit:bundle-budget": "node ../../../sdkwork-specs/tools/audit-web-app-bundle-budget.mjs --dist dist/standalone/prod --html index.html --class web-desktop --no-sidecars"
+    "check:bundle-budget": "node ../../../sdkwork-specs/tools/audit-web-app-bundle-budget.mjs --dist dist/standalone/prod --html index.html --class web-desktop --no-sidecars"
   },
   "dependencies": {
     "@sdkwork/appbase-pc-react": "workspace:*",
