@@ -1723,3 +1723,155 @@ fn cursor_pagination_for_applications_members_inbox_and_sync_events() {
         Some("alice")
     );
 }
+
+#[test]
+fn application_updates_environments_and_disabled_enforcement() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "lifecycle");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "test");
+    let app = app_scope_from_credential(
+        &service
+            .verify_server_key_sync(&credential.secret)
+            .expect("verify server key"),
+    );
+    create_user(&service, &app, "u1");
+    let token = issue_token(&service, &app, "u1");
+
+    // Environment listing exposes the three ordered environments.
+    let environments = service
+        .list_environments_sync(&admin, &app_record.application_id)
+        .expect("list environments");
+    let names: Vec<&str> = environments
+        .iter()
+        .map(|environment| environment.environment.as_str())
+        .collect();
+    assert_eq!(names, vec!["development", "test", "production"]);
+
+    // Update application metadata; omitted settings/fields keep prior values.
+    let updated = service
+        .update_application_sync(
+            &admin,
+            &app_record.application_id,
+            &UpdateApplicationRequest {
+                name: Some("Lifecycle Renamed".to_owned()),
+                description: Some("updated description".to_owned()),
+                app_type: Some("chat".to_owned()),
+                settings: Some(json!({"maxMembers": 200})),
+                ..Default::default()
+            },
+            "tester",
+        )
+        .expect("update application");
+    assert_eq!(updated.name, "Lifecycle Renamed");
+    assert_eq!(updated.description, "updated description");
+    assert_eq!(updated.app_type, "chat");
+    let renamed_only = service
+        .update_application_sync(
+            &admin,
+            &app_record.application_id,
+            &UpdateApplicationRequest {
+                name: Some("Lifecycle Renamed Only".to_owned()),
+                ..Default::default()
+            },
+            "tester",
+        )
+        .expect("update name only");
+    assert_eq!(renamed_only.name, "Lifecycle Renamed Only");
+    assert_eq!(renamed_only.description, "updated description");
+    assert!(
+        service
+            .update_application_sync(
+                &admin,
+                &app_record.application_id,
+                &UpdateApplicationRequest {
+                    status: Some("deleted".to_owned()),
+                    ..Default::default()
+                },
+                "tester",
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .create_credential_sync(
+                &admin,
+                &app_record.application_id,
+                "test",
+                &CreateCredentialRequest {
+                    kind: "invalid".to_owned(),
+                    ..Default::default()
+                },
+                "tester",
+            )
+            .is_err()
+    );
+    let client_credential = service
+        .create_credential_sync(
+            &admin,
+            &app_record.application_id,
+            "test",
+            &CreateCredentialRequest {
+                kind: "client".to_owned(),
+                ..Default::default()
+            },
+            "tester",
+        )
+        .expect("client credential");
+    assert_eq!(client_credential.credential.scopes, vec!["im.client"]);
+    assert!(service.verify_server_key_sync(&client_credential.secret).is_err());
+
+    // Disabling the application stops credentials and issued tokens; enabling
+    // restores them without leaking into another tenant.
+    let disabled = service
+        .update_application_sync(
+            &admin,
+            &app_record.application_id,
+            &UpdateApplicationRequest {
+                status: Some("disabled".to_owned()),
+                ..Default::default()
+            },
+            "tester",
+        )
+        .expect("disable application");
+    assert_eq!(disabled.status, "disabled");
+    assert!(disabled.disabled_at.is_some());
+    assert!(service.verify_server_key_sync(&credential.secret).is_err());
+    assert!(service.verify_user_token_sync(&token.token).is_err());
+    assert!(
+        service
+            .create_credential_sync(
+                &admin,
+                &app_record.application_id,
+                "test",
+                &CreateCredentialRequest {
+                    kind: "server".to_owned(),
+                    ..Default::default()
+                },
+                "tester",
+            )
+            .is_err()
+    );
+    let other_admin = admin_for(&new_tenant());
+    assert!(
+        service
+            .list_environments_sync(&other_admin, &app_record.application_id)
+            .is_err()
+    );
+    let active = service
+        .update_application_sync(
+            &admin,
+            &app_record.application_id,
+            &UpdateApplicationRequest {
+                status: Some("active".to_owned()),
+                ..Default::default()
+            },
+            "tester",
+        )
+        .expect("re-enable application");
+    assert_eq!(active.status, "active");
+    assert!(active.disabled_at.is_none());
+    assert!(service.verify_server_key_sync(&credential.secret).is_ok());
+    assert!(service.verify_user_token_sync(&token.token).is_ok());
+}

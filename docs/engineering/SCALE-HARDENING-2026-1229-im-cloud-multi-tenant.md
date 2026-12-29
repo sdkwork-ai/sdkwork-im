@@ -231,7 +231,7 @@ Executed on 2026-12-29:
 - `cargo check -p im-cloud-service --tests` (isolated offline workspace against
   the same sources): passed.
 - `cargo test -p im-cloud-service --test cloud_core_test` against PostgreSQL
-  with the cloud migrations applied to an isolated schema: 10 passed, 0 failed,
+  with the cloud migrations applied to an isolated schema: 11 passed, 0 failed,
   including the new
   `large_group_batch_fanout_membership_and_inbox_hydration` test covering a
   60-member group message fan-out, 20-member batch add, direct inbox peer
