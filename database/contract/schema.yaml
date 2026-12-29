@@ -30,6 +30,9 @@ tables:
   - name: im_inbox_events
     lifecycle_status: active
     owner: im-platform
+  - name: im_inbox_events_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_commit_journal
     lifecycle_status: active
     owner: im-platform

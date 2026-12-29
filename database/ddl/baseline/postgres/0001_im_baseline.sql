@@ -277,6 +277,28 @@ CREATE INDEX IF NOT EXISTS idx_im_inbox_events_retention_until
     ON im_inbox_events (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload side row for an inbox event. The hot inbox row
+-- keeps source identity, consumer, processing state, timestamps, and
+-- retention columns; the bounded event payload is backfilled here and will be
+-- dual-written with the parent row by the inbox writer path.
+CREATE TABLE IF NOT EXISTS im_inbox_events_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    inbox_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_inbox_events_detail
+        PRIMARY KEY (tenant_id, organization_id, inbox_id),
+    CONSTRAINT fk_im_inbox_events_detail_event
+        FOREIGN KEY (tenant_id, organization_id, inbox_id)
+        REFERENCES im_inbox_events (tenant_id, organization_id, inbox_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_inbox_events_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
+);
+
 -- ============================================================
 -- 6. Commit Journal（重建，offset 独立于 aggregate_seq）
 -- ============================================================

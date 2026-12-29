@@ -89,6 +89,19 @@
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
     },
     {
+      "table_name": "im_inbox_events_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "instant_messaging",
+      "table_profile": "inbox_event",
+      "system_of_record": true,
+      "write_owner": "session-gateway",
+      "migration": "database/migrations/postgres/0054_im_inbox_event_detail.up.sql",
+      "notes": "Scoped 1:1 inbox event payload side row; backfilled from im_inbox_events and cascade-deleted with it. Inbox writers must dual-write this row with the parent."
+    },
+    {
       "table_name": "im_commit_journal",
       "owner": "im-platform",
       "compliance_level": "L2",
