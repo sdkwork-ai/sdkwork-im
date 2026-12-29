@@ -199,6 +199,7 @@ async function snapshotInputs(settings) {
     binary: await hashFile(path.resolve(repoRoot, settings.binary)),
     appConfig: await hashFile(path.join(repoRoot, 'agent.app.config.json')),
     database: await hashDir(path.join(repoRoot, 'database')),
+    oem: await hashDir(path.join(repoRoot, 'etc/oem')),
     pcDist: await hashDir(path.join(repoRoot, PC_DIST)),
     h5Dist: await hashDir(path.join(repoRoot, H5_DIST)),
     modules: {},
@@ -206,6 +207,10 @@ async function snapshotInputs(settings) {
   for (const workspace of EMBEDDED_MODULE_WORKSPACES) {
     const workspaceRoot = path.join(repoRoot, '..', workspace);
     inputs.modules[workspace] = await hashDir(path.join(workspaceRoot, 'database'));
+    const oemDir = path.join(workspaceRoot, 'etc/oem');
+    if (existsSync(oemDir)) {
+      inputs.modules[`${workspace}/etc/oem`] = await hashDir(oemDir);
+    }
     for (const extraDir of EXTRA_APP_ROOT_DIRS[workspace] ?? []) {
       inputs.modules[`${workspace}/${extraDir}`] = await hashDir(
         path.join(workspaceRoot, extraDir),
@@ -254,6 +259,7 @@ async function assembleBuildContext(settings) {
   await cp(path.resolve(repoRoot, settings.binary), path.join(buildDir, 'bin', GATEWAY_BINARY_NAME));
   await cp(path.join(repoRoot, 'agent.app.config.json'), path.join(buildDir, 'agent.app.config.json'));
   await cp(path.join(repoRoot, 'database'), path.join(buildDir, 'database'), { recursive: true });
+  await cp(path.join(repoRoot, 'etc/oem'), path.join(buildDir, 'etc/oem'), { recursive: true });
   await cp(path.join(repoRoot, PC_DIST), path.join(buildDir, 'web', 'sdkwork-im-pc', 'dist'), { recursive: true });
   await cp(path.join(repoRoot, H5_DIST), path.join(buildDir, 'web', 'sdkwork-im-h5', 'dist'), { recursive: true });
   for (const workspace of EMBEDDED_MODULE_WORKSPACES) {
@@ -263,6 +269,14 @@ async function assembleBuildContext(settings) {
       path.join(buildDir, 'modules', workspace, 'database'),
       { recursive: true },
     );
+    const oemDir = path.join(workspaceRoot, 'etc/oem');
+    if (existsSync(oemDir)) {
+      await cp(
+        oemDir,
+        path.join(buildDir, 'modules', workspace, 'etc/oem'),
+        { recursive: true },
+      );
+    }
     for (const extraDir of EXTRA_APP_ROOT_DIRS[workspace] ?? []) {
       await cp(
         path.join(workspaceRoot, extraDir),
@@ -312,6 +326,7 @@ async function main() {
       ['gateway binary', settings.binary],
       ['app manifest', 'agent.app.config.json'],
       ['IM database module', 'database'],
+      ['IM OEM catalog', 'etc/oem/oem.catalog.json'],
       ['PC renderer dist', PC_DIST],
       ['H5 renderer dist', H5_DIST],
     ]) {
@@ -327,6 +342,12 @@ async function main() {
         throw new Error(
           `embedded database module missing for ${workspace}: ` +
           path.join(repoRoot, '..', workspace, 'database'),
+        );
+      }
+      const oemDir = path.join(repoRoot, '..', workspace, 'etc', 'oem');
+      if (existsSync(oemDir) && !existsSync(path.join(oemDir, 'oem.catalog.json'))) {
+        throw new Error(
+          `embedded OEM catalog missing for ${workspace}: ${path.join(oemDir, 'oem.catalog.json')}`,
         );
       }
     }

@@ -75,24 +75,24 @@
   },
   "surfaces": {
     "sdkwork-im-pc": {
-      "deployApplicationId": "390908719111606272",
-      "deployApplicationUuid": "43251b09-ec19-4ebf-a417-5479ecc332fc"
+      "deployApplicationId": "396341403191349248",
+      "deployApplicationUuid": "cf6a74c6-6e43-4e70-b170-deae1c2de1a1"
     },
     "sdkwork-im-h5": {
-      "deployApplicationId": "390908717526159360",
-      "deployApplicationUuid": "b65893a5-9258-49ae-a909-36160ba2a819"
+      "deployApplicationId": "396340751820132352",
+      "deployApplicationUuid": "59d8cd69-39d5-4ecb-b892-54189ef1ee03"
     },
     "sdkwork-im-flutter-mobile": {
-      "deployApplicationId": "390908715823271936",
-      "deployApplicationUuid": "88bd75c2-fcbf-4a38-9ce1-bb69d7e59eb7"
+      "deployApplicationId": "396348253412528128",
+      "deployApplicationUuid": "ab6419ca-1186-4bf7-a60f-e75fa04df239"
     },
     "sdkwork-im-mini-program": {
-      "deployApplicationId": "390908719124189185",
-      "deployApplicationUuid": "c6cdf984-2336-4156-a7e5-4df39da7ce47"
+      "deployApplicationId": "396341158755700736",
+      "deployApplicationUuid": "1fdcf476-1cb7-49c5-aef9-4f73eb26016a"
     },
     "sdkwork-im-harmony-mobile": {
-      "deployApplicationId": "390908717492604928",
-      "deployApplicationUuid": "f679a328-3f69-4361-8120-841d5c21ee26"
+      "deployApplicationId": "396341158676008960",
+      "deployApplicationUuid": "a1ac6eec-157a-462e-b7df-593cc188689c"
     }
   },
   "tokens": {
@@ -102,7 +102,7 @@
     "ownershipScope": "TENANT"
   },
   "repository": {
-    "deployApplicationId": "390908715798106112",
-    "deployApplicationUuid": "f1443145-431c-4487-9c1d-6a757d3308d0"
+    "deployApplicationId": "396340651752427520",
+    "deployApplicationUuid": "6e02e3af-f90f-4f1a-9f33-6c536bff2264"
   }
 }

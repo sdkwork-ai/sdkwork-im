@@ -23,7 +23,7 @@ CREATE TABLE im_local_installation (
         CHECK (deployment_mode IN ('local', 'private', 'saas')),
     api_origin TEXT NOT NULL CHECK (length(api_origin) BETWEEN 8 AND 2048),
     tenant_id TEXT NOT NULL CHECK (length(tenant_id) BETWEEN 1 AND 256),
-    organization_id TEXT NOT NULL CHECK (length(organization_id) BETWEEN 1 AND 256),
+    organization_id TEXT NOT NULL DEFAULT '0' CHECK (length(organization_id) BETWEEN 1 AND 256),
     account_id TEXT NOT NULL CHECK (length(account_id) BETWEEN 1 AND 256),
     principal_kind TEXT NOT NULL
         CHECK (principal_kind IN ('user', 'agent', 'system', 'service')),
@@ -34,7 +34,7 @@ CREATE TABLE im_local_installation (
 
 CREATE TABLE im_local_conversation_cache (
     tenant_id TEXT NOT NULL,
-    organization_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
     principal_kind TEXT NOT NULL,
     principal_id TEXT NOT NULL,
     conversation_id TEXT NOT NULL,
@@ -54,7 +54,7 @@ CREATE INDEX idx_im_local_conversation_cache_scope_updated
 
 CREATE TABLE im_local_message_cache (
     tenant_id TEXT NOT NULL,
-    organization_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
     principal_kind TEXT NOT NULL,
     principal_id TEXT NOT NULL,
     conversation_id TEXT NOT NULL,
@@ -83,7 +83,7 @@ CREATE INDEX idx_im_local_message_cache_scope_cached
 
 CREATE TABLE im_local_cache_cursor (
     tenant_id TEXT NOT NULL,
-    organization_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
     principal_kind TEXT NOT NULL,
     principal_id TEXT NOT NULL,
     cursor_scope TEXT NOT NULL,
@@ -102,7 +102,7 @@ CREATE INDEX idx_im_local_cache_cursor_scope_cached
 
 CREATE TABLE im_local_pending_send (
     tenant_id TEXT NOT NULL,
-    organization_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
     principal_kind TEXT NOT NULL,
     principal_id TEXT NOT NULL,
     client_msg_id TEXT NOT NULL,

@@ -484,6 +484,31 @@ async function collectPackageFileEntries(plan, { generatedAt }) {
     });
   }
 
+  // Repository OEM catalog (etc/oem) ships beside database/ so runtime OEM
+  // seed-scope resolution uses the same binding and capabilities as source.
+  const rootOemRoot = path.join(repoRoot, 'etc', 'oem');
+  if (!existsSync(path.join(rootOemRoot, 'oem.catalog.json'))) {
+    throw new Error(`IM OEM catalog missing: ${path.join(rootOemRoot, 'oem.catalog.json')}`);
+  }
+  for (const filePath of listFiles(rootOemRoot)) {
+    const relative = path.relative(rootOemRoot, filePath).replaceAll('\\', '/');
+    if (isSensitiveModulePath(relative)) {
+      continue;
+    }
+    const data = await readFile(filePath);
+    files.push({
+      path: `etc/oem/${relative}`,
+      size: data.length,
+      sha256: sha256(data),
+      module: 'sdkwork-im',
+    });
+    fileEntries.push({
+      relativePath: `etc/oem/${relative}`,
+      data,
+      mode: 0o644,
+    });
+  }
+
   // Embedded dependency database modules (see EMBEDDED_MODULE_WORKSPACES).
   for (const moduleEntry of await collectEmbeddedModuleEntries(plan)) {
     files.push({
@@ -607,6 +632,27 @@ async function collectEmbeddedModuleEntries() {
         data,
         mode: 0o644,
       });
+    }
+    const oemRoot = path.join(workspaceRoot, 'etc', 'oem');
+    if (existsSync(oemRoot)) {
+      if (!existsSync(path.join(oemRoot, 'oem.catalog.json'))) {
+        throw new Error(
+          `embedded OEM catalog missing for ${workspace}: ${path.join(oemRoot, 'oem.catalog.json')}`,
+        );
+      }
+      for (const filePath of listFiles(oemRoot)) {
+        const relative = path.relative(oemRoot, filePath).replaceAll('\\', '/');
+        if (isSensitiveModulePath(relative)) {
+          continue;
+        }
+        const data = await readFile(filePath);
+        entries.push({
+          module: workspace,
+          relativePath: `modules/${workspace}/etc/oem/${relative}`,
+          data,
+          mode: 0o644,
+        });
+      }
     }
     for (const extraDir of EXTRA_APP_ROOT_DIRS[workspace] ?? []) {
       const extraRoot = path.join(workspaceRoot, extraDir);
@@ -890,6 +936,10 @@ function debianInstallPathsForArchivePath(plan, archivePath) {
   if (normalized.startsWith('database/')) {
     // IM database module resolves from SDKWORK_IM_APP_ROOT/database; kept
     // under immutable assets because the IM lifecycle only reads it.
+    return [`${LINUX_NATIVE_INSTALL_ROOT}/${normalized}`];
+  }
+  if (normalized.startsWith('etc/oem/')) {
+    // Repository OEM catalog resolves beside database/ from SDKWORK_IM_APP_ROOT.
     return [`${LINUX_NATIVE_INSTALL_ROOT}/${normalized}`];
   }
   if (normalized === APP_CONFIG_ARCHIVE_PATH) {
@@ -1407,7 +1457,12 @@ function macosPayloadPathForArchivePath(plan, archivePath) {
   if (normalized === INSTALL_MANIFEST_ARCHIVE_PATH) {
     return 'usr/share/sdkwork/im/install-manifest.json';
   }
-  if (normalized.startsWith('bin/') || normalized.startsWith('web/') || normalized === APP_CONFIG_ARCHIVE_PATH) {
+  if (
+    normalized.startsWith('bin/')
+    || normalized.startsWith('web/')
+    || normalized.startsWith('etc/oem/')
+    || normalized === APP_CONFIG_ARCHIVE_PATH
+  ) {
     return `usr/lib/sdkwork/im/${normalized}`;
   }
   return null;
@@ -1646,6 +1701,16 @@ async function collectNativeInstallerSnapshot(plan) {
     ).replaceAll('\\', '/');
     entries.push({
       path: `${IM_DATABASE_MODULE_ARCHIVE_PATH}/${relative}`,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+    });
+  }
+  for (const filePath of listFiles(path.join(repoRoot, 'etc', 'oem'))) {
+    const stat = await statFile(filePath);
+    const relative = path.relative(path.join(repoRoot, 'etc', 'oem'), filePath)
+      .replaceAll('\\', '/');
+    entries.push({
+      path: `etc/oem/${relative}`,
       size: stat.size,
       mtimeMs: stat.mtimeMs,
     });

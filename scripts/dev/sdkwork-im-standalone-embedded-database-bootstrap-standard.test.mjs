@@ -15,6 +15,9 @@ const embeddedSource = read(
   'crates/sdkwork-api-im-assembly/src/embedded_dependency_routes.rs',
 );
 const gatewayCargo = read('crates/sdkwork-api-im-standalone-gateway/Cargo.toml');
+const assemblyCargo = read('crates/sdkwork-api-im-assembly/Cargo.toml');
+const containerBuilder = read('scripts/build-im-standalone-container.mjs');
+const nativeInstallerBuilder = read('scripts/release/build-sdkwork-im-native-installer.mjs');
 const driveInstaller = read(
   '../sdkwork-drive/crates/sdkwork-drive-workspace-service/src/infrastructure/sql/installer.rs',
 );
@@ -56,21 +59,47 @@ assert.match(
 );
 
 assert.match(
-  gatewayCargo,
+  assemblyCargo,
   /sdkwork-knowledgebase-database-host/u,
-  'standalone gateway must depend on knowledgebase database host for lifecycle sync',
+  'embedded assembly must depend on knowledgebase database host for lifecycle sync',
 );
 
 assert.match(
-  gatewayCargo,
+  assemblyCargo,
   /sdkwork-mail-database-host/u,
-  'standalone gateway must depend on mail database host for lifecycle sync',
+  'embedded assembly must depend on mail database host for lifecycle sync',
 );
 
 assert.match(
   driveInstaller,
   /normalize_workspace_postgres_url/u,
   'drive postgres pool bootstrap must normalize the workspace PostgreSQL profile',
+);
+
+assert.match(
+  containerBuilder,
+  /path\.join\(repoRoot, 'etc\/oem'\)/u,
+  'standalone container build context must ship the IM repository etc/oem catalog',
+);
+assert.match(
+  containerBuilder,
+  /path\.join\(workspaceRoot, 'etc\/oem'\)/u,
+  'standalone container build context must ship each embedded module etc/oem catalog',
+);
+assert.match(
+  nativeInstallerBuilder,
+  /const rootOemRoot = path\.join\(repoRoot, 'etc', 'oem'\)/u,
+  'native server installer must package the IM repository etc/oem catalog',
+);
+assert.match(
+  nativeInstallerBuilder,
+  /const oemRoot = path\.join\(workspaceRoot, 'etc', 'oem'\)/u,
+  'native server installer must package each embedded module etc/oem catalog',
+);
+assert.match(
+  nativeInstallerBuilder,
+  /normalized\.startsWith\('etc\/oem\/'\)/u,
+  'native installers must map the repository etc/oem tree beside database/',
 );
 
 process.stdout.write(

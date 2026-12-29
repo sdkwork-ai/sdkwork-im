@@ -12,7 +12,7 @@ CREATE TABLE im_local_installation (
     deployment_mode TEXT NOT NULL CHECK (deployment_mode IN ('local', 'private', 'saas')),
     api_origin TEXT NOT NULL CHECK (length(api_origin) BETWEEN 8 AND 2048),
     tenant_id TEXT NOT NULL CHECK (length(tenant_id) BETWEEN 1 AND 256),
-    organization_id TEXT NOT NULL CHECK (length(organization_id) BETWEEN 1 AND 256),
+    organization_id TEXT NOT NULL DEFAULT '0' CHECK (length(organization_id) BETWEEN 1 AND 256),
     account_id TEXT NOT NULL CHECK (length(account_id) BETWEEN 1 AND 256),
     principal_kind TEXT NOT NULL CHECK (principal_kind IN ('user', 'agent', 'system', 'service')),
     principal_id TEXT NOT NULL CHECK (length(principal_id) BETWEEN 1 AND 256),
@@ -21,7 +21,7 @@ CREATE TABLE im_local_installation (
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE im_local_conversation_cache (
-    tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL,
+    tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL DEFAULT '0',
     principal_kind TEXT NOT NULL, principal_id TEXT NOT NULL,
     conversation_id TEXT NOT NULL,
     payload_ciphertext TEXT NOT NULL CHECK (payload_ciphertext LIKE 'enc-v1:%'),
@@ -32,7 +32,7 @@ CREATE INDEX idx_im_local_conversation_cache_scope_updated
     ON im_local_conversation_cache (tenant_id, organization_id, principal_kind, principal_id, cached_at_ms DESC, conversation_id);
 
 CREATE TABLE im_local_message_cache (
-    tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL,
+    tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL DEFAULT '0',
     principal_kind TEXT NOT NULL, principal_id TEXT NOT NULL,
     conversation_id TEXT NOT NULL, message_seq INTEGER NOT NULL CHECK (message_seq > 0),
     message_id TEXT NOT NULL,
@@ -46,7 +46,7 @@ CREATE INDEX idx_im_local_message_cache_scope_cached
     ON im_local_message_cache (tenant_id, organization_id, principal_kind, principal_id, cached_at_ms, message_seq);
 
 CREATE TABLE im_local_cache_cursor (
-    tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL,
+    tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL DEFAULT '0',
     principal_kind TEXT NOT NULL, principal_id TEXT NOT NULL,
     cursor_scope TEXT NOT NULL,
     cursor_ciphertext TEXT NOT NULL CHECK (cursor_ciphertext LIKE 'enc-v1:%'),
@@ -57,7 +57,7 @@ CREATE INDEX idx_im_local_cache_cursor_scope_cached
     ON im_local_cache_cursor (tenant_id, organization_id, principal_kind, principal_id, cached_at_ms);
 
 CREATE TABLE im_local_pending_send (
-    tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL,
+    tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL DEFAULT '0',
     principal_kind TEXT NOT NULL, principal_id TEXT NOT NULL,
     client_msg_id TEXT NOT NULL, conversation_id TEXT NOT NULL,
     payload_ciphertext TEXT NOT NULL CHECK (payload_ciphertext LIKE 'enc-v1:%'),

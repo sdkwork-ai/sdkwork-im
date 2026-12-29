@@ -10,9 +10,11 @@
 #   bin/sdkwork-api-im-standalone-gateway   compiled Linux release binary
 #   agent.app.config.json                 application identity manifest
 #   database/                               IM database module (manifest + migrations)
+#   etc/oem/                                IM repository OEM catalog and bindings
 #   web/sdkwork-im-pc/dist/                 PC renderer static build
 #   web/sdkwork-im-h5/dist/                 H5 renderer static build
 #   modules/<workspace>/database/           embedded dependency database modules
+#   modules/<workspace>/etc/oem/            embedded dependency OEM catalogs
 #
 # The gateway bootstraps the PostgreSQL schema/migrations itself on first
 # start (SDKWORK_DATABASE_AUTO_MIGRATE=true), so the image needs no
