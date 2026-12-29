@@ -3564,6 +3564,17 @@ CREATE INDEX IF NOT EXISTS idx_im_agent_dispatch_worker
         tenant_id, organization_id, status, next_attempt_at,
         lease_expires_at, id
     ) WHERE status IN (0, 1, 2, 3, 4);
+
+CREATE INDEX IF NOT EXISTS idx_im_agent_dispatch_claim_page
+    ON im_agent_dispatch (
+        tenant_id, organization_id, next_attempt_at,
+        lease_expires_at NULLS FIRST, id
+    ) WHERE status IN (0, 1, 2, 3, 5) AND attempt_count < max_attempts;
+
+CREATE INDEX IF NOT EXISTS idx_im_agent_dispatch_global_claim_page
+    ON im_agent_dispatch (
+        next_attempt_at, lease_expires_at NULLS FIRST, id
+    ) WHERE status IN (0, 1, 2, 3, 5) AND attempt_count < max_attempts;
 CREATE INDEX IF NOT EXISTS idx_im_agent_dispatch_source
     ON im_agent_dispatch (
         tenant_id, organization_id, conversation_id, source_message_seq,
