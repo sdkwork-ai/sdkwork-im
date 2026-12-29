@@ -933,6 +933,19 @@
       "notes": "Per-application development/test/production environments."
     },
     {
+      "table_name": "im_cloud_application_environments_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "instant_messaging",
+      "table_profile": "tenant_entity",
+      "system_of_record": true,
+      "write_owner": "im-cloud-service",
+      "migration": "database/migrations/postgres/0050_im_cloud_application_environment_detail.up.sql",
+      "notes": "Scoped 1:1 environment settings payload side row; dual-written transactionally with im_cloud_application_environments and cascade-deleted with it."
+    },
+    {
       "table_name": "im_cloud_credentials",
       "owner": "im-platform",
       "compliance_level": "L2",

@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 95
+- Registered IM tables: 96
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (72)
+### instant_messaging (73)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -44,6 +44,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_client_sync_cursors` | `client_sync_cursor_authority` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_client_sync_events` | `client_sync_event_log` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_cloud_application_environments` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
+| `im_cloud_application_environments_detail` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0050_im_cloud_application_environment_detail.up.sql` |
 | `im_cloud_applications` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_applications_detail` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0034_im_cloud_application_detail.up.sql` |
 | `im_cloud_audit_records` | `audit_log` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |

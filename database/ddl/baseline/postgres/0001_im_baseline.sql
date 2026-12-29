@@ -4917,6 +4917,28 @@ CREATE TABLE IF NOT EXISTS im_cloud_application_environments (
         CHECK (octet_length(settings_json::text) <= 65536)
 );
 
+-- One cohesive 1:1 settings side row for an application environment. The hot
+-- row keeps scope, environment identity, and status for auth lookups; the
+-- bounded settings JSON payload is dual-written here and cascade-deleted.
+CREATE TABLE IF NOT EXISTS im_cloud_application_environments_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    environment          TEXT NOT NULL,
+    settings_json        JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_application_environments_detail
+        PRIMARY KEY (tenant_id, organization_id, application_id, environment),
+    CONSTRAINT fk_im_cloud_application_environments_detail_environment
+        FOREIGN KEY (tenant_id, organization_id, application_id, environment)
+        REFERENCES im_cloud_application_environments (
+            tenant_id, organization_id, application_id, environment
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_application_environments_detail_settings_size
+        CHECK (octet_length(settings_json::text) <= 65536)
+);
+
 -- ---------------------------------------------------------------------------
 -- 3. Application credentials (client credentials and server keys)
 -- ---------------------------------------------------------------------------

@@ -20,7 +20,15 @@ use sdkwork_utils_rust::{
 const APPLICATION_COLUMNS: &str = "application_id, app_key, name, description, icon_url, \
     app_type, status, created_by, created_at, updated_at, disabled_at";
 
-const ENVIRONMENT_COLUMNS: &str = "environment, status, settings_json, created_at, updated_at";
+const ENVIRONMENT_COLUMNS: &str =
+    "environment_row.environment, environment_row.status, detail.settings_json, \
+     environment_row.created_at, environment_row.updated_at";
+
+const ENVIRONMENT_DETAIL_JOIN: &str = "INNER JOIN im_cloud_application_environments_detail AS detail \
+    ON detail.tenant_id = environment_row.tenant_id \
+   AND detail.organization_id = environment_row.organization_id \
+   AND detail.application_id = environment_row.application_id \
+   AND detail.environment = environment_row.environment";
 
 const CREDENTIAL_COLUMNS: &str = "credential_id, application_id, environment, kind, name, \
     secret_prefix, scopes_json, status, created_by, created_at, last_used_at, expires_at, revoked_at";
@@ -80,9 +88,18 @@ impl CloudService {
         )?;
         for environment in CLOUD_ENVIRONMENTS {
             tx.execute(
-                "INSERT INTO im_cloud_application_environments \
+                "WITH inserted AS ( \
+                 INSERT INTO im_cloud_application_environments \
                  (tenant_id, organization_id, application_id, environment) \
-                 VALUES ($1, $2, $3, $4)",
+                 VALUES ($1, $2, $3, $4) \
+                 RETURNING tenant_id, organization_id, application_id, environment, \
+                    settings_json, created_at, updated_at) \
+                 INSERT INTO im_cloud_application_environments_detail \
+                 (tenant_id, organization_id, application_id, environment, settings_json, \
+                  created_at, updated_at) \
+                 SELECT tenant_id, organization_id, application_id, environment, \
+                    settings_json, created_at, updated_at FROM inserted \
+                 WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
                 &[
                     &admin.tenant_id,
                     &admin.organization_id,
@@ -154,11 +171,13 @@ impl CloudService {
             } else {
                 let environment_rows = client.query(
                     &format!(
-                        "SELECT application_id, {ENVIRONMENT_COLUMNS} \
-                         FROM im_cloud_application_environments \
-                         WHERE tenant_id = $1 AND organization_id = $2 \
-                           AND application_id = ANY($3::text[]) \
-                         ORDER BY application_id ASC, CASE environment \
+                        "SELECT environment_row.application_id, {ENVIRONMENT_COLUMNS} \
+                         FROM im_cloud_application_environments AS environment_row \
+                         {ENVIRONMENT_DETAIL_JOIN} \
+                         WHERE environment_row.tenant_id = $1 \
+                           AND environment_row.organization_id = $2 \
+                           AND environment_row.application_id = ANY($3::text[]) \
+                         ORDER BY environment_row.application_id ASC, CASE environment_row.environment \
                            WHEN 'development' THEN 1 WHEN 'test' THEN 2 ELSE 3 END"
                     ),
                     &[&admin.tenant_id, &admin.organization_id, &application_ids],
@@ -779,9 +798,14 @@ fn load_environments<C: GenericClient>(
 ) -> Result<Vec<EnvironmentView>, CloudError> {
     let rows = client.query(
         &format!(
-            "SELECT {ENVIRONMENT_COLUMNS} FROM im_cloud_application_environments \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-             ORDER BY CASE environment WHEN 'development' THEN 1 WHEN 'test' THEN 2 ELSE 3 END"
+            "SELECT {ENVIRONMENT_COLUMNS} \
+             FROM im_cloud_application_environments AS environment_row \
+             {ENVIRONMENT_DETAIL_JOIN} \
+             WHERE environment_row.tenant_id = $1 \
+               AND environment_row.organization_id = $2 \
+               AND environment_row.application_id = $3 \
+             ORDER BY CASE environment_row.environment \
+               WHEN 'development' THEN 1 WHEN 'test' THEN 2 ELSE 3 END"
         ),
         &[&admin.tenant_id, &admin.organization_id, &application_id],
     )?;
