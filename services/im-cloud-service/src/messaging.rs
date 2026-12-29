@@ -626,8 +626,15 @@ impl CloudService {
             None,
             &json!({"conversationId": conversation_id}),
         )?;
+        let view = load_conversation_view(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            Some(&actor.user_id),
+        )?
+        .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         tx.commit()?;
-        self.get_conversation_sync(actor, &conversation_id)
+        Ok(view)
     }
 
     // -- membership -------------------------------------------------------
@@ -855,8 +862,15 @@ impl CloudService {
             )?;
         }
         sync_member_count(&mut tx, &actor.app, &conversation_id)?;
+        let view = load_conversation_view(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            Some(&actor.user_id),
+        )?
+        .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         tx.commit()?;
-        self.get_conversation_sync(actor, &conversation_id)
+        Ok(view)
     }
 
     pub fn remove_member_sync(
@@ -914,8 +928,15 @@ impl CloudService {
             &json!({"conversationId": conversation_id, "removedBy": actor.user_id}),
         )?;
         sync_member_count(&mut tx, &actor.app, &conversation_id)?;
+        let view = load_conversation_view(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            Some(&actor.user_id),
+        )?
+        .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         tx.commit()?;
-        self.get_conversation_sync(actor, &conversation_id)
+        Ok(view)
     }
 
     pub fn leave_conversation_sync(
@@ -1123,8 +1144,15 @@ impl CloudService {
             "conversation.owner_transferred",
             &json!({"conversationId": conversation_id, "newOwnerUserId": new_owner}),
         )?;
+        let view = load_conversation_view(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            Some(&actor.user_id),
+        )?
+        .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         tx.commit()?;
-        self.get_conversation_sync(actor, &conversation_id)
+        Ok(view)
     }
 
     pub fn update_member_sync(

@@ -133,6 +133,10 @@ upsert and detail-table inserts.
   the same transaction before commit, collapsing three/pooled connection
   acquisitions into one and removing the post-commit view query; the obsolete
   `get_user_ref` helper was removed.
+- `update_conversation_sync`, `add_members_sync`, `remove_member_sync`, and
+  `transfer_owner_sync` build their returned `ConversationView` inside the
+  mutation transaction before commit instead of opening a second pooled
+  connection and re-reading the conversation after commit.
 
 ### 2.3 Usage summary covering index
 
