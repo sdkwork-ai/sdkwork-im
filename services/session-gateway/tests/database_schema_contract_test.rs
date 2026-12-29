@@ -253,6 +253,8 @@ fn test_core_im_postgres_schema_defines_high_volume_payload_bounds() {
             "constraint chk_im_user_profiles_detail_privacy_settings_size check (\n        octet_length(im_privacy_settings::text) <= 65536\n    )",
             "create table if not exists im_cloud_application_environments_detail",
             "constraint chk_im_cloud_application_environments_detail_settings_size\n        check (octet_length(settings_json::text) <= 65536)",
+            "create table if not exists im_cloud_conversations_detail",
+            "constraint chk_im_cloud_conversations_detail_settings_size\n        check (octet_length(settings_json::text) <= 65536)",
         ],
     );
 }

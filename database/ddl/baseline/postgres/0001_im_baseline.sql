@@ -5157,6 +5157,29 @@ CREATE TABLE IF NOT EXISTS im_cloud_conversations (
         CHECK (octet_length(settings_json::text) <= 65536)
 );
 
+-- One cohesive 1:1 settings side row for an IM Cloud conversation. The hot
+-- conversation row keeps identity, membership, and timeline summary columns;
+-- the bounded settings JSON payload is dual-written here and cascade-deleted.
+CREATE TABLE IF NOT EXISTS im_cloud_conversations_detail (
+    tenant_id            TEXT NOT NULL,
+    organization_id      TEXT NOT NULL DEFAULT '0',
+    application_id       TEXT NOT NULL,
+    environment          TEXT NOT NULL,
+    conversation_id      TEXT NOT NULL,
+    settings_json        JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_cloud_conversations_detail
+        PRIMARY KEY (tenant_id, organization_id, application_id, environment, conversation_id),
+    CONSTRAINT fk_im_cloud_conversations_detail_conversation
+        FOREIGN KEY (tenant_id, organization_id, application_id, environment, conversation_id)
+        REFERENCES im_cloud_conversations (
+            tenant_id, organization_id, application_id, environment, conversation_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_cloud_conversations_detail_settings_size
+        CHECK (octet_length(settings_json::text) <= 65536)
+);
+
 CREATE UNIQUE INDEX IF NOT EXISTS uk_im_cloud_conversations_direct
     ON im_cloud_conversations
         (tenant_id, organization_id, application_id, environment, direct_key)

@@ -258,6 +258,9 @@ tables:
   - name: im_cloud_conversations
     lifecycle_status: active
     owner: im-platform
+  - name: im_cloud_conversations_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_cloud_conversation_members
     lifecycle_status: active
     owner: im-platform

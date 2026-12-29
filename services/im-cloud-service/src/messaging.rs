@@ -124,11 +124,20 @@ impl CloudService {
             None => {
                 let conversation_id = new_id("imconv", 24);
                 tx.execute(
-                    "INSERT INTO im_cloud_conversations \
+                    "WITH inserted AS ( \
+                     INSERT INTO im_cloud_conversations \
                      (tenant_id, organization_id, application_id, environment, conversation_id, \
                       conversation_type, name, member_count, max_members, status, direct_key, \
                       created_by) \
-                     VALUES ($1, $2, $3, $4, $5, 'direct', '', 2, 2, 'active', $6, $7)",
+                     VALUES ($1, $2, $3, $4, $5, 'direct', '', 2, 2, 'active', $6, $7) \
+                     RETURNING tenant_id, organization_id, application_id, environment, \
+                        conversation_id, settings_json, created_at, updated_at) \
+                     INSERT INTO im_cloud_conversations_detail \
+                     (tenant_id, organization_id, application_id, environment, conversation_id, \
+                      settings_json, created_at, updated_at) \
+                     SELECT tenant_id, organization_id, application_id, environment, \
+                        conversation_id, settings_json, created_at, updated_at FROM inserted \
+                     WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
                     &[
                         &app.tenant_id,
                         &app.organization_id,
@@ -257,11 +266,20 @@ impl CloudService {
         }
         let mut tx = client.transaction()?;
         tx.execute(
-            "INSERT INTO im_cloud_conversations \
+            "WITH inserted AS ( \
+             INSERT INTO im_cloud_conversations \
              (tenant_id, organization_id, application_id, environment, conversation_id, \
               conversation_type, name, avatar_url, owner_user_id, member_count, max_members, \
               status, created_by) \
-             VALUES ($1, $2, $3, $4, $5, 'group', $6, $7, $8, $9, $10, 'active', $11)",
+             VALUES ($1, $2, $3, $4, $5, 'group', $6, $7, $8, $9, $10, 'active', $11) \
+             RETURNING tenant_id, organization_id, application_id, environment, \
+                conversation_id, settings_json, created_at, updated_at) \
+             INSERT INTO im_cloud_conversations_detail \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              settings_json, created_at, updated_at) \
+             SELECT tenant_id, organization_id, application_id, environment, \
+                conversation_id, settings_json, created_at, updated_at FROM inserted \
+             WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
             &[
                 &app.tenant_id,
                 &app.organization_id,
