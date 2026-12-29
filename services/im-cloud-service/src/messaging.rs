@@ -2090,7 +2090,17 @@ fn load_conversation_view(
     let row = client.query_opt(
         &format!(
             "SELECT {CONVERSATION_COLUMNS}, COALESCE(r.read_seq, 0) AS read_seq, \
-                    COALESCE(p.pinned, FALSE) AS pinned, COALESCE(p.muted, FALSE) AS muted \
+                    COALESCE(p.pinned, FALSE) AS pinned, COALESCE(p.muted, FALSE) AS muted, \
+                    CASE WHEN $5 <> '' AND c.conversation_type = 'direct' THEN ( \
+                        SELECT peer.user_id FROM im_cloud_conversation_members AS peer \
+                        WHERE peer.tenant_id = c.tenant_id \
+                          AND peer.organization_id = c.organization_id \
+                          AND peer.application_id = c.application_id \
+                          AND peer.environment = c.environment \
+                          AND peer.conversation_id = c.conversation_id \
+                          AND peer.user_id <> $5 AND peer.state = 'joined' \
+                        ORDER BY peer.user_id ASC LIMIT 1 \
+                    ) ELSE NULL END AS peer_user_id \
              FROM im_cloud_conversations c \
              LEFT JOIN im_cloud_read_cursors r \
                ON r.tenant_id = c.tenant_id AND r.organization_id = c.organization_id \
@@ -2116,26 +2126,7 @@ fn load_conversation_view(
         return Ok(None);
     };
     let conversation_type: String = row.get("conversation_type");
-    let peer_user_id = if conversation_type == "direct" && !viewer.is_empty() {
-        client
-            .query_opt(
-                "SELECT user_id FROM im_cloud_conversation_members \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5 AND user_id <> $6 \
-                   AND state = 'joined' ORDER BY user_id ASC LIMIT 1",
-                &[
-                    &app.tenant_id,
-                    &app.organization_id,
-                    &app.application_id,
-                    &app.environment,
-                    &conversation_id,
-                    &viewer,
-                ],
-            )?
-            .map(|row| row.get(0))
-    } else {
-        None
-    };
+    let peer_user_id: Option<String> = row.get("peer_user_id");
     let read_seq: i64 = row.get("read_seq");
     let last_message_seq: i64 = row.get("last_message_seq");
     Ok(Some(ConversationView {

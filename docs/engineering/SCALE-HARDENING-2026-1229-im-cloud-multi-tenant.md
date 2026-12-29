@@ -114,6 +114,9 @@ upsert and detail-table inserts.
   in one scoped lookup, then upserts the device, inserts the session, and
   updates user last-active in one data-modifying CTE instead of two reads and
   three separate writes.
+- `load_conversation_view` hydrates the direct-chat `peerUserId` with a scoped
+  correlated subquery in the primary lookup instead of issuing a second member
+  query for every single-conversation read.
 
 ### 2.3 Usage summary covering index
 
