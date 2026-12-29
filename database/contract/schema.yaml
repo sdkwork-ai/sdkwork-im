@@ -186,6 +186,9 @@ tables:
   - name: im_user_profiles
     lifecycle_status: active
     owner: im-platform
+  - name: im_user_profiles_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_user_settings
     lifecycle_status: active
     owner: im-platform

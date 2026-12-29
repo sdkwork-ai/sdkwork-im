@@ -2035,6 +2035,40 @@ CREATE TABLE IF NOT EXISTS im_user_profiles (
     )
 );
 
+-- One cohesive 1:1 profile payload side row for IM user profile extensions.
+-- The hot profile row keeps identity, display name/avatar, online status, and
+-- activity timestamps; status message and preference/privacy JSON payloads
+-- live here, are dual-written with the parent row, and cascade-delete with it.
+CREATE TABLE IF NOT EXISTS im_user_profiles_detail (
+    tenant_id               TEXT NOT NULL,
+    organization_id         TEXT NOT NULL DEFAULT '0',
+    user_id                 TEXT NOT NULL,
+    im_status_message       TEXT,
+    im_notification_prefs   JSONB NOT NULL DEFAULT '{}'::JSONB,
+    im_mute_settings        JSONB NOT NULL DEFAULT '{}'::JSONB,
+    im_privacy_settings     JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_user_profiles_detail
+        PRIMARY KEY (tenant_id, organization_id, user_id),
+    CONSTRAINT fk_im_user_profiles_detail_profile
+        FOREIGN KEY (tenant_id, organization_id, user_id)
+        REFERENCES im_user_profiles (tenant_id, organization_id, user_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_user_profiles_detail_status_message_size CHECK (
+        im_status_message IS NULL OR octet_length(im_status_message) <= 65536
+    ),
+    CONSTRAINT chk_im_user_profiles_detail_notification_prefs_size CHECK (
+        octet_length(im_notification_prefs::text) <= 65536
+    ),
+    CONSTRAINT chk_im_user_profiles_detail_mute_settings_size CHECK (
+        octet_length(im_mute_settings::text) <= 65536
+    ),
+    CONSTRAINT chk_im_user_profiles_detail_privacy_settings_size CHECK (
+        octet_length(im_privacy_settings::text) <= 65536
+    )
+);
+
 -- 19. 用户设置表
 CREATE TABLE IF NOT EXISTS im_user_settings (
     tenant_id           TEXT NOT NULL,

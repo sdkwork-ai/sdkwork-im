@@ -37,21 +37,45 @@ pub trait UserProfileStore: Send + Sync {
 }
 
 const GET_BY_USER_ID_SQL: &str = r#"
-SELECT tenant_id, organization_id, user_id, im_nickname, im_avatar_url, im_status_message,
-       im_online_status, last_active_at::text, created_at::text, updated_at::text
-FROM im_user_profiles
-WHERE tenant_id = $1 AND organization_id = $2 AND user_id = $3
+SELECT profile.tenant_id, profile.organization_id, profile.user_id,
+       profile.im_nickname, profile.im_avatar_url, detail.im_status_message,
+       profile.im_online_status, profile.last_active_at::text,
+       profile.created_at::text, profile.updated_at::text
+FROM im_user_profiles AS profile
+INNER JOIN im_user_profiles_detail AS detail
+  ON detail.tenant_id = profile.tenant_id
+ AND detail.organization_id = profile.organization_id
+ AND detail.user_id = profile.user_id
+WHERE profile.tenant_id = $1 AND profile.organization_id = $2 AND profile.user_id = $3
 "#;
 
 const UPSERT_PROFILE_SQL: &str = r#"
-INSERT INTO im_user_profiles (
-    tenant_id, organization_id, user_id, im_nickname, im_avatar_url, im_status_message,
-    im_online_status, last_active_at, created_at, updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9::timestamptz, $10::timestamptz)
+WITH upserted AS (
+    INSERT INTO im_user_profiles (
+        tenant_id, organization_id, user_id, im_nickname, im_avatar_url, im_status_message,
+        im_online_status, last_active_at, created_at, updated_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9::timestamptz, $10::timestamptz)
+    ON CONFLICT (tenant_id, organization_id, user_id) DO UPDATE SET
+        im_nickname = COALESCE(EXCLUDED.im_nickname, im_user_profiles.im_nickname),
+        im_avatar_url = COALESCE(EXCLUDED.im_avatar_url, im_user_profiles.im_avatar_url),
+        im_status_message = COALESCE(EXCLUDED.im_status_message, im_user_profiles.im_status_message),
+        updated_at = EXCLUDED.updated_at
+    RETURNING tenant_id, organization_id, user_id, im_status_message,
+        im_notification_prefs, im_mute_settings, im_privacy_settings, created_at, updated_at
+)
+INSERT INTO im_user_profiles_detail (
+    tenant_id, organization_id, user_id, im_status_message,
+    im_notification_prefs, im_mute_settings, im_privacy_settings, created_at, updated_at
+)
+SELECT tenant_id, organization_id, user_id, im_status_message,
+    im_notification_prefs, im_mute_settings, im_privacy_settings, created_at, updated_at
+FROM upserted
+WHERE upserted.tenant_id = $1 AND upserted.organization_id = $2
 ON CONFLICT (tenant_id, organization_id, user_id) DO UPDATE SET
-    im_nickname = COALESCE(EXCLUDED.im_nickname, im_user_profiles.im_nickname),
-    im_avatar_url = COALESCE(EXCLUDED.im_avatar_url, im_user_profiles.im_avatar_url),
-    im_status_message = COALESCE(EXCLUDED.im_status_message, im_user_profiles.im_status_message),
+    im_status_message = EXCLUDED.im_status_message,
+    im_notification_prefs = EXCLUDED.im_notification_prefs,
+    im_mute_settings = EXCLUDED.im_mute_settings,
+    im_privacy_settings = EXCLUDED.im_privacy_settings,
     updated_at = EXCLUDED.updated_at
 "#;
 

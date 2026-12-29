@@ -27,7 +27,7 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 93
+- Registered IM tables: 94
 - Runtime engines: `postgres`
 
 ## Table Inventory
@@ -143,11 +143,12 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_shared_channel_policies` | `tenant_entity` | `social-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_user_blocks` | `tenant_entity` | `social-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 
-### user (2)
+### user (3)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
 | `im_user_profiles` | `tenant_entity` | `social-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
+| `im_user_profiles_detail` | `tenant_entity` | `social-service` | system of record | `database/migrations/postgres/0048_im_user_profile_detail.up.sql` |
 | `im_user_settings` | `tenant_entity` | `social-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 
 ## Contract Boundaries

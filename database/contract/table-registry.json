@@ -728,6 +728,19 @@
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
     },
     {
+      "table_name": "im_user_profiles_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "user",
+      "table_profile": "tenant_entity",
+      "system_of_record": true,
+      "write_owner": "social-service",
+      "migration": "database/migrations/postgres/0048_im_user_profile_detail.up.sql",
+      "notes": "Scoped 1:1 user profile status/preferences payload side row; dual-written transactionally with im_user_profiles and cascade-deleted with it."
+    },
+    {
       "table_name": "im_user_settings",
       "owner": "im-platform",
       "compliance_level": "L2",

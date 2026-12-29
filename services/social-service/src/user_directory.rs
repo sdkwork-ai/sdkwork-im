@@ -17,11 +17,16 @@ LIMIT 1
 "#;
 
 const TARGET_PRIVACY_SQL: &str = r#"
-SELECT im_privacy_settings
-FROM im_user_profiles
-WHERE tenant_id = $1
-  AND organization_id = $2
-  AND user_id = $3
+SELECT detail.im_privacy_settings,
+       (detail.user_id IS NOT NULL) AS detail_present
+FROM im_user_profiles AS profile
+LEFT JOIN im_user_profiles_detail AS detail
+  ON detail.tenant_id = profile.tenant_id
+ AND detail.organization_id = profile.organization_id
+ AND detail.user_id = profile.user_id
+WHERE profile.tenant_id = $1
+  AND profile.organization_id = $2
+  AND profile.user_id = $3
 LIMIT 1
 "#;
 
@@ -131,13 +136,17 @@ impl PostgresSocialUserDirectory {
                         format!("target user privacy lookup failed: {error}"),
                     )
                 })?;
-            Ok::<FriendRequestPrivacySettings, SocialServiceError>(
-                row.map(|record| {
-                    let settings: Value = record.get("im_privacy_settings");
-                    FriendRequestPrivacySettings::from_json(&settings)
-                })
-                .unwrap_or_default(),
-            )
+            let Some(record) = row else {
+                return Ok(FriendRequestPrivacySettings::default());
+            };
+            if !record.get::<_, bool>("detail_present") {
+                return Err(SocialServiceError::dependency_unavailable(
+                    "target_user_profile_detail_missing",
+                    "target user profile detail row is missing",
+                ));
+            }
+            let settings: Value = record.get("im_privacy_settings");
+            Ok(FriendRequestPrivacySettings::from_json(&settings))
         };
         if let Ok(handle) = tokio::runtime::Handle::try_current()
             && handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread

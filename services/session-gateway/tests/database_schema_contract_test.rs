@@ -247,6 +247,10 @@ fn test_core_im_postgres_schema_defines_high_volume_payload_bounds() {
             "create table if not exists im_cloud_audit_records_detail",
             "constraint chk_im_cloud_usage_records_detail_metadata_size\n        check (octet_length(metadata_json::text) <= 65536)",
             "constraint chk_im_cloud_audit_records_detail_metadata_size\n        check (octet_length(metadata_json::text) <= 65536)",
+            "create table if not exists im_user_profiles_detail",
+            "constraint chk_im_user_profiles_detail_notification_prefs_size check (\n        octet_length(im_notification_prefs::text) <= 65536\n    )",
+            "constraint chk_im_user_profiles_detail_mute_settings_size check (\n        octet_length(im_mute_settings::text) <= 65536\n    )",
+            "constraint chk_im_user_profiles_detail_privacy_settings_size check (\n        octet_length(im_privacy_settings::text) <= 65536\n    )",
         ],
     );
 }
