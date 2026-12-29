@@ -1828,6 +1828,18 @@ CREATE INDEX IF NOT EXISTS idx_im_user_blocks_blocker
 CREATE INDEX IF NOT EXISTS idx_im_user_blocks_blocked
     ON im_user_blocks (tenant_id, organization_id, blocked_user_id, scope, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_im_user_blocks_blocker_page
+    ON im_user_blocks (
+        tenant_id, organization_id, blocker_user_id,
+        created_at DESC, block_id DESC
+    );
+
+CREATE INDEX IF NOT EXISTS idx_im_user_blocks_blocked_page
+    ON im_user_blocks (
+        tenant_id, organization_id, blocked_user_id,
+        created_at DESC, block_id DESC
+    );
+
 CREATE INDEX IF NOT EXISTS idx_im_user_blocks_expires
     ON im_user_blocks (tenant_id, organization_id, expires_at)
     WHERE expires_at IS NOT NULL;
