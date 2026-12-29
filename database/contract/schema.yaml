@@ -63,6 +63,9 @@ tables:
   - name: im_realtime_disconnect_fences
     lifecycle_status: active
     owner: im-platform
+  - name: im_realtime_disconnect_fences_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_rtc_sessions
     lifecycle_status: active
     owner: im-platform

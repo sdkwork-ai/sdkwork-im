@@ -429,6 +429,7 @@ where tenant_id = $1
 "#;
 
 pub const UPSERT_REALTIME_DISCONNECT_FENCE_SQL: &str = r#"
+with inserted as (
 insert into im_realtime_disconnect_fences (
     tenant_id,
     organization_id,
@@ -455,6 +456,21 @@ on conflict (tenant_id, organization_id, principal_kind, principal_id, device_id
     payload_hash = excluded.payload_hash,
     updated_at = excluded.updated_at
 where excluded.disconnected_at > im_realtime_disconnect_fences.disconnected_at
+returning tenant_id, organization_id, principal_kind, principal_id, device_id,
+    payload_json, created_at, updated_at
+)
+insert into im_realtime_disconnect_fences_detail (
+    tenant_id, organization_id, principal_kind, principal_id, device_id,
+    payload_json, created_at, updated_at
+)
+select tenant_id, organization_id, principal_kind, principal_id, device_id,
+    payload_json, created_at, updated_at
+from inserted
+where inserted.tenant_id = $1 and inserted.organization_id = $2
+on conflict (tenant_id, organization_id, principal_kind, principal_id, device_id)
+do update set
+    payload_json = excluded.payload_json,
+    updated_at = excluded.updated_at
 "#;
 
 pub const CLEAR_REALTIME_DISCONNECT_FENCE_SQL: &str = r#"
@@ -1821,7 +1837,7 @@ const LOAD_FENCE_STEPS: &[RealtimePostgresMethodStep] = &[step(
 const SAVE_FENCE_STEPS: &[RealtimePostgresMethodStep] = &[step(
     "UPSERT_REALTIME_DISCONNECT_FENCE_SQL",
     "RealtimeDisconnectFenceRecord plus payload_json, payload_hash, created_at, and updated_at.",
-    "No rows returned; stale disconnected_at writes are ignored by SQL.",
+    "No rows returned; payload detail row is dual-written in the same statement; stale disconnected_at writes are ignored by SQL.",
 )];
 
 const CLEAR_FENCE_STEPS: &[RealtimePostgresMethodStep] = &[step(

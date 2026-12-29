@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 94
+- Registered IM tables: 95
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (71)
+### instant_messaging (72)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -97,6 +97,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_realtime_device_events` | `event_log` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_realtime_device_events_detail` | `event_log` | `session-gateway` | system of record | `database/migrations/postgres/0025_im_realtime_device_event_detail.up.sql` |
 | `im_realtime_disconnect_fences` | `coordination_fence` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
+| `im_realtime_disconnect_fences_detail` | `coordination_fence` | `session-gateway` | system of record | `database/migrations/postgres/0049_im_realtime_disconnect_fence_detail.up.sql` |
 | `im_realtime_subscription_scopes` | `fanout_index` | `session-gateway` | owned relation / operational state | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_realtime_subscriptions` | `subscription` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_registered_client_routes` | `realtime_route_authority` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |

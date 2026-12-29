@@ -884,6 +884,7 @@ fn test_postgres_realtime_disconnect_fence_sql_uses_latest_and_cas_clear() {
         &[
             "pub const upsert_realtime_disconnect_fence_sql",
             "insert into im_realtime_disconnect_fences",
+            "insert into im_realtime_disconnect_fences_detail",
             "payload_json",
             "payload_hash",
             "on conflict (tenant_id, organization_id, principal_kind, principal_id, device_id) do update",

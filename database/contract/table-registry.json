@@ -224,6 +224,19 @@
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
     },
     {
+      "table_name": "im_realtime_disconnect_fences_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "instant_messaging",
+      "table_profile": "coordination_fence",
+      "system_of_record": true,
+      "write_owner": "session-gateway",
+      "migration": "database/migrations/postgres/0049_im_realtime_disconnect_fence_detail.up.sql",
+      "notes": "Scoped 1:1 disconnect fence payload side row; dual-written transactionally with im_realtime_disconnect_fences and cascade-deleted with it."
+    },
+    {
       "table_name": "im_rtc_sessions",
       "owner": "im-platform",
       "compliance_level": "L2",

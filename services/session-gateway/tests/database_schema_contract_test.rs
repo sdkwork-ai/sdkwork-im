@@ -390,6 +390,9 @@ fn test_core_im_postgres_schema_defines_disconnect_fence_cas_contract() {
             "constraint uk_im_realtime_disconnect_fences_token unique (tenant_id, organization_id, fence_token)",
             "create index if not exists idx_im_realtime_disconnect_fences_disconnected_at",
             "on im_realtime_disconnect_fences (tenant_id, organization_id, disconnected_at, principal_kind, principal_id, device_id)",
+            "create table if not exists im_realtime_disconnect_fences_detail",
+            "constraint fk_im_realtime_disconnect_fences_detail_fence",
+            "constraint chk_im_realtime_disconnect_fences_detail_payload_size check (\n        octet_length(payload_json::text) <= 16384\n    )",
         ],
     );
 }
