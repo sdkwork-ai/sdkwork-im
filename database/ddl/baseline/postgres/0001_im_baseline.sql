@@ -703,6 +703,31 @@ CREATE INDEX IF NOT EXISTS idx_im_realtime_disconnect_fences_retention_until
     ON im_realtime_disconnect_fences (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 audit payload side row for a realtime disconnect fence.
+-- The hot fence row keeps identity, owner node, disconnect time, and fence
+-- token for CAS clears; the bounded payload snapshot is dual-written here and
+-- cascade-deleted with its fence row.
+CREATE TABLE IF NOT EXISTS im_realtime_disconnect_fences_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    principal_kind TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_realtime_disconnect_fences_detail
+        PRIMARY KEY (tenant_id, organization_id, principal_kind, principal_id, device_id),
+    CONSTRAINT fk_im_realtime_disconnect_fences_detail_fence
+        FOREIGN KEY (tenant_id, organization_id, principal_kind, principal_id, device_id)
+        REFERENCES im_realtime_disconnect_fences (
+            tenant_id, organization_id, principal_kind, principal_id, device_id
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_realtime_disconnect_fences_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 16384
+    )
+);
+
 -- RTC sessions, signals, audit, notifications, automations, and normalized state
 -- 继续重建剩余表，引入 organization_id
 
