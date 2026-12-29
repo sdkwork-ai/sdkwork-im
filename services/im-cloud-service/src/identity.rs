@@ -402,111 +402,92 @@ impl CloudService {
         if payload.exp <= Utc::now().timestamp() {
             return Err(CloudError::unauthorized("application user token has expired"));
         }
+        if !crate::model::is_cloud_environment(payload.env.as_str()) {
+            return Err(invalid());
+        }
         let mut client = self.connection()?;
-        let app_row = client
+        // Resolve credential metadata and every revocation/status row in one
+        // scoped round trip instead of five sequential queries on the hot
+        // client-resolve path. Signature verification still runs before any
+        // status decision, matching the previous failure semantics.
+        let row = client
             .query_opt(
-                "SELECT tenant_id, organization_id, application_id, status, token_secret \
-                 FROM im_cloud_applications \
-                 WHERE application_id = $1 AND tenant_id = $2 AND organization_id = $3",
-                &[&payload.aid, &payload.tid, &payload.oid],
+                "SELECT a.token_secret, \
+                        a.status AS app_status, \
+                        e.status AS env_status, \
+                        s.user_id AS session_user_id, \
+                        s.device_id AS session_device_id, \
+                        s.expires_at AS session_expires_at, \
+                        s.revoked_at AS session_revoked_at, \
+                        u.status AS user_status, \
+                        d.status AS device_status \
+                 FROM im_cloud_applications AS a \
+                 LEFT JOIN im_cloud_application_environments AS e \
+                   ON e.tenant_id = a.tenant_id AND e.organization_id = a.organization_id \
+                  AND e.application_id = a.application_id AND e.environment = $4 \
+                 LEFT JOIN im_cloud_user_sessions AS s \
+                   ON s.tenant_id = a.tenant_id AND s.organization_id = a.organization_id \
+                  AND s.application_id = a.application_id AND s.environment = $4 \
+                  AND s.session_id = $5 \
+                 LEFT JOIN im_cloud_users AS u \
+                   ON u.tenant_id = a.tenant_id AND u.organization_id = a.organization_id \
+                  AND u.application_id = a.application_id AND u.environment = $4 \
+                  AND u.user_id = $6 \
+                 LEFT JOIN im_cloud_devices AS d \
+                   ON d.tenant_id = a.tenant_id AND d.organization_id = a.organization_id \
+                  AND d.application_id = a.application_id AND d.environment = $4 \
+                  AND d.user_id = s.user_id AND d.device_id = s.device_id \
+                 WHERE a.application_id = $1 AND a.tenant_id = $2 AND a.organization_id = $3",
+                &[
+                    &payload.aid,
+                    &payload.tid,
+                    &payload.oid,
+                    &payload.env,
+                    &payload.sid,
+                    &payload.uid,
+                ],
             )?
             .ok_or_else(invalid)?;
-        let token_secret: String = app_row.get("token_secret");
+        let token_secret: String = row.get("token_secret");
         let expected = hmac_sha256_base64url(payload_b64.as_bytes(), token_secret.as_bytes());
         if !secure_compare(&expected, signature) {
             return Err(invalid());
         }
-        let tenant_id: String = app_row.get("tenant_id");
-        let organization_id: String = app_row.get("organization_id");
-        let application_id: String = app_row.get("application_id");
-        let app_status: String = app_row.get("status");
-        if tenant_id != payload.tid
-            || organization_id != payload.oid
-            || application_id != payload.aid
-        {
-            return Err(invalid());
-        }
-        if !crate::model::is_cloud_environment(payload.env.as_str()) {
-            return Err(invalid());
-        }
-        let environment = payload.env.clone();
+        let app_status: String = row.get("app_status");
         if app_status != "active" {
             return Err(CloudError::forbidden("the application is not active"));
         }
-        let env_status: Option<String> = client
-            .query_opt(
-                "SELECT status FROM im_cloud_application_environments \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4",
-                &[&tenant_id, &organization_id, &application_id, &environment],
-            )?
-            .map(|row| row.get(0));
+        let env_status: Option<String> = row.get("env_status");
         if env_status.as_deref() != Some("active") {
             return Err(CloudError::forbidden("the application environment is not active"));
         }
-        let session = client
-            .query_opt(
-                "SELECT user_id, device_id, expires_at, revoked_at FROM im_cloud_user_sessions \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND session_id = $5",
-                &[
-                    &tenant_id,
-                    &organization_id,
-                    &application_id,
-                    &environment,
-                    &payload.sid,
-                ],
-            )?
-            .ok_or_else(invalid)?;
-        let session_user_id: String = session.get("user_id");
-        let device_id: String = session.get("device_id");
-        let session_expires: chrono::DateTime<Utc> = session.get("expires_at");
-        let revoked_at: Option<chrono::DateTime<Utc>> = session.get("revoked_at");
+        let session_user_id: Option<String> = row.get("session_user_id");
+        let device_id: Option<String> = row.get("session_device_id");
+        let session_expires: Option<chrono::DateTime<Utc>> = row.get("session_expires_at");
+        let revoked_at: Option<chrono::DateTime<Utc>> = row.get("session_revoked_at");
+        let (Some(session_user_id), Some(device_id), Some(session_expires)) =
+            (session_user_id, device_id, session_expires)
+        else {
+            return Err(invalid());
+        };
         if session_user_id != payload.uid || revoked_at.is_some() || session_expires <= Utc::now() {
             return Err(invalid());
         }
-        let user_status: Option<String> = client
-            .query_opt(
-                "SELECT status FROM im_cloud_users \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND user_id = $5",
-                &[
-                    &tenant_id,
-                    &organization_id,
-                    &application_id,
-                    &environment,
-                    &payload.uid,
-                ],
-            )?
-            .map(|row| row.get(0));
+        let user_status: Option<String> = row.get("user_status");
         if user_status.as_deref() != Some("active") {
             return Err(CloudError::forbidden("the application user is not active"));
         }
-        let device_status: Option<String> = client
-            .query_opt(
-                "SELECT status FROM im_cloud_devices \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND user_id = $5 AND device_id = $6",
-                &[
-                    &tenant_id,
-                    &organization_id,
-                    &application_id,
-                    &environment,
-                    &payload.uid,
-                    &device_id,
-                ],
-            )?
-            .map(|row| row.get(0));
+        let device_status: Option<String> = row.get("device_status");
         if device_status.as_deref() != Some("active") {
             return Err(CloudError::forbidden("the device session has been revoked"));
         }
         Ok(VerifiedUserSession {
             scope: UserScope {
                 app: AppScope {
-                    tenant_id,
-                    organization_id,
-                    application_id,
-                    environment,
+                    tenant_id: payload.tid,
+                    organization_id: payload.oid,
+                    application_id: payload.aid,
+                    environment: payload.env,
                 },
                 user_id: payload.uid,
             },

@@ -87,7 +87,25 @@ All statements keep the full `(tenant_id, organization_id, application_id,
 environment)` predicate on every table and CTE, including the event counter
 upsert and detail-table inserts.
 
-### 2.2 Usage summary covering index
+### 2.2 Credential and user-token resolution hot path
+
+`services/im-cloud-service/src/application.rs` and `identity.rs`:
+
+- `verify_user_token_sync` previously issued five sequential queries on every
+  client request (application, environment, session, user, device). It now
+  resolves the application token secret, application/environment status,
+  session state/expiry/revocation, user status, and device status in one
+  scoped `LEFT JOIN` query. Signature verification still runs before any
+  status decision, and every revocation or disabled row still fails closed
+  with the same error semantics.
+- `verify_server_key_sync` previously executed an
+  `UPDATE im_cloud_credentials SET last_used_at = NOW()` on every
+  authenticated server request, turning the credential row into a
+  cross-request write bottleneck. The SELECT now carries `last_used_at` and
+  the update is throttled to at most once per 60 seconds per credential;
+  last-used telemetry remains best-effort and never gates authentication.
+
+### 2.3 Usage summary covering index
 
 `database/migrations/postgres/0047_im_cloud_usage_summary_index.up.sql`
 replaces `idx_im_cloud_usage_records_metric` with
@@ -180,7 +198,9 @@ Executed on 2026-12-29:
   including the new
   `large_group_batch_fanout_membership_and_inbox_hydration` test covering a
   60-member group message fan-out, 20-member batch add, direct inbox peer
-  hydration, and repeated mark-read event suppression.
+  hydration, and repeated mark-read event suppression. The credential lifecycle
+  test also asserts that immediate server-key reuse does not rewrite
+  `last_used_at`.
 - Presence tests (`presence.rs` module tests in an isolated harness):
   8 passed, 0 failed, including the new bounded-cache/rehydration test.
 - `node tests/contract/0047_im_cloud_usage_summary_index-indexes.contract.test.mjs`:

@@ -175,6 +175,36 @@ fn application_lifecycle_environments_and_credentials_are_scoped() {
     assert_eq!(verified.scope.environment, "development");
     assert_eq!(verified.scope.tenant_id, tenant);
 
+    // Last-used telemetry is touched once and throttled on immediate reuse so
+    // high-concurrency traffic does not serialize on the credential hot row.
+    let first_used = service
+        .get_credential_sync(
+            &admin,
+            &app.application_id,
+            "development",
+            &credential.credential.credential_id,
+        )
+        .expect("credential read")
+        .last_used_at
+        .expect("first verification records lastUsedAt");
+    service
+        .verify_server_key_sync(&credential.secret)
+        .expect("second server key verification");
+    let second_used = service
+        .get_credential_sync(
+            &admin,
+            &app.application_id,
+            "development",
+            &credential.credential.credential_id,
+        )
+        .expect("credential reread")
+        .last_used_at;
+    assert_eq!(
+        second_used,
+        Some(first_used),
+        "immediate reuse must not rewrite last_used_at"
+    );
+
     // Client credentials never authenticate server API calls.
     let client_credential = service
         .create_credential_sync(

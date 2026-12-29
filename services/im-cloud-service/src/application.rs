@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use postgres::GenericClient;
 use serde_json::Value;
 
@@ -681,7 +681,7 @@ impl CloudService {
             .query_opt(
                 "SELECT c.tenant_id, c.organization_id, c.application_id, c.environment, \
                         c.credential_id, c.kind, c.secret_hash, detail.scopes_json, c.status, \
-                        c.expires_at, a.status AS app_status, e.status AS env_status \
+                        c.expires_at, c.last_used_at, a.status AS app_status, e.status AS env_status \
                  FROM im_cloud_credentials c \
                  INNER JOIN im_cloud_credentials_detail AS detail \
                    ON detail.tenant_id = c.tenant_id \
@@ -725,18 +725,28 @@ impl CloudService {
         let scopes_json: Value = row.get("scopes_json");
         let scopes: Vec<String> = serde_json::from_value(scopes_json).unwrap_or_default();
         let credential_id: String = row.get("credential_id");
-        client.execute(
-            "UPDATE im_cloud_credentials SET last_used_at = NOW() \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND credential_id = $5",
-            &[
-                &row.get::<_, String>("tenant_id"),
-                &row.get::<_, String>("organization_id"),
-                &row.get::<_, String>("application_id"),
-                &row.get::<_, String>("environment"),
-                &credential_id,
-            ],
-        )?;
+        // Last-used telemetry is best-effort and must not turn every
+        // authenticated request into a write transaction that serializes on
+        // the single credential row for an application. Touch at most once a
+        // minute; freshness within that window is not correctness-relevant.
+        let last_used_at: Option<DateTime<Utc>> = row.get("last_used_at");
+        let touch_due = last_used_at
+            .map(|last_used| Utc::now() - last_used >= Duration::seconds(60))
+            .unwrap_or(true);
+        if touch_due {
+            client.execute(
+                "UPDATE im_cloud_credentials SET last_used_at = NOW() \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND credential_id = $5",
+                &[
+                    &row.get::<_, String>("tenant_id"),
+                    &row.get::<_, String>("organization_id"),
+                    &row.get::<_, String>("application_id"),
+                    &row.get::<_, String>("environment"),
+                    &credential_id,
+                ],
+            )?;
+        }
         Ok(crate::model::VerifiedServerCredential {
             scope: crate::model::AppScope {
                 tenant_id: row.get("tenant_id"),
