@@ -119,6 +119,10 @@ upsert and detail-table inserts.
   instead of issuing a separate peer query and membership query for every
   single-conversation read; the explicit membership probe remains only on the
   not-found error path to preserve the forbidden-vs-not-found response split.
+- `edit_message_sync` and `recall_message_sync` return the updated message
+  view directly from their update/detail CTEs instead of issuing a post-commit
+  `get_message_sync` read; `mark_read_sync` resolves joined membership and the
+  conversation sequence bound in one scoped query.
 
 ### 2.3 Usage summary covering index
 

@@ -1734,38 +1734,48 @@ impl CloudService {
                 "the message edit window has elapsed",
             ));
         }
-        let updated = tx.execute(
-            "WITH updated AS ( \
-             UPDATE im_cloud_messages \
-             SET payload_json = $7, status = 'edited', edited_at = NOW(), updated_at = NOW() \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND conversation_id = $5 AND message_id = $6 \
-             RETURNING tenant_id, organization_id, application_id, environment, conversation_id, \
-               message_seq, payload_json) \
-             INSERT INTO im_cloud_messages_detail \
-             (tenant_id, organization_id, application_id, environment, conversation_id, \
-              message_seq, payload_json) \
-             SELECT tenant_id, organization_id, application_id, environment, conversation_id, \
-               message_seq, payload_json FROM updated \
-             WHERE updated.tenant_id = $1 AND updated.organization_id = $2 \
-             ON CONFLICT (tenant_id, organization_id, application_id, environment, \
-                          conversation_id, message_seq) \
-             DO UPDATE SET payload_json = EXCLUDED.payload_json, updated_at = NOW()",
-            &[
-                &actor.app.tenant_id,
-                &actor.app.organization_id,
-                &actor.app.application_id,
-                &actor.app.environment,
-                &conversation_id,
-                &message_id,
-                &payload,
-            ],
-        )?;
-        if updated == 0 {
-            return Err(CloudError::conflict(
-                "the message changed before it could be edited",
-            ));
-        }
+        let updated_row = tx
+            .query_opt(
+                "WITH updated AS ( \
+                 UPDATE im_cloud_messages \
+                 SET payload_json = $7, status = 'edited', edited_at = NOW(), updated_at = NOW() \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND message_id = $6 \
+                 RETURNING tenant_id, organization_id, application_id, environment, \
+                   conversation_id, message_seq, message_id, sender_kind, sender_user_id, \
+                   client_msg_id, message_type, payload_json, reply_to_message_id, status, \
+                   created_at, updated_at, edited_at, recalled_at), \
+                 detail AS ( \
+                 INSERT INTO im_cloud_messages_detail \
+                 (tenant_id, organization_id, application_id, environment, conversation_id, \
+                  message_seq, payload_json) \
+                 SELECT tenant_id, organization_id, application_id, environment, conversation_id, \
+                   message_seq, payload_json FROM updated \
+                 WHERE updated.tenant_id = $1 AND updated.organization_id = $2 \
+                 ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                              conversation_id, message_seq) \
+                 DO UPDATE SET payload_json = EXCLUDED.payload_json, updated_at = NOW() \
+                 RETURNING tenant_id) \
+                 SELECT updated.conversation_id, updated.message_seq, updated.message_id, \
+                        updated.sender_kind, updated.sender_user_id, updated.client_msg_id, \
+                        updated.message_type, updated.payload_json, \
+                        updated.reply_to_message_id, updated.status, updated.created_at, \
+                        updated.updated_at, updated.edited_at, updated.recalled_at \
+                 FROM updated \
+                 WHERE EXISTS (SELECT 1 FROM detail)",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                    &message_id,
+                    &payload,
+                ],
+            )?
+            .ok_or_else(|| {
+                CloudError::conflict("the message changed before it could be edited")
+            })?;
         append_conversation_event(
             &mut tx,
             &actor.app,
@@ -1779,7 +1789,7 @@ impl CloudService {
             }),
         )?;
         tx.commit()?;
-        self.get_message_sync(&actor.app, &conversation_id, &message_id)
+        Ok(message_from_row(&updated_row))
     }
 
     pub fn recall_message_sync(
@@ -1833,21 +1843,28 @@ impl CloudService {
                 ));
             }
         }
-        tx.execute(
-            "UPDATE im_cloud_messages \
-             SET status = 'recalled', recalled_at = NOW(), recalled_by = $7, updated_at = NOW() \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND conversation_id = $5 AND message_id = $6",
-            &[
-                &actor.app.tenant_id,
-                &actor.app.organization_id,
-                &actor.app.application_id,
-                &actor.app.environment,
-                &conversation_id,
-                &message_id,
-                &actor.user_id,
-            ],
-        )?;
+        let recalled_row = tx
+            .query_opt(
+                "UPDATE im_cloud_messages \
+                 SET status = 'recalled', recalled_at = NOW(), recalled_by = $7, updated_at = NOW() \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND message_id = $6 \
+                 RETURNING conversation_id, message_seq, message_id, sender_kind, \
+                   sender_user_id, client_msg_id, message_type, payload_json, \
+                   reply_to_message_id, status, created_at, updated_at, edited_at, recalled_at",
+                &[
+                    &actor.app.tenant_id,
+                    &actor.app.organization_id,
+                    &actor.app.application_id,
+                    &actor.app.environment,
+                    &conversation_id,
+                    &message_id,
+                    &actor.user_id,
+                ],
+            )?
+            .ok_or_else(|| {
+                CloudError::conflict("the message changed before it could be recalled")
+            })?;
         append_conversation_event(
             &mut tx,
             &actor.app,
@@ -1856,7 +1873,7 @@ impl CloudService {
             &json!({"conversationId": conversation_id, "messageId": message_id, "recalledBy": actor.user_id}),
         )?;
         tx.commit()?;
-        self.get_message_sync(&actor.app, &conversation_id, &message_id)
+        Ok(message_from_row(&recalled_row))
     }
 
     pub fn mark_read_sync(
@@ -1870,21 +1887,37 @@ impl CloudService {
         let requested_seq = parse_seq(&request.read_seq, "readSeq")?;
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
-        joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        // Resolve joined membership and the conversation sequence bound in one
+        // scoped query, preserving the forbidden response for non-members.
         let last_seq: i64 = tx
-            .query_one(
-                "SELECT last_message_seq FROM im_cloud_conversations \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5",
+            .query_opt(
+                "SELECT conversation_row.last_message_seq \
+                 FROM im_cloud_conversations AS conversation_row \
+                 INNER JOIN im_cloud_conversation_members AS member \
+                   ON member.tenant_id = conversation_row.tenant_id \
+                  AND member.organization_id = conversation_row.organization_id \
+                  AND member.application_id = conversation_row.application_id \
+                  AND member.environment = conversation_row.environment \
+                  AND member.conversation_id = conversation_row.conversation_id \
+                 WHERE conversation_row.tenant_id = $1 \
+                   AND conversation_row.organization_id = $2 \
+                   AND conversation_row.application_id = $3 \
+                   AND conversation_row.environment = $4 \
+                   AND conversation_row.conversation_id = $5 \
+                   AND member.user_id = $6 AND member.state = 'joined'",
                 &[
                     &actor.app.tenant_id,
                     &actor.app.organization_id,
                     &actor.app.application_id,
                     &actor.app.environment,
                     &conversation_id,
+                    &actor.user_id,
                 ],
             )?
-            .get(0);
+            .map(|row| row.get(0))
+            .ok_or_else(|| {
+                CloudError::forbidden("the user is not a member of this conversation")
+            })?;
         let effective_seq = requested_seq.min(last_seq);
         // Only advance when the cursor actually moves. Repeated mark-read calls
         // at the same (or an older) sequence are common from multi-device
