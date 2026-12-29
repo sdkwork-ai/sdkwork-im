@@ -510,8 +510,9 @@ CREATE INDEX IF NOT EXISTS idx_im_realtime_subscriptions_principal
 CREATE INDEX IF NOT EXISTS idx_im_realtime_subscriptions_synced_at
     ON im_realtime_subscriptions (tenant_id, organization_id, client_route_scope_key, synced_at);
 
-CREATE INDEX IF NOT EXISTS idx_im_realtime_subscriptions_items_gin
-    ON im_realtime_subscriptions USING GIN (subscriptions_json);
+-- subscriptions_json is read only by exact subscription-row lookups and is
+-- fanned out through im_realtime_subscription_scopes; no query filters on the
+-- JSON payload, so no blanket GIN index is maintained on the payload column.
 
 CREATE INDEX IF NOT EXISTS idx_im_realtime_subscriptions_retention_until
     ON im_realtime_subscriptions (tenant_id, organization_id, retention_until)

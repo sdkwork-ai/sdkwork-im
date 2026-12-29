@@ -837,5 +837,14 @@ assert.match(payloadBoundsUp, /ADD CONSTRAINT %I CHECK \(%s\) NOT VALID/u);
 assert.match(payloadBoundsUp, /VALIDATE CONSTRAINT %I/u);
 const payloadBoundsDown = read('database/migrations/postgres/0038_im_jsonb_payload_bounds.down.sql');
 assert.match(payloadBoundsDown, /DROP CONSTRAINT IF EXISTS chk_im_user_settings_value_size/u);
+assert.ok(
+  !payloadBoundsBaseline.includes('idx_im_realtime_subscriptions_items_gin'),
+  'realtime subscriptions payload must not carry a blanket GIN index',
+);
+assert.ok(
+  read('database/migrations/postgres/0044_im_drop_unused_realtime_subscription_gin_index.up.sql')
+    .includes('DROP INDEX CONCURRENTLY IF EXISTS idx_im_realtime_subscriptions_items_gin'),
+  'realtime subscription GIN index removal must run concurrently',
+);
 
 process.stdout.write('sdkwork-im database framework standard contract passed\n');

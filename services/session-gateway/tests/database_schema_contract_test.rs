@@ -106,7 +106,6 @@ fn test_core_im_postgres_schema_defines_hot_cursor_tables_and_indexes() {
             "idx_im_realtime_checkpoints_capacity_trimmed",
             "idx_im_realtime_subscriptions_principal",
             "idx_im_realtime_subscriptions_synced_at",
-            "idx_im_realtime_subscriptions_items_gin",
             "idx_im_realtime_subscription_scopes_fanout",
             "idx_im_realtime_subscription_scopes_device",
             "idx_im_rtc_sessions_conversation",
