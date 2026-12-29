@@ -2508,6 +2508,27 @@ CREATE INDEX IF NOT EXISTS idx_im_group_knowledge_launch_tickets_actor
         principal_id, session_id, created_at DESC
     );
 
+-- One cohesive 1:1 replay-ciphertext side row for a group knowledgebase
+-- launch ticket. The hot ticket row keeps the verifier hash, target fence,
+-- expiry, idempotency identity, and consumption state; the encrypted replay
+-- ciphertext lives here, is dual-written transactionally with the ticket,
+-- and cascade-deletes with it.
+CREATE TABLE IF NOT EXISTS im_group_knowledge_launch_tickets_detail (
+    id BIGINT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    ticket_ciphertext TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_group_knowledge_launch_tickets_detail PRIMARY KEY (id),
+    CONSTRAINT fk_im_group_knowledge_launch_tickets_detail_ticket
+        FOREIGN KEY (id)
+        REFERENCES im_group_knowledge_launch_tickets (id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_im_group_knowledge_launch_tickets_detail_ciphertext_size CHECK (
+        octet_length(ticket_ciphertext) <= 65536
+    )
+);
+
 COMMENT ON TABLE im_conversation_knowledge_space_link IS
     'IM relationship state for one group Conversation to one sdkwork-knowledgebase space. The Knowledgebase binding is the external resource authority.';
 COMMENT ON TABLE im_group_knowledge_launch_tickets IS

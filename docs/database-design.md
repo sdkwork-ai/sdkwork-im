@@ -27,12 +27,12 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 97
+- Registered IM tables: 98
 - Runtime engines: `postgres`
 
 ## Table Inventory
 
-### instant_messaging (74)
+### instant_messaging (75)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -86,6 +86,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_conversation_seq_counters` | `sequence_allocator` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_conversations` | `conversation_authority` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_group_knowledge_launch_tickets` | `operational_state` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
+| `im_group_knowledge_launch_tickets_detail` | `operational_state` | `comms-conversation-service` | system of record | `database/migrations/postgres/0052_im_group_knowledge_launch_ticket_detail.up.sql` |
 | `im_inbox_events` | `inbox_event` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_message_favorites` | `user_preference` | `comms-conversation-service` | system of record | `database/migrations/postgres/0008_im_message_favorites.up.sql` |
 | `im_message_media_refs` | `relation_entity` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |

@@ -816,6 +816,19 @@
       "notes": "Short-lived one-time launch ticket hashes fenced by the immutable space/binding target and IM upstream link generation. Raw tickets are never persisted or included in IM audit payloads."
     },
     {
+      "table_name": "im_group_knowledge_launch_tickets_detail",
+      "owner": "im-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "module_prefix": "im",
+      "bounded_context": "instant_messaging",
+      "table_profile": "operational_state",
+      "system_of_record": true,
+      "write_owner": "comms-conversation-service",
+      "migration": "database/migrations/postgres/0052_im_group_knowledge_launch_ticket_detail.up.sql",
+      "notes": "Scoped 1:1 launch ticket replay ciphertext side row; dual-written transactionally with im_group_knowledge_launch_tickets and cascade-deleted with it."
+    },
+    {
       "table_name": "im_conversation_agent_assignments",
       "owner": "im-platform",
       "compliance_level": "L2",

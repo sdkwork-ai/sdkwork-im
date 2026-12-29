@@ -207,6 +207,9 @@ tables:
   - name: im_group_knowledge_launch_tickets
     lifecycle_status: active
     owner: im-platform
+  - name: im_group_knowledge_launch_tickets_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_conversation_agent_assignments
     lifecycle_status: active
     owner: im-platform

@@ -1929,6 +1929,7 @@ where tenant_id = $1 and organization_id = $2 and event_id = $3
 "#;
 
 const INSERT_TICKET_SQL: &str = r#"
+with inserted as (
 insert into im_group_knowledge_launch_tickets (
     id, ticket_hash, tenant_id, organization_id, conversation_id,
     knowledge_space_id, knowledge_space_uuid, knowledgebase_binding_id,
@@ -1950,46 +1951,83 @@ returning id, ticket_hash, tenant_id, organization_id, conversation_id,
           knowledgebase_binding_uuid, upstream_link_generation, membership_epoch,
           actor_kind, actor_id, principal_kind, principal_id, session_id,
           issuing_app_id, issued_by, idempotency_key_hash, request_fingerprint_hash,
-          ticket_ciphertext, expires_at, consumed_at, consumed_by_service, consumed_trace_id
+          ticket_ciphertext, expires_at, consumed_at, consumed_by_service,
+          consumed_trace_id, created_at
+), detail_written as (
+insert into im_group_knowledge_launch_tickets_detail (
+    id, tenant_id, organization_id, ticket_ciphertext, created_at
+)
+select id, tenant_id, organization_id, ticket_ciphertext, created_at
+from inserted
+where inserted.tenant_id = $3 and inserted.organization_id = $4
+on conflict (id) do update set
+    ticket_ciphertext = excluded.ticket_ciphertext
+returning id
+)
+select inserted.id, inserted.ticket_hash, inserted.tenant_id, inserted.organization_id,
+       inserted.conversation_id, inserted.knowledge_space_id,
+       inserted.knowledge_space_uuid, inserted.knowledgebase_binding_id,
+       inserted.knowledgebase_binding_uuid, inserted.upstream_link_generation,
+       inserted.membership_epoch, inserted.actor_kind, inserted.actor_id,
+       inserted.principal_kind, inserted.principal_id, inserted.session_id,
+       inserted.issuing_app_id, inserted.issued_by, inserted.idempotency_key_hash,
+       inserted.request_fingerprint_hash, inserted.ticket_ciphertext,
+       inserted.expires_at, inserted.consumed_at, inserted.consumed_by_service,
+       inserted.consumed_trace_id
+from inserted
+inner join detail_written on detail_written.id = inserted.id
+where inserted.tenant_id = $3 and inserted.organization_id = $4
 "#;
 
 const SELECT_TICKET_FOR_ACTOR_SQL: &str = r#"
-select id, ticket_hash, tenant_id, organization_id, conversation_id,
-       knowledge_space_id, knowledge_space_uuid, knowledgebase_binding_id,
-       knowledgebase_binding_uuid, upstream_link_generation, membership_epoch,
-       actor_kind, actor_id, principal_kind, principal_id, session_id,
-       issuing_app_id, issued_by, idempotency_key_hash, request_fingerprint_hash,
-       ticket_ciphertext, expires_at, consumed_at, consumed_by_service, consumed_trace_id
-from im_group_knowledge_launch_tickets
-where ticket_hash = $1
-  and tenant_id = $2
-  and organization_id = $3
-  and actor_kind = $4
-  and actor_id = $5
-  and principal_kind = $6
-  and principal_id = $7
-  and session_id = $8
-  and consumed_at is null
-  and expires_at > $9
+select ticket.id, ticket.ticket_hash, ticket.tenant_id, ticket.organization_id,
+       ticket.conversation_id, ticket.knowledge_space_id, ticket.knowledge_space_uuid,
+       ticket.knowledgebase_binding_id, ticket.knowledgebase_binding_uuid,
+       ticket.upstream_link_generation, ticket.membership_epoch, ticket.actor_kind,
+       ticket.actor_id, ticket.principal_kind, ticket.principal_id, ticket.session_id,
+       ticket.issuing_app_id, ticket.issued_by, ticket.idempotency_key_hash,
+       ticket.request_fingerprint_hash, detail.ticket_ciphertext, ticket.expires_at,
+       ticket.consumed_at, ticket.consumed_by_service, ticket.consumed_trace_id
+from im_group_knowledge_launch_tickets as ticket
+inner join im_group_knowledge_launch_tickets_detail as detail
+    on detail.id = ticket.id
+   and detail.tenant_id = ticket.tenant_id
+   and detail.organization_id = ticket.organization_id
+where ticket.ticket_hash = $1
+  and ticket.tenant_id = $2
+  and ticket.organization_id = $3
+  and ticket.actor_kind = $4
+  and ticket.actor_id = $5
+  and ticket.principal_kind = $6
+  and ticket.principal_id = $7
+  and ticket.session_id = $8
+  and ticket.consumed_at is null
+  and ticket.expires_at > $9
 "#;
 
 const SELECT_TICKET_BY_IDEMPOTENCY_SQL: &str = r#"
-select id, ticket_hash, tenant_id, organization_id, conversation_id,
-       knowledge_space_id, knowledge_space_uuid, knowledgebase_binding_id,
-       knowledgebase_binding_uuid, upstream_link_generation, membership_epoch,
-       actor_kind, actor_id, principal_kind, principal_id, session_id,
-       issuing_app_id, issued_by, idempotency_key_hash, request_fingerprint_hash,
-       ticket_ciphertext, expires_at, consumed_at, consumed_by_service, consumed_trace_id
-from im_group_knowledge_launch_tickets
-where tenant_id = $1
-  and organization_id = $2
-  and conversation_id = $3
-  and actor_kind = $4
-  and actor_id = $5
-  and principal_kind = $6
-  and principal_id = $7
-  and session_id = $8
-  and idempotency_key_hash = $9
+select ticket.id, ticket.ticket_hash, ticket.tenant_id, ticket.organization_id,
+       ticket.conversation_id, ticket.knowledge_space_id, ticket.knowledge_space_uuid,
+       ticket.knowledgebase_binding_id, ticket.knowledgebase_binding_uuid,
+       ticket.upstream_link_generation, ticket.membership_epoch, ticket.actor_kind,
+       ticket.actor_id, ticket.principal_kind, ticket.principal_id, ticket.session_id,
+       ticket.issuing_app_id, ticket.issued_by, ticket.idempotency_key_hash,
+       ticket.request_fingerprint_hash, detail.ticket_ciphertext, ticket.expires_at,
+       ticket.consumed_at, ticket.consumed_by_service, ticket.consumed_trace_id
+from im_group_knowledge_launch_tickets as ticket
+inner join im_group_knowledge_launch_tickets_detail as detail
+    on detail.id = ticket.id
+   and detail.tenant_id = ticket.tenant_id
+   and detail.organization_id = ticket.organization_id
+where ticket.tenant_id = $1
+  and ticket.organization_id = $2
+  and ticket.conversation_id = $3
+  and ticket.actor_kind = $4
+  and ticket.actor_id = $5
+  and ticket.principal_kind = $6
+  and ticket.principal_id = $7
+  and ticket.session_id = $8
+  and ticket.idempotency_key_hash = $9
 "#;
 
 const CONSUME_TICKET_SQL: &str = r#"
