@@ -123,6 +123,9 @@ tables:
   - name: im_client_sync_events
     lifecycle_status: active
     owner: im-platform
+  - name: im_client_sync_events_detail
+    lifecycle_status: active
+    owner: im-platform
   - name: im_client_sync_cursors
     lifecycle_status: active
     owner: im-platform

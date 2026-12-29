@@ -261,6 +261,8 @@ fn test_core_im_postgres_schema_defines_high_volume_payload_bounds() {
             "constraint chk_im_realtime_subscriptions_detail_payload_size check (\n        octet_length(subscriptions_json::text) <= 65536\n    )",
             "create table if not exists im_inbox_events_detail",
             "constraint chk_im_inbox_events_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
+            "create table if not exists im_client_sync_events_detail",
+            "constraint chk_im_client_sync_events_detail_payload_size check (\n        octet_length(payload_json::text) <= 1048576\n    )",
         ],
     );
 }

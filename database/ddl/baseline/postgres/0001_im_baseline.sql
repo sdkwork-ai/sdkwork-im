@@ -1434,6 +1434,34 @@ CREATE INDEX IF NOT EXISTS idx_im_client_sync_events_retention_until
     ON im_client_sync_events (tenant_id, organization_id, retention_until)
     WHERE retention_until IS NOT NULL;
 
+-- One cohesive 1:1 payload side row for a client sync event. The hot sync
+-- event row keeps device ordering, origin identity, conversation/message
+-- references, summary, and retention columns; the bounded event payload is
+-- backfilled here and will be dual-written with the parent sync writer path.
+CREATE TABLE IF NOT EXISTS im_client_sync_events_detail (
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '0',
+    principal_kind TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    sync_seq BIGINT NOT NULL CHECK (sync_seq > 0),
+    payload_json JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_im_client_sync_events_detail
+        PRIMARY KEY (
+            tenant_id, organization_id, principal_kind, principal_id, device_id, sync_seq
+        ),
+    CONSTRAINT fk_im_client_sync_events_detail_event
+        FOREIGN KEY (
+            tenant_id, organization_id, principal_kind, principal_id, device_id, sync_seq
+        ) REFERENCES im_client_sync_events (
+            tenant_id, organization_id, principal_kind, principal_id, device_id, sync_seq
+        ) ON DELETE CASCADE,
+    CONSTRAINT chk_im_client_sync_events_detail_payload_size CHECK (
+        octet_length(payload_json::text) <= 1048576
+    )
+);
+
 -- ============================================================
 -- Realtime client sync cursor authority
 -- ============================================================
