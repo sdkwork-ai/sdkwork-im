@@ -1039,8 +1039,8 @@ CREATE TABLE IF NOT EXISTS im_notification_tasks (
     )
 );
 
-CREATE INDEX IF NOT EXISTS idx_im_notification_tasks_recipient_updated
-    ON im_notification_tasks (tenant_id, organization_id, recipient_kind, recipient_id, updated_at DESC, notification_id);
+CREATE INDEX IF NOT EXISTS idx_im_notification_tasks_recipient_page
+    ON im_notification_tasks (tenant_id, organization_id, recipient_kind, recipient_id, updated_at DESC, notification_id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_im_notification_tasks_status
     ON im_notification_tasks (tenant_id, organization_id, notification_status, updated_at DESC);
