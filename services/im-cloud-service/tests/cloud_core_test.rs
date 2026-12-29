@@ -812,11 +812,11 @@ fn user_updates_validation_and_list_cursor() {
 
     let page_one = service.list_users_sync(&app, 2, None, None).expect("page one");
     assert_eq!(page_one.items.len(), 2);
-    let cursor = sdkwork_utils_rust::base64url_encode(
-        serde_json::to_vec(&json!({"id": page_one.items[1].user_id}))
-            .expect("cursor json")
-            .as_slice(),
-    );
+    let cursor = page_one
+        .page_info
+        .next_cursor
+        .clone()
+        .expect("page one returns an encoded next cursor");
     let page_two = service
         .list_users_sync(&app, 2, Some(&cursor), None)
         .expect("page two");
@@ -1039,5 +1039,687 @@ fn large_group_batch_fanout_membership_and_inbox_hydration() {
         after_first.items.len(),
         after_second.items.len(),
         "repeated mark-read at an unchanged cursor must not emit another event"
+    );
+}
+
+#[test]
+fn conversation_member_controls_and_validation_edges() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "controls");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "test");
+    let app = app_scope_from_credential(
+        &service
+            .verify_server_key_sync(&credential.secret)
+            .expect("verify"),
+    );
+    for user in ["owner", "admin", "member", "extra", "inactive"] {
+        create_user(&service, &app, user);
+    }
+    service
+        .update_user_sync(
+            &app,
+            "inactive",
+            &UpdateUserRequest {
+                status: Some("disabled".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("disable user");
+    let owner = user_scope(&app, "owner");
+    let admin_scope = user_scope(&app, "admin");
+    let member = user_scope(&app, "member");
+
+    // Invalid group bounds and inactive/missing targets are rejected.
+    assert!(
+        service
+            .create_group_conversation_sync(
+                &owner,
+                &CreateGroupConversationRequest {
+                    name: "Bad".to_owned(),
+                    member_user_ids: vec!["member".to_owned()],
+                    max_members: Some(1),
+                    ..Default::default()
+                },
+                false,
+            )
+            .is_err()
+    );
+    let group = service
+        .create_group_conversation_sync(
+            &owner,
+            &CreateGroupConversationRequest {
+                name: "Ops".to_owned(),
+                member_user_ids: vec!["admin".to_owned(), "member".to_owned()],
+                ..Default::default()
+            },
+            false,
+        )
+        .expect("group creation");
+    assert!(
+        service
+            .add_members_sync(
+                &owner,
+                &group.conversation_id,
+                &AddMembersRequest {
+                    user_ids: vec!["ghost".to_owned()],
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .add_members_sync(
+                &owner,
+                &group.conversation_id,
+                &AddMembersRequest {
+                    user_ids: vec!["inactive".to_owned()],
+                },
+            )
+            .is_err()
+    );
+
+    // Owner/admin metadata updates; regular members are rejected.
+    let renamed = service
+        .update_conversation_sync(
+            &owner,
+            &group.conversation_id,
+            &UpdateConversationRequest {
+                name: Some("Ops Renamed".to_owned()),
+                announcement: Some("hello".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("owner updates conversation");
+    assert_eq!(renamed.name, "Ops Renamed");
+    assert_eq!(renamed.announcement, "hello");
+    assert!(
+        service
+            .update_conversation_sync(
+                &member,
+                &group.conversation_id,
+                &UpdateConversationRequest {
+                    name: Some("No".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    let direct = service
+        .create_direct_conversation_sync(&owner, "extra")
+        .expect("direct conversation");
+    assert!(
+        service
+            .update_conversation_sync(
+                &owner,
+                &direct.conversation_id,
+                &UpdateConversationRequest {
+                    name: Some("Direct".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+
+    // Member self-service nickname; cross-member edits require admin rights.
+    let self_updated = service
+        .update_member_sync(
+            &member,
+            &group.conversation_id,
+            "member",
+            &UpdateMemberRequest {
+                nickname: Some("Member Nick".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("member updates own nickname");
+    assert_eq!(self_updated.nickname.as_deref(), Some("Member Nick"));
+    assert!(
+        service
+            .update_member_sync(
+                &member,
+                &group.conversation_id,
+                "admin",
+                &UpdateMemberRequest {
+                    nickname: Some("Hack".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+
+    // Only the owner changes roles; owner membership itself is immutable.
+    let promoted = service
+        .update_member_sync(
+            &owner,
+            &group.conversation_id,
+            "admin",
+            &UpdateMemberRequest {
+                role: Some("admin".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("owner promotes admin");
+    assert_eq!(promoted.role, "admin");
+    assert!(
+        service
+            .update_member_sync(
+                &admin_scope,
+                &group.conversation_id,
+                "member",
+                &UpdateMemberRequest {
+                    role: Some("admin".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .update_member_sync(
+                &admin_scope,
+                &group.conversation_id,
+                "owner",
+                &UpdateMemberRequest {
+                    nickname: Some("Owner".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .update_member_sync(
+                &owner,
+                &group.conversation_id,
+                "admin",
+                &UpdateMemberRequest {
+                    role: Some("owner".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+
+    // Administrators can nickname/mute members; members cannot mute others.
+    let muted = service
+        .update_member_sync(
+            &admin_scope,
+            &group.conversation_id,
+            "member",
+            &UpdateMemberRequest {
+                nickname: Some("Muted".to_owned()),
+                muted_until: Some(Utc::now() + Duration::hours(1)),
+                ..Default::default()
+            },
+        )
+        .expect("admin controls member");
+    assert_eq!(muted.nickname.as_deref(), Some("Muted"));
+    assert!(muted.muted_until.is_some());
+    assert!(
+        service
+            .update_member_sync(
+                &member,
+                &group.conversation_id,
+                "admin",
+                &UpdateMemberRequest {
+                    muted_until: Some(Utc::now() + Duration::hours(1)),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+
+    // Duplicate targets are deduplicated; admin removes only regular members.
+    let added = service
+        .add_members_sync(
+            &owner,
+            &group.conversation_id,
+            &AddMembersRequest {
+                user_ids: vec!["extra".to_owned(), "extra".to_owned()],
+            },
+        )
+        .expect("add extra");
+    assert_eq!(added.member_count, 4);
+    let removed_extra = service
+        .remove_member_sync(&admin_scope, &group.conversation_id, "extra")
+        .expect("admin removes regular member");
+    assert_eq!(removed_extra.member_count, 3);
+    assert!(
+        service
+            .remove_member_sync(&admin_scope, &group.conversation_id, "admin")
+            .is_err()
+    );
+    assert!(
+        service
+            .remove_member_sync(&admin_scope, &group.conversation_id, "owner")
+            .is_err()
+    );
+    assert!(
+        service
+            .remove_member_sync(&member, &group.conversation_id, "admin")
+            .is_err()
+    );
+    let removed_admin = service
+        .remove_member_sync(&owner, &group.conversation_id, "admin")
+        .expect("owner removes admin");
+    assert_eq!(removed_admin.member_count, 2);
+}
+
+#[test]
+fn message_history_cursors_server_send_and_recall_permissions() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "messages");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "test");
+    let app = app_scope_from_credential(
+        &service
+            .verify_server_key_sync(&credential.secret)
+            .expect("verify"),
+    );
+    for user in ["owner", "member", "outsider"] {
+        create_user(&service, &app, user);
+    }
+    let owner = user_scope(&app, "owner");
+    let member = user_scope(&app, "member");
+    let outsider = user_scope(&app, "outsider");
+    let group = service
+        .create_group_conversation_sync(
+            &owner,
+            &CreateGroupConversationRequest {
+                name: "History".to_owned(),
+                member_user_ids: vec!["member".to_owned()],
+                ..Default::default()
+            },
+            false,
+        )
+        .expect("group creation");
+    for index in 1..=4 {
+        service
+            .send_message_sync(
+                &app,
+                &group.conversation_id,
+                "user",
+                Some("owner"),
+                &SendMessageRequest {
+                    message_type: "text".to_owned(),
+                    payload: Some(json!({"text": format!("message-{index}")})),
+                    client_msg_id: Some(format!("msg-{index}")),
+                    ..Default::default()
+                },
+            )
+            .expect("send history message");
+    }
+
+    // Latest page returns the newest items in chronological order with a
+    // usable before cursor and an after cursor for newer messages.
+    let newest = service
+        .list_messages_sync(&owner, &group.conversation_id, 2, None, None)
+        .expect("latest page");
+    let newest_seqs: Vec<&str> = newest
+        .items
+        .iter()
+        .map(|message| message.message_seq.as_str())
+        .collect();
+    assert_eq!(newest_seqs, vec!["3", "4"]);
+    assert!(newest.page_info.has_more);
+    assert_eq!(newest.page_info.next_cursor.as_deref(), Some("3"));
+    assert_eq!(newest.next_after_seq.as_deref(), Some("4"));
+    let older = service
+        .list_messages_sync(&owner, &group.conversation_id, 2, Some(3), None)
+        .expect("older page");
+    let older_seqs: Vec<&str> = older
+        .items
+        .iter()
+        .map(|message| message.message_seq.as_str())
+        .collect();
+    assert_eq!(older_seqs, vec!["1", "2"]);
+    assert!(!older.page_info.has_more);
+    let newer = service
+        .list_messages_sync(&member, &group.conversation_id, 2, None, Some(2))
+        .expect("after cursor page");
+    let newer_seqs: Vec<&str> = newer
+        .items
+        .iter()
+        .map(|message| message.message_seq.as_str())
+        .collect();
+    assert_eq!(newer_seqs, vec!["3", "4"]);
+    assert_eq!(newer.next_after_seq.as_deref(), Some("4"));
+
+    // Non-members are rejected; server-side app reads bypass membership.
+    assert!(
+        service
+            .list_messages_sync(&outsider, &group.conversation_id, 30, None, None)
+            .is_err()
+    );
+    assert!(
+        service
+            .list_messages_for_app_sync(&app, &group.conversation_id, 30, None, None)
+            .is_ok()
+    );
+
+    // Server API may send as system or as an active app user without
+    // membership; client send still requires joined membership.
+    let system_message = service
+        .send_message_as_app_sync(
+            &app,
+            &group.conversation_id,
+            "system",
+            None,
+            &SendMessageRequest {
+                message_type: "system".to_owned(),
+                payload: Some(json!({"text": "system notice"})),
+                ..Default::default()
+            },
+        )
+        .expect("server system send");
+    assert_eq!(system_message.sender_kind, "system");
+    assert_eq!(system_message.sender_user_id, "");
+    let app_user_message = service
+        .send_message_as_app_sync(
+            &app,
+            &group.conversation_id,
+            "user",
+            Some("outsider"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "from server"})),
+                ..Default::default()
+            },
+        )
+        .expect("server user send");
+    assert_eq!(app_user_message.sender_kind, "user");
+    assert_eq!(app_user_message.sender_user_id, "outsider");
+    assert!(
+        service
+            .send_message_sync(
+                &app,
+                &group.conversation_id,
+                "user",
+                Some("outsider"),
+                &SendMessageRequest {
+                    message_type: "text".to_owned(),
+                    payload: Some(json!({"text": "not allowed"})),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+
+    // Owner/admin recall works without the sender window; repeated recall is
+    // idempotent; members recall their own messages in the window.
+    let member_message = service
+        .send_message_sync(
+            &app,
+            &group.conversation_id,
+            "user",
+            Some("member"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "member message"})),
+                ..Default::default()
+            },
+        )
+        .expect("member send");
+    let recalled_by_owner = service
+        .recall_message_sync(&owner, &group.conversation_id, &member_message.message_id)
+        .expect("owner recalls member message");
+    assert_eq!(recalled_by_owner.status, "recalled");
+    assert_eq!(recalled_by_owner.payload, json!({}));
+    let recalled_again = service
+        .recall_message_sync(&owner, &group.conversation_id, &member_message.message_id)
+        .expect("repeat recall is idempotent");
+    assert_eq!(recalled_again.status, "recalled");
+    assert_eq!(recalled_again.payload, json!({}));
+    assert!(
+        service
+            .recall_message_sync(&outsider, &group.conversation_id, &member_message.message_id)
+            .is_err()
+    );
+
+    let editable = service
+        .send_message_sync(
+            &app,
+            &group.conversation_id,
+            "user",
+            Some("member"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "editable"})),
+                ..Default::default()
+            },
+        )
+        .expect("member send editable");
+    let edited = service
+        .edit_message_sync(
+            &member,
+            &group.conversation_id,
+            &editable.message_id,
+            &im_cloud_service::EditMessageRequest {
+                message_type: Some("text".to_owned()),
+                payload: Some(json!({"text": "edited"})),
+            },
+        )
+        .expect("member edits own message");
+    assert_eq!(edited.status, "edited");
+    assert_eq!(edited.payload, json!({"text": "edited"}));
+    assert!(
+        service
+            .edit_message_sync(
+                &owner,
+                &group.conversation_id,
+                &editable.message_id,
+                &im_cloud_service::EditMessageRequest {
+                    message_type: Some("text".to_owned()),
+                    payload: Some(json!({"text": "hijacked"})),
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .edit_message_sync(
+                &member,
+                &group.conversation_id,
+                &editable.message_id,
+                &im_cloud_service::EditMessageRequest {
+                    message_type: Some("image".to_owned()),
+                    payload: Some(json!({"text": "type change"})),
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .edit_message_sync(
+                &member,
+                &group.conversation_id,
+                &member_message.message_id,
+                &im_cloud_service::EditMessageRequest {
+                    message_type: None,
+                    payload: Some(json!({"text": "edit recalled"})),
+                },
+            )
+            .is_err()
+    );
+    let own_recalled = service
+        .recall_message_sync(&member, &group.conversation_id, &editable.message_id)
+        .expect("member recalls own message");
+    assert_eq!(own_recalled.status, "recalled");
+    assert_eq!(own_recalled.payload, json!({}));
+}
+
+#[test]
+fn cursor_pagination_for_applications_members_inbox_and_sync_events() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    for key in ["alpha", "beta", "gamma"] {
+        create_app(&service, &admin, key);
+    }
+    let app_page_one = service
+        .list_applications_sync(&admin, 2, None)
+        .expect("application page one");
+    assert_eq!(app_page_one.items.len(), 2);
+    assert!(app_page_one.page_info.has_more);
+    let app_cursor = app_page_one
+        .page_info
+        .next_cursor
+        .clone()
+        .expect("application cursor is encoded");
+    let app_page_two = service
+        .list_applications_sync(&admin, 2, Some(&app_cursor))
+        .expect("application page two");
+    assert_eq!(app_page_two.items.len(), 1);
+    assert!(!app_page_two.page_info.has_more);
+    let mut application_ids: Vec<String> = app_page_one
+        .items
+        .iter()
+        .chain(app_page_two.items.iter())
+        .map(|application| application.application_id.clone())
+        .collect();
+    application_ids.sort();
+    application_ids.dedup();
+    assert_eq!(application_ids.len(), 3);
+    let environment_names: Vec<&str> = app_page_one.items[0]
+        .environments
+        .iter()
+        .map(|environment| environment.environment.as_str())
+        .collect();
+    assert_eq!(
+        environment_names,
+        vec!["development", "test", "production"]
+    );
+
+    let app = AppScope::new(
+        &tenant,
+        "0",
+        &app_page_one.items[0].application_id,
+        "development",
+    );
+    for user in ["alice", "bob", "carol"] {
+        create_user(&service, &app, user);
+    }
+    let alice = user_scope(&app, "alice");
+    let bob = user_scope(&app, "bob");
+    let carol = user_scope(&app, "carol");
+    let direct = service
+        .create_direct_conversation_sync(&alice, "bob")
+        .expect("direct conversation");
+    let group = service
+        .create_group_conversation_sync(
+            &alice,
+            &CreateGroupConversationRequest {
+                name: "Inbox".to_owned(),
+                member_user_ids: vec!["carol".to_owned()],
+                ..Default::default()
+            },
+            false,
+        )
+        .expect("group conversation");
+    service
+        .send_message_sync(
+            &app,
+            &direct.conversation_id,
+            "user",
+            Some("alice"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "hi bob"})),
+                ..Default::default()
+            },
+        )
+        .expect("send direct");
+    service
+        .send_message_sync(
+            &app,
+            &group.conversation_id,
+            "user",
+            Some("alice"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "hi group"})),
+                ..Default::default()
+            },
+        )
+        .expect("send group");
+
+    let inbox_page_one = service
+        .list_conversations_sync(&alice, 1, None)
+        .expect("inbox page one");
+    assert_eq!(inbox_page_one.items.len(), 1);
+    assert!(inbox_page_one.page_info.has_more);
+    let inbox_cursor = inbox_page_one
+        .page_info
+        .next_cursor
+        .clone()
+        .expect("inbox cursor");
+    let inbox_page_two = service
+        .list_conversations_sync(&alice, 1, Some(&inbox_cursor))
+        .expect("inbox page two");
+    assert_eq!(inbox_page_two.items.len(), 1);
+    assert!(!inbox_page_two.page_info.has_more);
+    assert_ne!(
+        inbox_page_one.items[0].conversation_id,
+        inbox_page_two.items[0].conversation_id
+    );
+
+    // Member cursor uses the same encoded IdCursor format as the next request.
+    let members_page_one = service
+        .list_members_sync(&alice, &group.conversation_id, 1, None)
+        .expect("members page one");
+    assert_eq!(members_page_one.items.len(), 1);
+    assert!(members_page_one.page_info.has_more);
+    let members_cursor = members_page_one
+        .page_info
+        .next_cursor
+        .clone()
+        .expect("members cursor is encoded");
+    let members_page_two = service
+        .list_members_sync(
+            &alice,
+            &group.conversation_id,
+            1,
+            Some(&members_cursor),
+        )
+        .expect("members page two");
+    assert_eq!(members_page_two.items.len(), 1);
+    assert_ne!(
+        members_page_one.items[0].user_id,
+        members_page_two.items[0].user_id
+    );
+
+    // Sync event pages advance by event_seq and never repeat the boundary.
+    let events_page_one = service
+        .list_sync_events_sync(&carol, 0, 1)
+        .expect("sync events page one");
+    assert!(!events_page_one.items.is_empty());
+    let first_seq: i64 = events_page_one.items[0]
+        .event_seq
+        .parse()
+        .expect("event seq");
+    assert_eq!(
+        events_page_one.page_info.next_cursor.as_deref(),
+        Some(events_page_one.items[0].event_seq.as_str())
+    );
+    let events_page_two = service
+        .list_sync_events_sync(&carol, first_seq, 10)
+        .expect("sync events page two");
+    assert!(
+        events_page_two
+            .items
+            .iter()
+            .all(|event| event.event_seq.parse::<i64>().expect("event seq") > first_seq)
+    );
+    // Use bob's inbox too so the fixture exercises a peer view as well.
+    let bob_inbox = service
+        .list_conversations_sync(&bob, 30, None)
+        .expect("bob inbox");
+    assert_eq!(bob_inbox.items.len(), 1);
+    assert_eq!(
+        bob_inbox.items[0].peer_user_id.as_deref(),
+        Some("alice")
     );
 }

@@ -18,7 +18,7 @@ use crate::error::CloudError;
 use crate::model::{
     AddMembersRequest, AppScope, ConversationCursor, ConversationMemberView, ConversationPageView,
     ConversationPreferencesRequest, ConversationPreferencesView, ConversationView,
-    CreateGroupConversationRequest, CursorPage, EditMessageRequest, MarkReadRequest,
+    CreateGroupConversationRequest, CursorPage, EditMessageRequest, IdCursor, MarkReadRequest,
     MessagePageView, MessageView, PageInfo, ReadCursorView, SendMessageRequest,
     SyncEventPageView, SyncEventView,
     TransferOwnerRequest, UpdateConversationRequest, UpdateMemberRequest, UserScope,
@@ -678,7 +678,10 @@ impl CloudService {
             .map(member_from_row)
             .collect();
         let next_cursor = if has_more {
-            items.last().map(|member| member.user_id.clone())
+            items
+                .last()
+                .map(|member| encode_cursor(&IdCursor { id: member.user_id.clone() }))
+                .transpose()?
         } else {
             None
         };

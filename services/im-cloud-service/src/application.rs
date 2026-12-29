@@ -6,12 +6,14 @@ use chrono::{DateTime, Duration, Utc};
 use postgres::GenericClient;
 use serde_json::Value;
 
-use crate::db::{CloudService, decode_id_cursor, new_id, validate_admin_scope};
+use crate::db::{
+    CloudService, decode_id_cursor, encode_cursor, new_id, validate_admin_scope,
+};
 use crate::error::CloudError;
 use crate::model::{
     AdminScope, ApplicationView, CLOUD_ENVIRONMENTS, CreateApplicationRequest,
     CreateCredentialRequest, CredentialSecretView, CredentialView, CursorPage, EnvironmentView,
-    PageInfo, UpdateApplicationRequest,
+    IdCursor, PageInfo, UpdateApplicationRequest,
 };
 use sdkwork_utils_rust::{
     base64url_decode, base64url_encode, random_string, secure_compare, sha256_hash,
@@ -202,7 +204,10 @@ impl CloudService {
             applications.push(view);
         }
         let next_cursor = if has_more {
-            applications.last().map(|app| app.application_id.clone())
+            applications
+                .last()
+                .map(|app| encode_cursor(&IdCursor { id: app.application_id.clone() }))
+                .transpose()?
         } else {
             None
         };

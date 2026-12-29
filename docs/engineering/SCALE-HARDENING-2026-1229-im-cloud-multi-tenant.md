@@ -137,6 +137,10 @@ upsert and detail-table inserts.
   `transfer_owner_sync` build their returned `ConversationView` inside the
   mutation transaction before commit instead of opening a second pooled
   connection and re-reading the conversation after commit.
+- Fixed list pagination cursors for applications, application users, and
+  conversation members: `pageInfo.nextCursor` is now encoded with the same
+  `IdCursor` format the decoders accept, instead of returning a raw id that the
+  next request rejected.
 
 ### 2.3 Usage summary covering index
 
@@ -227,13 +231,17 @@ Executed on 2026-12-29:
 - `cargo check -p im-cloud-service --tests` (isolated offline workspace against
   the same sources): passed.
 - `cargo test -p im-cloud-service --test cloud_core_test` against PostgreSQL
-  with the cloud migrations applied to an isolated schema: 7 passed, 0 failed,
+  with the cloud migrations applied to an isolated schema: 10 passed, 0 failed,
   including the new
   `large_group_batch_fanout_membership_and_inbox_hydration` test covering a
   60-member group message fan-out, 20-member batch add, direct inbox peer
-  hydration, and repeated mark-read event suppression. The credential lifecycle
-  test also asserts that immediate server-key reuse does not rewrite
-  `last_used_at`.
+  hydration, and repeated mark-read event suppression; plus regression tests
+  for conversation metadata/member controls, message history cursors,
+  server-send/recall/edit permissions, application/member/inbox/event cursor
+  pagination, and cursor encoding. The credential lifecycle test also asserts
+  that immediate server-key reuse does not rewrite `last_used_at`.
+- `cargo test -p im-cloud-service --lib`: cursor encode/decode and scope
+  validation unit tests pass.
 - Presence tests (`presence.rs` module tests in an isolated harness):
   8 passed, 0 failed, including the new bounded-cache/rehydration test.
 - `node tests/contract/0047_im_cloud_usage_summary_index-indexes.contract.test.mjs`:

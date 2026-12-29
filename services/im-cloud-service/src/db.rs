@@ -254,3 +254,43 @@ pub fn http_status_for(kind: CloudErrorKind) -> u16 {
         CloudErrorKind::Internal => 500,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn id_cursor_round_trips_encoded_payload() {
+        let encoded = encode_cursor(&IdCursor {
+            id: "resource-1".to_owned(),
+        })
+        .expect("cursor encode");
+        let decoded = decode_id_cursor(Some(&encoded), "Test").expect("cursor decode");
+        assert_eq!(decoded.as_deref(), Some("resource-1"));
+    }
+
+    #[test]
+    fn id_cursor_rejects_raw_or_empty_identity_payloads() {
+        assert!(decode_id_cursor(Some("raw-user-id"), "Test").is_err());
+        let empty_id = base64url_encode(b"{\"id\":\"\"}");
+        assert!(decode_id_cursor(Some(&empty_id), "Test").is_err());
+        assert_eq!(
+            decode_id_cursor(Some("   "), "Test").expect("blank cursor is absent"),
+            None
+        );
+    }
+
+    #[test]
+    fn scope_validation_rejects_missing_scope_or_unknown_environment() {
+        let missing_app = AppScope::new("t1", "0", "  ", "production");
+        assert!(validate_app_scope(&missing_app).is_err());
+        let agent_scope = AppScope::new("t1", "0", "app1", "production");
+        assert!(validate_app_scope(&agent_scope).is_ok());
+        let bad_env = AppScope::new("t1", "0", "app1", "staging");
+        assert!(validate_app_scope(&bad_env).is_err());
+        let bad_user = UserScope::new(agent_scope, " ");
+        assert!(validate_user_scope(&bad_user).is_err());
+        assert!(validate_admin_scope(&AdminScope::new("", "0")).is_err());
+        assert!(validate_admin_scope(&AdminScope::new("t1", "")).is_err());
+    }
+}

@@ -11,11 +11,12 @@ use crate::application::{
     normalize_limit, normalize_name, normalize_object, normalize_optional_text,
 };
 use crate::db::{
-    CloudService, decode_id_cursor, new_id, validate_app_scope, validate_user_scope,
+    CloudService, decode_id_cursor, encode_cursor, new_id, validate_app_scope,
+    validate_user_scope,
 };
 use crate::error::CloudError;
 use crate::model::{
-    AppScope, AppUserView, CreateUserRequest, CursorPage, DeviceView, IssueTokenRequest,
+    AppScope, AppUserView, CreateUserRequest, CursorPage, DeviceView, IdCursor, IssueTokenRequest,
     PageInfo, TokenPayload, TokenView, UpdateUserRequest, UserScope, VerifiedUserSession,
 };
 use sdkwork_utils_rust::{
@@ -166,7 +167,10 @@ impl CloudService {
             .map(user_from_row)
             .collect();
         let next_cursor = if has_more {
-            items.last().map(|user| user.user_id.clone())
+            items
+                .last()
+                .map(|user| encode_cursor(&IdCursor { id: user.user_id.clone() }))
+                .transpose()?
         } else {
             None
         };
