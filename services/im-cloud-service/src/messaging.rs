@@ -1542,9 +1542,6 @@ impl CloudService {
             ));
         }
         let mut client = self.connection()?;
-        if let Some(actor_user_id) = actor_user_id {
-            joined_member(&mut *client, app, &conversation_id, actor_user_id)?;
-        }
         let rows = if let Some(after_seq) = after_seq {
             client.query(
                 &format!(
@@ -1553,6 +1550,15 @@ impl CloudService {
                      WHERE m.tenant_id = $1 AND m.organization_id = $2 \
                        AND m.application_id = $3 AND m.environment = $4 \
                        AND m.conversation_id = $5 AND m.message_seq > $6 \
+                       AND ($8::text IS NULL OR EXISTS ( \
+                           SELECT 1 FROM im_cloud_conversation_members AS viewer_member \
+                           WHERE viewer_member.tenant_id = m.tenant_id \
+                             AND viewer_member.organization_id = m.organization_id \
+                             AND viewer_member.application_id = m.application_id \
+                             AND viewer_member.environment = m.environment \
+                             AND viewer_member.conversation_id = m.conversation_id \
+                             AND viewer_member.user_id = $8 AND viewer_member.state = 'joined' \
+                       )) \
                      ORDER BY m.message_seq ASC LIMIT $7"
                 ),
                 &[
@@ -1563,6 +1569,7 @@ impl CloudService {
                     &conversation_id,
                     &after_seq,
                     &fetch_limit,
+                    &actor_user_id,
                 ],
             )?
         } else {
@@ -1574,6 +1581,15 @@ impl CloudService {
                          WHERE m.tenant_id = $1 AND m.organization_id = $2 \
                            AND m.application_id = $3 AND m.environment = $4 \
                            AND m.conversation_id = $5 AND m.message_seq < $6 \
+                           AND ($8::text IS NULL OR EXISTS ( \
+                               SELECT 1 FROM im_cloud_conversation_members AS viewer_member \
+                               WHERE viewer_member.tenant_id = m.tenant_id \
+                                 AND viewer_member.organization_id = m.organization_id \
+                                 AND viewer_member.application_id = m.application_id \
+                                 AND viewer_member.environment = m.environment \
+                                 AND viewer_member.conversation_id = m.conversation_id \
+                                 AND viewer_member.user_id = $8 AND viewer_member.state = 'joined' \
+                           )) \
                          ORDER BY m.message_seq DESC LIMIT $7"
                     ),
                     &[
@@ -1584,6 +1600,7 @@ impl CloudService {
                         &conversation_id,
                         &before_seq,
                         &fetch_limit,
+                        &actor_user_id,
                     ],
                 )?,
                 None => client.query(
@@ -1593,6 +1610,15 @@ impl CloudService {
                          WHERE m.tenant_id = $1 AND m.organization_id = $2 \
                            AND m.application_id = $3 AND m.environment = $4 \
                            AND m.conversation_id = $5 \
+                           AND ($7::text IS NULL OR EXISTS ( \
+                               SELECT 1 FROM im_cloud_conversation_members AS viewer_member \
+                               WHERE viewer_member.tenant_id = m.tenant_id \
+                                 AND viewer_member.organization_id = m.organization_id \
+                                 AND viewer_member.application_id = m.application_id \
+                                 AND viewer_member.environment = m.environment \
+                                 AND viewer_member.conversation_id = m.conversation_id \
+                                 AND viewer_member.user_id = $7 AND viewer_member.state = 'joined' \
+                           )) \
                          ORDER BY m.message_seq DESC LIMIT $6"
                     ),
                     &[
@@ -1602,10 +1628,16 @@ impl CloudService {
                         &app.environment,
                         &conversation_id,
                         &fetch_limit,
+                        &actor_user_id,
                     ],
                 )?,
             }
         };
+        if rows.is_empty()
+            && let Some(viewer_user_id) = actor_user_id
+        {
+            joined_member(&mut *client, app, &conversation_id, viewer_user_id)?;
+        }
         let has_more = rows.len() as i64 > limit;
         let mut items: Vec<MessageView> = rows
             .iter()

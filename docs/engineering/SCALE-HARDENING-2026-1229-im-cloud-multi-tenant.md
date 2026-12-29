@@ -123,6 +123,11 @@ upsert and detail-table inserts.
   view directly from their update/detail CTEs instead of issuing a post-commit
   `get_message_sync` read; `mark_read_sync` resolves joined membership and the
   conversation sequence bound in one scoped query.
+- `list_messages_inner_sync` enforces the caller's joined membership inside
+  the scoped message/detail query with an `EXISTS` predicate and only probes
+  membership when the page is empty, removing a separate membership query from
+  every successful history read while preserving the forbidden error for
+  non-members and empty pages for members.
 
 ### 2.3 Usage summary covering index
 
