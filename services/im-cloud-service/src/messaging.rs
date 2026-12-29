@@ -1318,23 +1318,20 @@ impl CloudService {
                 return Ok(message_from_row(&row));
             }
         }
-        tx.execute(
-            "INSERT INTO im_cloud_conversation_counters \
-             (tenant_id, organization_id, application_id, environment, conversation_id) \
-             VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
-            &[
-                &app.tenant_id,
-                &app.organization_id,
-                &app.application_id,
-                &app.environment,
-                &conversation_id,
-            ],
-        )?;
-        let last_seq: i64 = tx
+        // Allocate the next per-conversation sequence atomically in one
+        // statement; the row lock is held until transaction commit, preserving
+        // strict per-conversation ordering across replicas.
+        let message_seq: i64 = tx
             .query_one(
-                "SELECT last_seq FROM im_cloud_conversation_counters \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5 FOR UPDATE",
+                "INSERT INTO im_cloud_conversation_counters \
+                 (tenant_id, organization_id, application_id, environment, conversation_id, \
+                  last_seq) \
+                 VALUES ($1, $2, $3, $4, $5, 1) \
+                 ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                              conversation_id) \
+                 DO UPDATE SET last_seq = im_cloud_conversation_counters.last_seq + 1, \
+                     updated_at = NOW() \
+                 RETURNING last_seq",
                 &[
                     &app.tenant_id,
                     &app.organization_id,
@@ -1344,20 +1341,6 @@ impl CloudService {
                 ],
             )?
             .get(0);
-        let message_seq = last_seq + 1;
-        tx.execute(
-            "UPDATE im_cloud_conversation_counters SET last_seq = $6, updated_at = NOW() \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND conversation_id = $5",
-            &[
-                &app.tenant_id,
-                &app.organization_id,
-                &app.application_id,
-                &app.environment,
-                &conversation_id,
-                &message_seq,
-            ],
-        )?;
         let message_id = new_id("imm", 24);
         let summary = payload
             .get("text")
@@ -1365,7 +1348,9 @@ impl CloudService {
             .map(|text| text.chars().take(120).collect::<String>())
             .filter(|text| !text.is_empty())
             .unwrap_or_else(|| message_type.clone());
-        tx.execute(
+        // Insert the message, dual-write its payload detail row, update the
+        // conversation summary, and return the inserted view in one statement.
+        let row = tx.query_one(
             "WITH inserted AS ( \
              INSERT INTO im_cloud_messages \
              (tenant_id, organization_id, application_id, environment, conversation_id, \
@@ -1373,13 +1358,39 @@ impl CloudService {
               payload_json, reply_to_message_id) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
              RETURNING tenant_id, organization_id, application_id, environment, conversation_id, \
-               message_seq, payload_json) \
+               message_seq, message_id, sender_kind, sender_user_id, client_msg_id, message_type, \
+               payload_json, reply_to_message_id, status, created_at, updated_at, edited_at, \
+               recalled_at), \
+             detail AS ( \
              INSERT INTO im_cloud_messages_detail \
              (tenant_id, organization_id, application_id, environment, conversation_id, \
               message_seq, payload_json) \
              SELECT tenant_id, organization_id, application_id, environment, conversation_id, \
                message_seq, payload_json FROM inserted \
-             WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
+             WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2 \
+             RETURNING tenant_id), \
+             conversation_update AS ( \
+             UPDATE im_cloud_conversations AS current_conversation \
+             SET last_message_id = inserted.message_id, \
+                 last_message_seq = inserted.message_seq, \
+                 last_message_at = NOW(), \
+                 last_message_summary = $14, \
+                 updated_at = NOW() \
+             FROM inserted \
+             WHERE current_conversation.tenant_id = $1 \
+               AND current_conversation.organization_id = $2 \
+               AND current_conversation.application_id = $3 \
+               AND current_conversation.environment = $4 \
+               AND current_conversation.conversation_id = inserted.conversation_id \
+             RETURNING current_conversation.conversation_id) \
+             SELECT inserted.conversation_id, inserted.message_seq, inserted.message_id, \
+                    inserted.sender_kind, inserted.sender_user_id, inserted.client_msg_id, \
+                    inserted.message_type, inserted.payload_json, \
+                    inserted.reply_to_message_id, inserted.status, inserted.created_at, \
+                    inserted.updated_at, inserted.edited_at, inserted.recalled_at \
+             FROM inserted \
+             WHERE EXISTS (SELECT 1 FROM detail) \
+               AND EXISTS (SELECT 1 FROM conversation_update)",
             &[
                 &app.tenant_id,
                 &app.organization_id,
@@ -1394,22 +1405,6 @@ impl CloudService {
                 &message_type,
                 &payload,
                 &reply_to,
-            ],
-        )?;
-        tx.execute(
-            "UPDATE im_cloud_conversations \
-             SET last_message_id = $6, last_message_seq = $7, last_message_at = NOW(), \
-                 last_message_summary = $8, updated_at = NOW() \
-             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-               AND environment = $4 AND conversation_id = $5",
-            &[
-                &app.tenant_id,
-                &app.organization_id,
-                &app.application_id,
-                &app.environment,
-                &conversation_id,
-                &message_id,
-                &message_seq,
                 &summary,
             ],
         )?;
@@ -1431,7 +1426,7 @@ impl CloudService {
         )?;
         crate::metering::record_usage(&mut tx, app, "message_accepted", 1)?;
         tx.commit()?;
-        self.get_message_sync(app, &conversation_id, &message_id)
+        Ok(message_from_row(&row))
     }
 
     /// Sends a message on behalf of an authenticated application user. The

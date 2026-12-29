@@ -66,6 +66,12 @@ Findings that were fixed in this pass:
 - `mark_read_sync` only advances the cursor when the new sequence is greater
   than the stored cursor; an unchanged or older sequence returns the current
   cursor without appending another sync event.
+- `send_message_inner_sync` allocates the next per-conversation sequence with
+  a single `INSERT ... ON CONFLICT DO UPDATE ... RETURNING last_seq` statement
+  (replacing insert + `SELECT FOR UPDATE` + update), and inserts the message,
+  dual-writes its payload detail, updates the conversation summary, and
+  returns the message view in one data-modifying CTE instead of separate
+  statements plus a post-commit re-read.
 
 `services/im-cloud-service/src/application.rs`:
 
@@ -76,7 +82,7 @@ Statement complexity per request:
 
 | Operation | Before | After |
 | --- | --- | --- |
-| Send message to an N-member group | O(N) (about 2N + 8) | O(1) (9 statements including commit read-back) |
+| Send message to an N-member group | O(N) (about 2N + 12) | O(1) (about 7 statements, no post-commit re-read) |
 | Create group with N members | O(N) validation + 2N inserts | O(1) (5 statements) |
 | Add N members | 3N + 2 (plus nested pool checkout) | O(1) (about 10 statements) |
 | List conversation page of M chats | 1 + M (direct peer queries) | 2 |
