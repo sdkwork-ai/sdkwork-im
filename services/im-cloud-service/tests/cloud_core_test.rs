@@ -1566,6 +1566,21 @@ fn message_history_cursors_server_send_and_recall_permissions() {
         .expect("repeat recall is idempotent");
     assert_eq!(recalled_again.status, "recalled");
     assert_eq!(recalled_again.payload, json!({}));
+    let owner_events = service
+        .list_sync_events_sync(&owner, 0, 500)
+        .expect("owner sync events after recall");
+    assert_eq!(
+        owner_events
+            .items
+            .iter()
+            .filter(|event| {
+                event.event_type == "message.recalled"
+                    && event.message_id.as_deref() == Some(member_message.message_id.as_str())
+            })
+            .count(),
+        1,
+        "idempotent recall must not emit duplicate sync events"
+    );
     assert!(
         service
             .recall_message_sync(&outsider, &group.conversation_id, &member_message.message_id)

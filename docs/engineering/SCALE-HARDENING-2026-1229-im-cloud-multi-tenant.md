@@ -278,7 +278,9 @@ Executed on 2026-12-29:
   `updatedBy`, role, nickname, and `mutedUntil`) to the target member and actor;
   `set_conversation_preferences_sync` runs in a transaction and appends
   `conversation.preferences_updated` (`pinned`/`muted`/`hidden`) to the actor
-  for multi-device preference sync.
+  for multi-device preference sync. `recall_message_sync` locks the message row
+  (`FOR UPDATE OF m`) before validating/idempotently returning it, and repeated
+  recalls emit exactly one `message.recalled` event per member.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
   user update/token issuance headers and routes, `imut.` dual-header client

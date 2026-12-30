@@ -1979,7 +1979,8 @@ impl CloudService {
                      {MESSAGE_DETAIL_JOIN} \
                      WHERE m.tenant_id = $1 AND m.organization_id = $2 \
                        AND m.application_id = $3 AND m.environment = $4 \
-                       AND m.conversation_id = $5 AND m.message_id = $6"
+                       AND m.conversation_id = $5 AND m.message_id = $6 \
+                     FOR UPDATE OF m"
                 ),
                 &[
                     &actor.app.tenant_id,
