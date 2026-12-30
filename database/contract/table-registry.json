@@ -52,19 +52,6 @@
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
     },
     {
-      "table_name": "im_message_media_refs_detail",
-      "owner": "im-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active",
-      "module_prefix": "im",
-      "bounded_context": "instant_messaging",
-      "table_profile": "relation_entity",
-      "system_of_record": true,
-      "write_owner": "comms-conversation-service",
-      "migration": "database/migrations/postgres/0056_im_message_media_ref_detail.up.sql",
-      "notes": "Scoped 1:1 message media resource snapshot side row; backfilled from im_message_media_refs and cascade-deleted with it."
-    },
-    {
       "table_name": "im_outbox_events",
       "owner": "im-platform",
       "compliance_level": "L2",
@@ -100,19 +87,6 @@
       "system_of_record": true,
       "write_owner": "session-gateway",
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
-    },
-    {
-      "table_name": "im_inbox_events_detail",
-      "owner": "im-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active",
-      "module_prefix": "im",
-      "bounded_context": "instant_messaging",
-      "table_profile": "inbox_event",
-      "system_of_record": true,
-      "write_owner": "session-gateway",
-      "migration": "database/migrations/postgres/0054_im_inbox_event_detail.up.sql",
-      "notes": "Scoped 1:1 inbox event payload side row; backfilled from im_inbox_events and cascade-deleted with it. Inbox writers must dual-write this row with the parent."
     },
     {
       "table_name": "im_commit_journal",
@@ -478,19 +452,6 @@
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
     },
     {
-      "table_name": "im_registered_client_routes_detail",
-      "owner": "im-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active",
-      "module_prefix": "im",
-      "bounded_context": "instant_messaging",
-      "table_profile": "realtime_route_authority",
-      "system_of_record": true,
-      "write_owner": "session-gateway",
-      "migration": "database/migrations/postgres/0057_im_registered_client_route_detail.up.sql",
-      "notes": "Scoped 1:1 registered client route payload side row; backfilled from im_registered_client_routes and cascade-deleted with it. Route writers must dual-write this row with the parent."
-    },
-    {
       "table_name": "im_client_sync_events",
       "owner": "im-platform",
       "compliance_level": "L2",
@@ -503,19 +464,6 @@
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
     },
     {
-      "table_name": "im_client_sync_events_detail",
-      "owner": "im-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active",
-      "module_prefix": "im",
-      "bounded_context": "instant_messaging",
-      "table_profile": "client_sync_event_log",
-      "system_of_record": true,
-      "write_owner": "session-gateway",
-      "migration": "database/migrations/postgres/0055_im_client_sync_event_detail.up.sql",
-      "notes": "Scoped 1:1 client sync event payload side row; backfilled from im_client_sync_events and cascade-deleted with it. Sync writers must dual-write this row with the parent."
-    },
-    {
       "table_name": "im_client_sync_cursors",
       "owner": "im-platform",
       "compliance_level": "L2",
@@ -526,19 +474,6 @@
       "system_of_record": true,
       "write_owner": "session-gateway",
       "migration": "database/ddl/baseline/postgres/0001_im_baseline.sql"
-    },
-    {
-      "table_name": "im_client_sync_cursors_detail",
-      "owner": "im-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active",
-      "module_prefix": "im",
-      "bounded_context": "instant_messaging",
-      "table_profile": "client_sync_cursor_authority",
-      "system_of_record": true,
-      "write_owner": "session-gateway",
-      "migration": "database/migrations/postgres/0058_im_client_sync_cursor_detail.up.sql",
-      "notes": "Scoped 1:1 client sync cursor payload side row; backfilled from im_client_sync_cursors and cascade-deleted with it. Sync writers must dual-write this row with the parent."
     },
     {
       "table_name": "im_stream_sessions",

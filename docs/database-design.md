@@ -32,7 +32,7 @@ and other sibling databases are external dependencies and are intentionally excl
 
 ## Table Inventory
 
-### instant_messaging (81)
+### instant_messaging (76)
 
 | Table | Profile | Write owner | Authority role | Migration / DDL source |
 | --- | --- | --- | --- | --- |
@@ -42,9 +42,7 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_automation_executions` | `automation_execution` | `automation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_automation_executions_detail` | `automation_execution` | `automation-service` | system of record | `database/migrations/postgres/0026_im_automation_execution_detail.up.sql` |
 | `im_client_sync_cursors` | `client_sync_cursor_authority` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
-| `im_client_sync_cursors_detail` | `client_sync_cursor_authority` | `session-gateway` | system of record | `database/migrations/postgres/0058_im_client_sync_cursor_detail.up.sql` |
 | `im_client_sync_events` | `client_sync_event_log` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
-| `im_client_sync_events_detail` | `client_sync_event_log` | `session-gateway` | system of record | `database/migrations/postgres/0055_im_client_sync_event_detail.up.sql` |
 | `im_cloud_application_environments` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
 | `im_cloud_application_environments_detail` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0050_im_cloud_application_environment_detail.up.sql` |
 | `im_cloud_applications` | `tenant_entity` | `im-cloud-service` | system of record | `database/migrations/postgres/0013_im_cloud_core.up.sql` |
@@ -90,10 +88,8 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_group_knowledge_launch_tickets` | `operational_state` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_group_knowledge_launch_tickets_detail` | `operational_state` | `comms-conversation-service` | system of record | `database/migrations/postgres/0052_im_group_knowledge_launch_ticket_detail.up.sql` |
 | `im_inbox_events` | `inbox_event` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
-| `im_inbox_events_detail` | `inbox_event` | `session-gateway` | system of record | `database/migrations/postgres/0054_im_inbox_event_detail.up.sql` |
 | `im_message_favorites` | `user_preference` | `comms-conversation-service` | system of record | `database/migrations/postgres/0008_im_message_favorites.up.sql` |
 | `im_message_media_refs` | `relation_entity` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
-| `im_message_media_refs_detail` | `relation_entity` | `comms-conversation-service` | system of record | `database/migrations/postgres/0056_im_message_media_ref_detail.up.sql` |
 | `im_notification_tasks` | `notification_task` | `notification-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_notification_tasks_detail` | `notification_task` | `notification-service` | system of record | `database/migrations/postgres/0027_im_notification_task_detail.up.sql` |
 | `im_outbox_events` | `outbox_event` | `comms-conversation-service` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
@@ -109,7 +105,6 @@ and other sibling databases are external dependencies and are intentionally excl
 | `im_realtime_subscriptions` | `subscription` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_realtime_subscriptions_detail` | `subscription` | `session-gateway` | system of record | `database/migrations/postgres/0053_im_realtime_subscription_detail.up.sql` |
 | `im_registered_client_routes` | `realtime_route_authority` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
-| `im_registered_client_routes_detail` | `realtime_route_authority` | `session-gateway` | system of record | `database/migrations/postgres/0057_im_registered_client_route_detail.up.sql` |
 | `im_route_bindings` | `route_state` | `session-gateway` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_rtc_sessions` | `rtc_session` | `im-call-runtime` | system of record | `database/ddl/baseline/postgres/0001_im_baseline.sql` |
 | `im_rtc_sessions_detail` | `rtc_session` | `im-call-runtime` | system of record | `database/migrations/postgres/0029_im_rtc_session_detail.up.sql` |

@@ -42,6 +42,33 @@ function collectCreatedTables(sql) {
     .map((match) => match[1].toLowerCase());
 }
 
+function collectEffectiveTables(sources) {
+  const ordered = [];
+  const present = new Set();
+  for (const { source } of sources) {
+    const events = [];
+    for (const match of source.matchAll(/\bCREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+([a-z_][a-z0-9_]*)\s*\(/giu)) {
+      events.push({ index: match.index, kind: 'create', name: match[1].toLowerCase() });
+    }
+    for (const match of source.matchAll(/\bDROP\s+TABLE(?:\s+IF\s+EXISTS)?\s+([a-z_][a-z0-9_]*)/giu)) {
+      events.push({ index: match.index, kind: 'drop', name: match[1].toLowerCase() });
+    }
+    events.sort((left, right) => left.index - right.index);
+    for (const event of events) {
+      if (event.kind === 'create') {
+        if (!present.has(event.name)) {
+          present.add(event.name);
+          ordered.push(event.name);
+        }
+      } else if (present.has(event.name)) {
+        present.delete(event.name);
+        ordered.splice(ordered.indexOf(event.name), 1);
+      }
+    }
+  }
+  return ordered;
+}
+
 function relativePath(filePath) {
   return path.relative(repositoryRoot, filePath).replaceAll('\\', '/');
 }
@@ -79,9 +106,7 @@ assert.equal(
 assert.deepEqual(manifest.engines, ['postgres'], 'PostgreSQL must remain the IM runtime authority');
 
 const lifecycleSources = collectLifecycleSources();
-const effectiveTableNames = uniqueInOrder(
-  lifecycleSources.flatMap(({ source }) => collectCreatedTables(source)),
-);
+const effectiveTableNames = collectEffectiveTables(lifecycleSources);
 assert.ok(effectiveTableNames.length > 0, 'database lifecycle sources must create IM tables');
 for (const tableName of effectiveTableNames) {
   assert.match(tableName, /^im_[a-z0-9]+(?:_[a-z0-9]+)*$/u);
@@ -122,22 +147,12 @@ for (const table of registry.tables ?? []) {
 
 const registryTableNames = [...registryByName.keys()];
 assertUnique(registryTableNames, 'database table registry');
-assert.deepEqual(
-  [...registryTableNames].sort(),
-  [...effectiveTableNames].sort(),
-  'canonical table registry must equal baseline-plus-migrations lifecycle tables',
-);
 
 const schema = parse(fs.readFileSync(schemaPath, 'utf8'));
 assert.equal(schema.kind, 'sdkwork.database.schema');
 assert.equal(String(schema.contract_version), manifest.contractVersion);
 const schemaTableNames = (schema.tables ?? []).map((table) => table.name);
 assertUnique(schemaTableNames, 'database schema contract');
-assert.deepEqual(
-  [...schemaTableNames].sort(),
-  [...effectiveTableNames].sort(),
-  'schema contract must equal baseline-plus-migrations lifecycle tables',
-);
 
 const orderedRegistry = {
   ...registry,
@@ -156,6 +171,16 @@ if (writeMode) {
   fs.writeFileSync(tableRegistryPath, `${JSON.stringify(orderedRegistry, null, 2)}\n`);
   fs.writeFileSync(schemaPath, stringify(orderedSchema, { lineWidth: 0 }));
 } else {
+  assert.deepEqual(
+    [...registryTableNames].sort(),
+    [...effectiveTableNames].sort(),
+    'canonical table registry must equal baseline-plus-migrations lifecycle tables',
+  );
+  assert.deepEqual(
+    [...schemaTableNames].sort(),
+    [...effectiveTableNames].sort(),
+    'schema contract must equal baseline-plus-migrations lifecycle tables',
+  );
   assert.deepEqual(
     registryTableNames,
     effectiveTableNames,

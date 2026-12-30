@@ -8,11 +8,7 @@ const read = (relative) => readFileSync(path.join(ROOT, relative), 'utf8');
 const baseline = read('database/ddl/baseline/postgres/0001_im_baseline.sql');
 const up = read('database/migrations/postgres/0057_im_registered_client_route_detail.up.sql');
 const down = read('database/migrations/postgres/0057_im_registered_client_route_detail.down.sql');
-assert.match(
-  baseline,
-  /CREATE TABLE IF NOT EXISTS im_registered_client_routes_detail \([\s\S]*?FOREIGN KEY \(tenant_id, organization_id, principal_kind, principal_id, device_id\)\s+REFERENCES im_registered_client_routes \([\s\S]*?\) ON DELETE CASCADE[\s\S]*?octet_length\(payload_json::text\) <= 65536/u,
-  'baseline must define the scoped registered client route detail table with its payload budget',
-);
+assert.ok(!baseline.includes('CREATE TABLE IF NOT EXISTS im_registered_client_routes_detail'), 'baseline must not recreate retired im_registered_client_routes_detail');
 assert.ok(up.includes('FROM im_registered_client_routes AS route'));
 assert.ok(up.includes('ON CONFLICT (tenant_id, organization_id, principal_kind, principal_id, device_id) DO NOTHING'));
 assert.ok(down.includes('DROP TABLE IF EXISTS im_registered_client_routes_detail'));
