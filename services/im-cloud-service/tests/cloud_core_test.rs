@@ -1322,6 +1322,22 @@ fn conversation_member_controls_and_validation_edges() {
         .expect("admin controls member");
     assert_eq!(muted.nickname.as_deref(), Some("Muted"));
     assert!(muted.muted_until.is_some());
+    // A muted member cannot send messages into the conversation.
+    assert!(
+        service
+            .send_message_sync(
+                &app,
+                &group.conversation_id,
+                "user",
+                Some("member"),
+                &SendMessageRequest {
+                    message_type: "text".to_owned(),
+                    payload: Some(json!({"text": "blocked while muted"})),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
     assert!(
         service
             .update_member_sync(

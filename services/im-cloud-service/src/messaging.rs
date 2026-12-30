@@ -1392,7 +1392,15 @@ impl CloudService {
         }
         if let Some(sender_user_id) = &sender_user_id {
             if require_membership {
-                joined_member(&mut tx, app, &conversation_id, sender_user_id)?;
+                let member =
+                    joined_member(&mut tx, app, &conversation_id, sender_user_id)?;
+                if let Some(muted_until) = member.muted_until
+                    && muted_until > Utc::now()
+                {
+                    return Err(CloudError::forbidden(
+                        "the member is muted in this conversation",
+                    ));
+                }
             } else {
                 let sender = self.get_user_sync(app, sender_user_id)?;
                 if sender.status != "active" {

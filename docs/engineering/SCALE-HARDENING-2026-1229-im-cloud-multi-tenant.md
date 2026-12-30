@@ -272,7 +272,8 @@ Executed on 2026-12-29:
   (`updatedBy`); `leave_conversation_sync` locks the conversation row and emits
   `conversation.member_left` to remaining members; `remove_member_sync` notifies
   both the removed member and the remaining joined members with `userId` and
-  `removedBy` context.
+  `removedBy` context. Client message sends enforce the member's `mutedUntil`
+  window and fail with a forbidden error while the mute is active.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
   user update/token issuance headers and routes, `imut.` dual-header client
