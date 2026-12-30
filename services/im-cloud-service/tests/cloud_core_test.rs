@@ -1870,6 +1870,16 @@ fn application_updates_environments_and_disabled_enforcement() {
         .expect("client credential");
     assert_eq!(client_credential.credential.scopes, vec!["im.client"]);
     assert!(service.verify_server_key_sync(&client_credential.secret).is_err());
+    let listed_credentials = service
+        .list_credentials_sync(&admin, &app_record.application_id, "test")
+        .expect("list credentials");
+    assert!(
+        listed_credentials
+            .iter()
+            .any(|credential| credential.credential_id
+                == client_credential.credential.credential_id
+                && credential.scopes == vec!["im.client"])
+    );
 
     // Disabling the application stops credentials and issued tokens; enabling
     // restores them without leaking into another tenant.

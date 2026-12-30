@@ -32,8 +32,17 @@ const ENVIRONMENT_DETAIL_JOIN: &str = "INNER JOIN im_cloud_application_environme
    AND detail.application_id = environment_row.application_id \
    AND detail.environment = environment_row.environment";
 
-const CREDENTIAL_COLUMNS: &str = "credential_id, application_id, environment, kind, name, \
-    secret_prefix, scopes_json, status, created_by, created_at, last_used_at, expires_at, revoked_at";
+const CREDENTIAL_COLUMNS: &str = "credential.credential_id, credential.application_id, \
+    credential.environment, credential.kind, credential.name, credential.secret_prefix, \
+    detail.scopes_json, credential.status, credential.created_by, credential.created_at, \
+    credential.last_used_at, credential.expires_at, credential.revoked_at";
+
+const CREDENTIAL_DETAIL_JOIN: &str = "INNER JOIN im_cloud_credentials_detail AS detail \
+    ON detail.tenant_id = credential.tenant_id \
+   AND detail.organization_id = credential.organization_id \
+   AND detail.application_id = credential.application_id \
+   AND detail.environment = credential.environment \
+   AND detail.credential_id = credential.credential_id";
 
 impl CloudService {
     // -- applications -----------------------------------------------------
@@ -246,22 +255,44 @@ impl CloudService {
         actor_id: &str,
     ) -> Result<ApplicationView, CloudError> {
         validate_admin_scope(admin)?;
-        let current = self.get_application_sync(admin, application_id)?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let current_row = tx
+            .query_opt(
+                "SELECT application.name, application.description, application.icon_url, \
+                        application.app_type, application.status, detail.settings_json \
+                 FROM im_cloud_applications AS application \
+                 INNER JOIN im_cloud_applications_detail AS detail \
+                    ON detail.tenant_id = application.tenant_id \
+                   AND detail.organization_id = application.organization_id \
+                   AND detail.application_id = application.application_id \
+                 WHERE application.tenant_id = $1 AND application.organization_id = $2 \
+                   AND application.application_id = $3 \
+                 FOR UPDATE OF application",
+                &[&admin.tenant_id, &admin.organization_id, &application_id],
+            )?
+            .ok_or_else(|| CloudError::not_found("application not found"))?;
+        let current_name: String = current_row.get("name");
+        let current_description: String = current_row.get("description");
+        let current_icon_url: Option<String> = current_row.get("icon_url");
+        let current_app_type: String = current_row.get("app_type");
+        let current_status: String = current_row.get("status");
+        let current_settings: Value = current_row.get("settings_json");
         let name = match request.name.as_deref() {
             Some(value) => normalize_name(value, 120, "application name")?,
-            None => current.name.clone(),
+            None => current_name,
         };
         let description = request
             .description
             .clone()
-            .unwrap_or_else(|| current.description.clone());
+            .unwrap_or(current_description);
         let icon_url = match &request.icon_url {
             Some(value) => normalize_optional_text(Some(value.as_str()), 2048, "icon URL")?,
-            None => current.icon_url.clone(),
+            None => current_icon_url,
         };
         let app_type = match request.app_type.as_deref() {
             Some(value) => normalize_token(value, 64, "application type")?,
-            None => current.app_type.clone(),
+            None => current_app_type,
         };
         let status = match request.status.as_deref() {
             Some(value) => match value {
@@ -272,32 +303,14 @@ impl CloudService {
                     ));
                 }
             },
-            None => current.status.clone(),
+            None => current_status,
         };
         let settings = match &request.settings {
             Some(value) => normalize_object(Some(value.clone()), "application settings")?,
-            None => {
-                let mut client = self.connection()?;
-                client
-                    .query_one(
-                        "SELECT detail.settings_json \
-                         FROM im_cloud_applications AS application \
-                         INNER JOIN im_cloud_applications_detail AS detail \
-                            ON detail.tenant_id = application.tenant_id \
-                           AND detail.organization_id = application.organization_id \
-                           AND detail.application_id = application.application_id \
-                         WHERE application.tenant_id = $1 \
-                           AND application.organization_id = $2 \
-                           AND application.application_id = $3",
-                        &[&admin.tenant_id, &admin.organization_id, &application_id],
-                    )?
-                    .get::<_, Value>(0)
-            }
+            None => current_settings,
         };
 
-        let mut client = self.connection()?;
-        let mut tx = client.transaction()?;
-        tx.execute(
+        let changed = tx.execute(
             "WITH updated AS ( \
              UPDATE im_cloud_applications \
              SET name = $4, description = $5, icon_url = $6, app_type = $7, status = $8, \
@@ -326,6 +339,9 @@ impl CloudService {
                 &settings,
             ],
         )?;
+        if changed == 0 {
+            return Err(CloudError::not_found("application not found"));
+        }
         insert_audit(
             &mut tx,
             admin,
@@ -506,10 +522,11 @@ impl CloudService {
         let mut client = self.connection()?;
         let rows = client.query(
             &format!(
-                "SELECT {CREDENTIAL_COLUMNS} FROM im_cloud_credentials \
-                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 \
-                 ORDER BY created_at DESC, credential_id DESC"
+                "SELECT {CREDENTIAL_COLUMNS} FROM im_cloud_credentials AS credential \
+                 {CREDENTIAL_DETAIL_JOIN} \
+                 WHERE credential.tenant_id = $1 AND credential.organization_id = $2 \
+                   AND credential.application_id = $3 AND credential.environment = $4 \
+                 ORDER BY credential.created_at DESC, credential.credential_id DESC"
             ),
             &[
                 &admin.tenant_id,
@@ -528,6 +545,8 @@ impl CloudService {
         environment: &str,
         credential_id: &str,
     ) -> Result<CredentialView, CloudError> {
+        validate_admin_scope(admin)?;
+        let environment = normalize_environment(environment)?;
         let mut client = self.connection()?;
         let row = client
             .query_opt(

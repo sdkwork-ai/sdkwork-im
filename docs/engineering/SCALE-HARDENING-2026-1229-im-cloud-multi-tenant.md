@@ -262,6 +262,11 @@ Executed on 2026-12-29:
   committing a stray `user.updated` event; disabling/deactivating a user revokes
   active sessions in the same transaction, and reactivating does not resurrect a
   previously issued `imut.` device token.
+- Application control-plane consistency: `update_application_sync` locks the
+  application row inside the transaction and preserves omitted fields/settings;
+  `list_credentials_sync` reads scopes from `im_cloud_credentials_detail` rather
+  than the hot credential row; `get_credential_sync` validates the admin scope
+  and normalized environment before lookup.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
   user update/token issuance headers and routes, `imut.` dual-header client
