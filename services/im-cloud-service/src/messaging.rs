@@ -1262,6 +1262,29 @@ impl CloudService {
             )?;
         let view = member_from_row(&row);
         let _ = target;
+        let mut recipients = vec![target_user_id.clone()];
+        if actor.user_id != target_user_id {
+            recipients.push(actor.user_id.clone());
+        }
+        append_user_events(
+            &mut tx,
+            &actor.app,
+            &recipients,
+            "conversation.member_updated",
+            Some(&conversation_id),
+            None,
+            &json!({
+                "conversationId": conversation_id,
+                "userId": target_user_id,
+                "updatedBy": actor.user_id,
+                "role": view.role.clone(),
+                "nickname": view.nickname.clone(),
+                "mutedUntil": view
+                    .muted_until
+                    .as_ref()
+                    .map(|value| value.to_rfc3339()),
+            }),
+        )?;
         tx.commit()?;
         Ok(view)
     }
@@ -1277,8 +1300,9 @@ impl CloudService {
         validate_user_scope(actor)?;
         let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
         let mut client = self.connection()?;
-        joined_member(&mut *client, &actor.app, &conversation_id, &actor.user_id)?;
-        let row = client.query_one(
+        let mut tx = client.transaction()?;
+        joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
+        let row = tx.query_one(
             "INSERT INTO im_cloud_conversation_preferences \
              (tenant_id, organization_id, application_id, environment, conversation_id, user_id, \
               pinned, muted, hidden) \
@@ -1303,12 +1327,28 @@ impl CloudService {
                 &request.hidden,
             ],
         )?;
-        Ok(ConversationPreferencesView {
-            conversation_id,
+        let view = ConversationPreferencesView {
+            conversation_id: conversation_id.clone(),
             pinned: row.get(0),
             muted: row.get(1),
             hidden: row.get(2),
-        })
+        };
+        append_user_event(
+            &mut tx,
+            &actor.app,
+            &actor.user_id,
+            "conversation.preferences_updated",
+            Some(&conversation_id),
+            None,
+            &json!({
+                "conversationId": conversation_id,
+                "pinned": view.pinned,
+                "muted": view.muted,
+                "hidden": view.hidden,
+            }),
+        )?;
+        tx.commit()?;
+        Ok(view)
     }
 
     // -- messages ---------------------------------------------------------

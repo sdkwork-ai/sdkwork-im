@@ -274,6 +274,11 @@ Executed on 2026-12-29:
   both the removed member and the remaining joined members with `userId` and
   `removedBy` context. Client message sends enforce the member's `mutedUntil`
   window and fail with a forbidden error while the mute is active.
+  `update_member_sync` appends `conversation.member_updated` (with `userId`,
+  `updatedBy`, role, nickname, and `mutedUntil`) to the target member and actor;
+  `set_conversation_preferences_sync` runs in a transaction and appends
+  `conversation.preferences_updated` (`pinned`/`muted`/`hidden`) to the actor
+  for multi-device preference sync.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
   user update/token issuance headers and routes, `imut.` dual-header client

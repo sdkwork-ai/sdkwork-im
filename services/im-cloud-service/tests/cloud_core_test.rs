@@ -1322,7 +1322,9 @@ fn conversation_member_controls_and_validation_edges() {
         .expect("admin controls member");
     assert_eq!(muted.nickname.as_deref(), Some("Muted"));
     assert!(muted.muted_until.is_some());
-    // A muted member cannot send messages into the conversation.
+    // A muted member cannot send messages into the conversation, and receives
+    // a member_updated sync event so other devices refresh role/nickname/mute
+    // state without rescanning members.
     assert!(
         service
             .send_message_sync(
@@ -1338,6 +1340,16 @@ fn conversation_member_controls_and_validation_edges() {
             )
             .is_err()
     );
+    let member_update_events = service
+        .list_sync_events_sync(&member, 0, 200)
+        .expect("member update sync events");
+    assert!(member_update_events.items.iter().any(|event| {
+        event.event_type == "conversation.member_updated"
+            && event.conversation_id.as_deref() == Some(group.conversation_id.as_str())
+            && event.payload["userId"] == json!("member")
+            && event.payload["nickname"] == json!("Muted")
+            && event.payload["mutedUntil"].is_string()
+    }));
     assert!(
         service
             .update_member_sync(
@@ -2115,6 +2127,16 @@ fn validation_devices_usage_and_mark_read_bounds() {
         )
         .expect("hide while preserving flags");
     assert!(hidden.pinned && hidden.muted && hidden.hidden);
+    let preference_events = service
+        .list_sync_events_sync(&alice, 0, 200)
+        .expect("preference sync events");
+    assert!(preference_events.items.iter().any(|event| {
+        event.event_type == "conversation.preferences_updated"
+            && event.conversation_id.as_deref() == Some(direct.conversation_id.as_str())
+            && event.payload["pinned"] == json!(true)
+            && event.payload["muted"] == json!(true)
+            && event.payload["hidden"] == json!(true)
+    }));
     assert!(
         service
             .set_conversation_preferences_sync(
