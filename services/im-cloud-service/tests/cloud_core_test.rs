@@ -683,6 +683,14 @@ fn group_membership_rules_and_role_enforcement() {
     service
         .leave_conversation_sync(&owner, &group.conversation_id)
         .expect("leave after transfer");
+    let leave_events = service
+        .list_sync_events_sync(&admin_scope, 0, 200)
+        .expect("remaining member events after leave");
+    assert!(leave_events.items.iter().any(|event| {
+        event.event_type == "conversation.member_left"
+            && event.conversation_id.as_deref() == Some(group.conversation_id.as_str())
+            && event.payload["userId"] == json!("owner")
+    }));
     let member_scope = user_scope(&app, "member");
     service
         .dissolve_conversation_sync(&member_scope, &group.conversation_id)
@@ -1183,6 +1191,14 @@ fn conversation_member_controls_and_validation_edges() {
         .expect("owner updates conversation");
     assert_eq!(renamed.name, "Ops Renamed");
     assert_eq!(renamed.announcement, "hello");
+    let admin_update_events = service
+        .list_sync_events_sync(&admin_scope, 0, 200)
+        .expect("group update sync events");
+    assert!(admin_update_events.items.iter().any(|event| {
+        event.event_type == "conversation.updated"
+            && event.conversation_id.as_deref() == Some(group.conversation_id.as_str())
+            && event.payload["updatedBy"] == json!("owner")
+    }));
     assert!(
         service
             .update_conversation_sync(

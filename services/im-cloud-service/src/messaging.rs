@@ -567,7 +567,8 @@ impl CloudService {
                 "SELECT conversation_type, name, avatar_url, announcement \
                  FROM im_cloud_conversations \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5",
+                   AND environment = $4 AND conversation_id = $5 \
+                 FOR UPDATE",
                 &[
                     &actor.app.tenant_id,
                     &actor.app.organization_id,
@@ -617,14 +618,12 @@ impl CloudService {
                 &announcement,
             ],
         )?;
-        append_user_event(
+        append_conversation_event(
             &mut tx,
             &actor.app,
-            &actor.user_id,
+            &conversation_id,
             "conversation.updated",
-            Some(&conversation_id),
-            None,
-            &json!({"conversationId": conversation_id}),
+            &json!({"conversationId": conversation_id, "updatedBy": actor.user_id}),
         )?;
         let view = load_conversation_view(
             &mut tx,
@@ -928,7 +927,22 @@ impl CloudService {
             "conversation.member_removed",
             Some(&conversation_id),
             None,
-            &json!({"conversationId": conversation_id, "removedBy": actor.user_id}),
+            &json!({
+                "conversationId": conversation_id,
+                "userId": target_user_id,
+                "removedBy": actor.user_id
+            }),
+        )?;
+        append_conversation_event(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            "conversation.member_removed",
+            &json!({
+                "conversationId": conversation_id,
+                "userId": target_user_id,
+                "removedBy": actor.user_id
+            }),
         )?;
         sync_member_count(&mut tx, &actor.app, &conversation_id)?;
         let view = load_conversation_view(
@@ -956,7 +970,8 @@ impl CloudService {
             .query_one(
                 "SELECT conversation_type, member_count FROM im_cloud_conversations \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5",
+                   AND environment = $4 AND conversation_id = $5 \
+                 FOR UPDATE",
                 &[
                     &actor.app.tenant_id,
                     &actor.app.organization_id,
@@ -1002,6 +1017,13 @@ impl CloudService {
                 &actor.app.environment,
                 &conversation_id,
             ],
+        )?;
+        append_conversation_event(
+            &mut tx,
+            &actor.app,
+            &conversation_id,
+            "conversation.member_left",
+            &json!({"conversationId": conversation_id, "userId": actor.user_id}),
         )?;
         tx.commit()?;
         Ok(())

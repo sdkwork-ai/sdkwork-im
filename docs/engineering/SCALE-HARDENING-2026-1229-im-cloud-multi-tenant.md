@@ -267,6 +267,12 @@ Executed on 2026-12-29:
   `list_credentials_sync` reads scopes from `im_cloud_credentials_detail` rather
   than the hot credential row; `get_credential_sync` validates the admin scope
   and normalized environment before lookup.
+- Conversation sync fan-out consistency: `update_conversation_sync` locks the
+  conversation row and appends `conversation.updated` to every joined member
+  (`updatedBy`); `leave_conversation_sync` locks the conversation row and emits
+  `conversation.member_left` to remaining members; `remove_member_sync` notifies
+  both the removed member and the remaining joined members with `userId` and
+  `removedBy` context.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
   user update/token issuance headers and routes, `imut.` dual-header client
