@@ -2742,7 +2742,7 @@ COMMENT ON TABLE im_conversation_knowledge_space_link IS
 COMMENT ON TABLE im_group_knowledge_launch_tickets IS
     'One-time short-lived opaque group knowledgebase launch tickets bound to a delegated user principal and authenticated session. A SHA-256 verifier and encrypted replay ciphertext support exactly-once Idempotency-Key replay; plaintext tickets are never persisted.';
 
--- folded migration: migrations/postgres/0002_rewrite_legacy_conversation_id_prefixes.up.sql
+-- baseline legacy block: migrations/postgres/0002_rewrite_legacy_conversation_id_prefixes.up.sql
 -- sdkwork:migration
 -- id: 0002_rewrite_legacy_conversation_id_prefixes
 -- engine: postgres
@@ -3023,7 +3023,7 @@ DROP FUNCTION pg_temp.rewrite_conversation_id(TEXT);
 
 COMMIT;
 
--- folded migration: migrations/postgres/0003_group_knowledgebase_binding.up.sql
+-- baseline legacy block: migrations/postgres/0003_group_knowledgebase_binding.up.sql
 -- sdkwork:migration
 -- id: 0003_group_knowledgebase_binding
 -- engine: postgres
@@ -3309,7 +3309,7 @@ ALTER TABLE im_group_knowledge_launch_tickets
 
 COMMIT;
 
--- folded migration: migrations/postgres/0004_stream_transactional_authority.up.sql
+-- baseline legacy block: migrations/postgres/0004_stream_transactional_authority.up.sql
 -- sdkwork:migration
 -- id: 0004_stream_transactional_authority
 -- engine: postgres
@@ -3355,7 +3355,7 @@ CREATE INDEX IF NOT EXISTS idx_im_stream_sessions_active
 
 COMMIT;
 
--- folded migration: migrations/postgres/0005_agents_integration_expand.up.sql
+-- baseline legacy block: migrations/postgres/0005_agents_integration_expand.up.sql
 -- sdkwork:migration
 -- id: 0005_agents_integration_expand
 -- engine: postgres
@@ -3593,7 +3593,7 @@ CREATE INDEX IF NOT EXISTS idx_im_agent_dispatch_retention
 
 COMMIT;
 
--- folded migration: migrations/postgres/0006_agents_integration_subject_guard.up.sql
+-- baseline legacy block: migrations/postgres/0006_agents_integration_subject_guard.up.sql
 -- sdkwork:migration
 -- id: 0006_agents_integration_subject_guard
 -- engine: postgres
@@ -3665,7 +3665,7 @@ ALTER TABLE im_agent_dispatch
 
 COMMIT;
 
--- folded migration: migrations/postgres/0008_allow_system_assignment_actor.up.sql
+-- baseline legacy block: migrations/postgres/0008_allow_system_assignment_actor.up.sql
 -- sdkwork:migration
 -- id: 0008_allow_system_assignment_actor
 -- engine: postgres
@@ -3706,7 +3706,7 @@ ALTER TABLE im_conversation_agent_assignments
 
 COMMIT;
 
--- folded migration: migrations/postgres/0009_allow_zero_source_aggregate_version.up.sql
+-- baseline legacy block: migrations/postgres/0009_allow_zero_source_aggregate_version.up.sql
 -- sdkwork:migration
 -- id: 0009_allow_zero_source_aggregate_version
 -- engine: postgres
@@ -3747,7 +3747,7 @@ ALTER TABLE im_conversation_agent_assignments
 
 COMMIT;
 
--- folded migration: migrations/postgres/0010_normalized_conversation_commit.up.sql
+-- baseline legacy block: migrations/postgres/0010_normalized_conversation_commit.up.sql
 -- sdkwork:migration
 -- id: 0010_normalized_conversation_commit
 -- engine: postgres
@@ -3838,7 +3838,7 @@ $$;
 
 COMMIT;
 
--- folded migration: migrations/postgres/0011_typed_message_interaction_principals.up.sql
+-- baseline legacy block: migrations/postgres/0011_typed_message_interaction_principals.up.sql
 -- sdkwork:migration
 -- id: 0011_typed_message_interaction_principals
 -- engine: postgres
@@ -4009,7 +4009,7 @@ CREATE INDEX IF NOT EXISTS idx_im_message_pins_actor
 
 COMMIT;
 
--- folded migration: migrations/postgres/0012_conversation_typed_current_state.up.sql
+-- baseline legacy block: migrations/postgres/0012_conversation_typed_current_state.up.sql
 -- sdkwork:migration
 -- id: 0012_conversation_typed_current_state
 -- engine: postgres
@@ -4091,7 +4091,7 @@ $$;
 
 COMMIT;
 
--- folded migration: migrations/postgres/0013_message_search_tagged_payload_extraction.up.sql
+-- baseline legacy block: migrations/postgres/0013_message_search_tagged_payload_extraction.up.sql
 -- sdkwork:migration
 -- id: 0013_message_search_tagged_payload_extraction
 -- engine: postgres
