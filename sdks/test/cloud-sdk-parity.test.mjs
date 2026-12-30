@@ -49,6 +49,23 @@ function hasCloudSurface(workspace) {
   let cloudOperation = false;
   let serverKeyAuth = false;
   let dualTokenAuth = false;
+  const requiredModels = [
+    'CloudUser',
+    'CloudToken',
+    'CloudSyncEvent',
+    'CloudConversation',
+    'CloudMessage',
+    'CloudConversationPreferences',
+  ];
+  const requiredPaths = [
+    '/cloud/users',
+    '/cloud/conversations',
+    '/cloud/usage',
+    '/cloud/client/me',
+    '/cloud/client/sync',
+    '/cloud/client/conversations',
+  ];
+  let combined = '';
   for (const file of walk(generatedRoot)) {
     const base = path.basename(file);
     if (/cloud/iu.test(base)) {
@@ -58,6 +75,7 @@ function hasCloudSurface(workspace) {
       continue;
     }
     const text = readFileSync(file, 'utf8');
+    combined += `${text}\n`;
     if (!serverKeyAuth && /x-api-key/iu.test(text)) {
       serverKeyAuth = true;
     }
@@ -75,7 +93,15 @@ function hasCloudSurface(workspace) {
       cloudOperation = true;
     }
   }
-  return { generated: true, cloudFile, cloudOperation, serverKeyAuth, dualTokenAuth };
+  return {
+    generated: true,
+    cloudFile,
+    cloudOperation,
+    serverKeyAuth,
+    dualTokenAuth,
+    missingModels: requiredModels.filter((model) => !combined.includes(model)),
+    missingPaths: requiredPaths.filter((pathFragment) => !combined.includes(pathFragment)),
+  };
 }
 
 for (const language of LANGUAGES) {
@@ -105,6 +131,16 @@ for (const language of LANGUAGES) {
     surface.dualTokenAuth,
     true,
     `${language} generated HTTP client must support dual-token/Access-Token authentication`,
+  );
+  assert.deepEqual(
+    surface.missingModels,
+    [],
+    `${language} generated transport must include cloud identity, sync, conversation, and message models`,
+  );
+  assert.deepEqual(
+    surface.missingPaths,
+    [],
+    `${language} generated transport must expose cloud server and client operations`,
   );
 }
 

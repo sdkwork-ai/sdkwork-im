@@ -9,7 +9,7 @@
 //! - Third-party application-owned user mode: `CloudServerClient` authenticates
 //!   with an application server key (`imsk_...`) for server-side user,
 //!   token, conversation, message, and usage management; `CloudAppUserClient`
-//!   authenticates with an application user token (`imut_...`) in both
+//!   authenticates with an application user token (`imut.<payload>.<signature>`) in both
 //!   `Authorization` and `Access-Token` for client-side messaging and sync.
 
 import { SdkworkImClient as GeneratedSdkworkImClient } from '../generated/server-openapi/dist/index.js';
@@ -58,7 +58,7 @@ export interface CloudServerClientOptions {
 export interface CloudAppUserClientOptions {
   /** IM gateway base URL, e.g. `https://im.example.com`. */
   baseUrl: string;
-  /** Device-bound application user token (`imut_...`) issued by the customer server. */
+  /** Device-bound application user token (`imut.<payload>.<signature>`) issued by the customer server. */
   appUserToken: string;
   timeout?: number;
   headers?: Record<string, string>;
@@ -122,7 +122,7 @@ function requestOptions(options?: CloudCallOptions): CloudCallOptions {
 export function createSdkworkIamClient(options: ImSdkClientOptions): ImSdkClient {
   if (typeof options.apiKey === 'string' && options.apiKey.trim().length > 0) {
     throw new Error(
-      'SDKWork IAM mode must use authToken + accessToken; use CloudServerClient for imsk_ server keys or CloudAppUserClient for imut_ application users.',
+      'SDKWork IAM mode must use authToken + accessToken; use CloudServerClient for imsk_ server keys or CloudAppUserClient for imut. application users.',
     );
   }
   const authToken = typeof options.authToken === 'string' ? options.authToken.trim() : '';

@@ -56,7 +56,7 @@ to the cloud service; HTTP handlers do not embed business rules or raw SQL.
 
 | Protocol | Runtime surface | Contract authority | Auth |
 | --- | --- | --- | --- |
-| HTTP/1.1, HTTP/2 | IM Open API `/im/v3/api/**`, App API `/app/v3/api/**`, Backend API `/backend/v3/api/**`, cloud Open API `/im/v3/api/cloud/**`, cloud Backend API `/backend/v3/api/admin/cloud/**` | authored OpenAPI under `apis/` | SDKWork dual token for app/backend/console; `X-API-Key: imsk_...` for cloud server API; `Authorization` + `Access-Token` app user token for cloud client API |
+| HTTP/1.1, HTTP/2 | IM Open API `/im/v3/api/**`, App API `/app/v3/api/**`, Backend API `/backend/v3/api/**`, cloud Open API `/im/v3/api/cloud/**`, cloud Backend API `/backend/v3/api/admin/cloud/**` | authored OpenAPI under `apis/` | SDKWork dual token for app/backend/console; `X-API-Key: imsk_...` for cloud server API; `Authorization` + `Access-Token` app user token `imut.<payload>.<signature>` for cloud client API |
 | WebSocket | `/im/v3/api/realtime/ws` (session-gateway) | realtime API path contract + generated SDK realtime transport | auth init frame / session gate; `auth.init`, checkpoint, `events.nack`, pull/push |
 | TCP | `SDKWORK_IM_REALTIME_TCP_BIND_ADDR` (session-gateway link transport) | `ccp/tcp/1` length-prefixed frames over JSON/CBOR CCP envelope | link auth bind/handshake; cleartext bind guard for token-bearing links |
 | UDP | `SDKWORK_IM_REALTIME_UDP_BIND_ADDR` (session-gateway link transport) | `ccp/udp/1` bounded datagram envelope (<= 64 KiB) | authenticated link session; datagram replay/idempotency at link layer |

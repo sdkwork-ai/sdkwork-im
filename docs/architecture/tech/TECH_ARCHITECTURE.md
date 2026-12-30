@@ -17,7 +17,7 @@ organisation-chat implementation:
   conversations, messages, read cursors, per-user sync events, usage, and audit.
 - `sdkwork-routes-im-cloud-open-api` exposes `/im/v3/api/cloud/**` for customer
   server integration (`X-API-Key: imsk_...`) and application-user SDKs
-  (`Authorization: Bearer imut_...`).
+  (`Authorization: Bearer imut.<payload>.<signature>`).
 - `sdkwork-routes-im-cloud-backend-api` exposes `/backend/v3/api/admin/cloud/**`
   for the developer console, protected by the SDKWork IAM dual token.
 - PostgreSQL tables `im_cloud_*` are created by migration

@@ -839,6 +839,33 @@ fn user_updates_validation_and_list_cursor() {
     assert_eq!(updated.tags, vec!["beta".to_owned(), "vip".to_owned()]);
     assert_eq!(updated.profile, json!({"city": "Shanghai"}));
 
+    // User list hydrates profile payload from the detail table after ordering
+    // and limiting the hot-row page.
+    let hydrated_page = service
+        .list_users_sync(&app, 10, None, Some("active"))
+        .expect("hydrated user list");
+    let hydrated_u1 = hydrated_page
+        .items
+        .iter()
+        .find(|user| user.user_id == "u1")
+        .expect("u1 listed");
+    assert_eq!(hydrated_u1.tags, vec!["beta".to_owned(), "vip".to_owned()]);
+    assert_eq!(hydrated_u1.profile, json!({"city": "Shanghai"}));
+
+    // Updating a missing user fails without committing a stray sync event.
+    assert!(service.update_user_sync(&app, "ghost", &UpdateUserRequest {
+        nickname: Some("Ghost".to_owned()),
+        ..Default::default()
+    })
+    .is_err());
+    let ghost_events = service
+        .list_sync_events_sync(&user_scope(&app, "ghost"), 0, 50)
+        .expect("ghost sync events");
+    assert!(
+        ghost_events.items.is_empty(),
+        "failed update must not emit a sync event"
+    );
+
     // Invalid values are rejected with client errors.
     assert!(
         service
@@ -857,7 +884,11 @@ fn user_updates_validation_and_list_cursor() {
     })
     .is_err());
 
-    // Deactivation is a terminal status for new token issuance.
+    // Deactivation revokes active sessions and blocks new token issuance. If
+    // the profile is reactivated later, previously issued device tokens stay
+    // revoked and the device must obtain a fresh token.
+    let u2_token = issue_token(&service, &app, "u2");
+    assert!(service.verify_user_token_sync(&u2_token.token).is_ok());
     service
         .update_user_sync(
             &app,
@@ -868,7 +899,25 @@ fn user_updates_validation_and_list_cursor() {
             },
         )
         .expect("deactivate");
+    assert!(service.verify_user_token_sync(&u2_token.token).is_err());
     assert!(service.issue_user_token_sync(&app, "u2", &IssueTokenRequest::default()).is_err());
+    let reactivated = service
+        .update_user_sync(
+            &app,
+            "u2",
+            &UpdateUserRequest {
+                status: Some("active".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("reactivate");
+    assert_eq!(reactivated.status, "active");
+    assert!(
+        service.verify_user_token_sync(&u2_token.token).is_err(),
+        "reactivating a user must not resurrect an old revocable session token"
+    );
+    let fresh_token = issue_token(&service, &app, "u2");
+    assert!(service.verify_user_token_sync(&fresh_token.token).is_ok());
 
     // Expired credential can be created only in the future and enforces expiry.
     let expired = service.create_credential_sync(

@@ -17,9 +17,11 @@ The package supports two credential models without mixing them:
   `cloud` API namespace.
 - **IM Cloud application-owned users**: `CloudServerClient` uses an
   application server key (`imsk_...`) for server-side user/token/message/usage
-  management; `CloudAppUserClient` uses an application user token (`imut_...`)
-  in both `Authorization` and `Access-Token` for client messaging, sync, and
-  device/session management. No SDKWork account is required for end users.
+  management; `CloudAppUserClient` uses an application user token
+  (`imut.<payload>.<signature>`) in both `Authorization` and `Access-Token` for
+  client messaging, sync, and device/session management. No SDKWork account is
+  required for end users. Disabling/deactivating a user revokes active
+  sessions immediately; reactivating requires a fresh token.
 
 `CloudServerClient.updateUserProfile(...)` emits a `user.updated` per-user sync
 event; `CloudAppUserClient.syncProfile({ since })` pulls sync events, detects

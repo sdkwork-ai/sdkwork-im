@@ -145,7 +145,7 @@ upsert and detail-table inserts.
   same transaction as the profile/status update so multi-device clients can
   refresh cached user identity through `cloudClient.sync` / `me`. The
   TypeScript SDK adds explicit credential modes (`createSdkworkIamClient`,
-  `CloudServerClient` with `imsk_` keys, `CloudAppUserClient` with `imut_`
+  `CloudServerClient` with `imsk_` keys, `CloudAppUserClient` with `imut.`
   tokens and `syncProfile`) and exposes the generated `cloud` API on
   `ImSdkClient`; all nine generated language transports are covered by the
   cloud SDK parity gate.
@@ -254,14 +254,27 @@ Executed on 2026-12-29:
   validation, preferences partial updates, message input bounds, read-cursor
   clamping/no-regression, usage summary period validation, server-side
   conversation lookup, and `user.updated` sync event emission.
+- Cloud user lifecycle regression coverage (`user_updates_validation_and_list_cursor`
+  and `validation_devices_usage_and_mark_read_bounds`):
+  `list_users_sync` resolves the hot-row page first and batch-hydrates
+  `im_cloud_users_detail` payloads only for returned page ids (constant two
+  statements, no hot-row JSONB reads); updating a missing user fails without
+  committing a stray `user.updated` event; disabling/deactivating a user revokes
+  active sessions in the same transaction, and reactivating does not resurrect a
+  previously issued `imut.` device token.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
-  user update/token issuance headers and routes, `imut_` dual-header client
+  user update/token issuance headers and routes, `imut.` dual-header client
   auth, and `syncProfile` `user.updated` refresh behavior.
 - Cross-language SDK parity: `node sdks/test/cloud-sdk-parity.test.mjs` passes
   for all nine generated language transports, verifying cloud API/model files,
-  cloud operations, `X-API-Key` server-auth support, and `Access-Token`
-  dual-token auth support in every generated HTTP client.
+  cloud operations, `X-API-Key` server-auth support, `Access-Token`
+  dual-token auth support, required cloud DTOs (`CloudUser`, `CloudToken`,
+  `CloudSyncEvent`, `CloudConversation`, `CloudMessage`,
+  `CloudConversationPreferences`), and server/client endpoint path coverage
+  (`/cloud/users`, `/cloud/conversations`, `/cloud/usage`,
+  `/cloud/client/me`, `/cloud/client/sync`,
+  `/cloud/client/conversations`) in every generated language.
 - SDKWork IAM facade tests also cover token-manager/provider mode and reject
   incomplete providers or credential-mode mixing before request dispatch.
   `CloudAppUserClient.syncProfile` walks sync pages with a bounded `maxPages`

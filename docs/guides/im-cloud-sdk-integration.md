@@ -13,7 +13,7 @@ model without mixing credentials or duplicating transport code.
 | Mode | End-user identity | Credentials | Surface |
 | --- | --- | --- | --- |
 | SDKWork IAM mode | SDKWork platform user inside an IAM tenant/organization | IAM dual token: `authToken` + `accessToken` (or a token manager/provider exposing both token getters) | `/im/v3/api/chat/**`, presence, social, calls, and IAM-backed realtime transports (WebSocket / TCP / UDP via CCP) |
-| IM Cloud application-owned user mode | Customer-owned communication user (`userId` unique inside application + environment); no SDKWork account required | Server side: application server key `imsk_...`; client side: device-bound application user token `imut_...` | `/im/v3/api/cloud/**` (server) and `/im/v3/api/cloud/client/**` (app user) |
+| IM Cloud application-owned user mode | Customer-owned communication user (`userId` unique inside application + environment); no SDKWork account required | Server side: application server key `imsk_...`; client side: device-bound application user token `imut.<payload>.<signature>` | `/im/v3/api/cloud/**` (server) and `/im/v3/api/cloud/client/**` (app user) |
 
 Rules:
 
@@ -22,10 +22,14 @@ Rules:
   classes validate `imsk_` and `imut.` credential prefixes.
 - Server keys (`imsk_...`) must stay on customer backends. Never ship a server
   key in browser, mobile, desktop, or Tauri bundles.
-- Application user tokens (`imut_...`) are bound to the application, environment,
-  user, session, and device. Revoking a device/session/user rejects the next
-  request. The client sends the token in both `Authorization: Bearer` and
-  `Access-Token`; the generated IM cloud client handles this pairing.
+- Application user tokens (`imut.<payload>.<signature>`) are bound to the
+  application, environment, user, session, and device. Revoking a
+  device/session/user rejects the next request. Disabling or deactivating an
+  application user revokes all active sessions in the same transaction, so
+  reactivating the profile never resurrects an old token; the client must
+  obtain a fresh token. The client sends the token in both
+  `Authorization: Bearer` and `Access-Token`; the generated IM cloud client
+  handles this pairing.
 - Tenant/organization/application/environment scope is resolved by the gateway
   from the verified credential. Clients never send tenant/application selectors.
 - `platformUserId` on a cloud application user is an optional correlation to a
@@ -87,7 +91,7 @@ import { createCloudAppUserClient } from '@sdkwork/im-sdk';
 
 const appUser = createCloudAppUserClient({
   baseUrl: 'https://im.example.com',
-  appUserToken: token.token, // imut_...
+  appUserToken: token.token, // imut.<payload>.<signature>
 });
 
 const me = await appUser.me();

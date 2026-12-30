@@ -10,7 +10,7 @@ Resolve the global authority once: `../../sdkwork-specs/README.md`, `../../sdkwo
 
 ## Application Identity
 
-This module owns the authored IM SDK families (`sdkwork-im-sdk`, `sdkwork-im-app-sdk`, `sdkwork-im-backend-sdk`, `sdkwork-im-rpc-sdk`) and SDK-family tests. `sdkwork-im-sdk` exposes authored composed facades over generated transports for cloud multi-tenant identity modes: SDKWork IAM dual-token users (`authToken` + `accessToken`) and application-owned users (`imsk_` server keys and `imut_` app user tokens). Never mix credential modes.
+This module owns the authored IM SDK families (`sdkwork-im-sdk`, `sdkwork-im-app-sdk`, `sdkwork-im-backend-sdk`, `sdkwork-im-rpc-sdk`) and SDK-family tests. `sdkwork-im-sdk` exposes authored composed facades over generated transports for cloud multi-tenant identity modes: SDKWork IAM dual-token users (`authToken` + `accessToken`) and application-owned users (`imsk_` server keys and `imut.` app user tokens). Never mix credential modes.
 
 ## Local Dictionary Structure
 

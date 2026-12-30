@@ -4,6 +4,8 @@
 //! application. They are not SDKWork IAM accounts and never authenticate
 //! console operations.
 
+use std::collections::HashMap;
+
 use chrono::{Duration, Utc};
 use serde_json::{Value, json};
 
@@ -23,9 +25,13 @@ use sdkwork_utils_rust::{
     base64url_decode, base64url_encode, hmac_sha256_base64url, secure_compare,
 };
 
-const USER_COLUMNS: &str = "user_id, nickname, avatar_url, gender, profile_json, \
-    custom_fields_json, tags_json, status, platform_user_id, created_at, updated_at, \
-    last_active_at, deactivated_at";
+const USER_HOT_COLUMNS: &str = "user_id, nickname, avatar_url, gender, status, \
+    platform_user_id, created_at, updated_at, last_active_at, deactivated_at";
+
+const USER_JOINED_COLUMNS: &str = "user_row.user_id, user_row.nickname, user_row.avatar_url, \
+    user_row.gender, detail.profile_json, detail.custom_fields_json, detail.tags_json, \
+    user_row.status, user_row.platform_user_id, user_row.created_at, user_row.updated_at, \
+    user_row.last_active_at, user_row.deactivated_at";
 
 const DEVICE_COLUMNS: &str = "device_id, user_id, device_name, device_type, os_version, \
     client_version, status, created_at, last_active_at, revoked_at";
@@ -98,21 +104,19 @@ impl CloudService {
         let mut client = self.connection()?;
         let row = client
             .query_opt(
-                "SELECT user_row.user_id, user_row.nickname, user_row.avatar_url, \
-                        user_row.gender, detail.profile_json, detail.custom_fields_json, \
-                        detail.tags_json, user_row.status, user_row.platform_user_id, \
-                        user_row.created_at, user_row.updated_at, user_row.last_active_at, \
-                        user_row.deactivated_at \
-                 FROM im_cloud_users AS user_row \
-                 INNER JOIN im_cloud_users_detail AS detail \
-                    ON detail.tenant_id = user_row.tenant_id \
-                   AND detail.organization_id = user_row.organization_id \
-                   AND detail.application_id = user_row.application_id \
-                   AND detail.environment = user_row.environment \
-                   AND detail.user_id = user_row.user_id \
-                 WHERE user_row.tenant_id = $1 AND user_row.organization_id = $2 \
-                   AND user_row.application_id = $3 AND user_row.environment = $4 \
-                   AND user_row.user_id = $5",
+                &format!(
+                    "SELECT {USER_JOINED_COLUMNS} \
+                     FROM im_cloud_users AS user_row \
+                     INNER JOIN im_cloud_users_detail AS detail \
+                        ON detail.tenant_id = user_row.tenant_id \
+                       AND detail.organization_id = user_row.organization_id \
+                       AND detail.application_id = user_row.application_id \
+                       AND detail.environment = user_row.environment \
+                       AND detail.user_id = user_row.user_id \
+                     WHERE user_row.tenant_id = $1 AND user_row.organization_id = $2 \
+                       AND user_row.application_id = $3 AND user_row.environment = $4 \
+                       AND user_row.user_id = $5"
+                ),
                 &[
                     &app.tenant_id,
                     &app.organization_id,
@@ -141,9 +145,11 @@ impl CloudService {
             None => None,
         };
         let mut client = self.connection()?;
+        // Resolve the bounded hot-row page first; payload JSONB lives in the
+        // detail table and is batch-hydrated only for the returned page ids.
         let rows = client.query(
             &format!(
-                "SELECT {USER_COLUMNS} FROM im_cloud_users \
+                "SELECT {USER_HOT_COLUMNS} FROM im_cloud_users \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
                    AND environment = $4 \
                    AND ($5::text IS NULL OR status = $5) \
@@ -161,10 +167,61 @@ impl CloudService {
             ],
         )?;
         let has_more = rows.len() as i64 > limit;
-        let items: Vec<AppUserView> = rows
+        let page_rows: Vec<&postgres::Row> = rows.iter().take(limit as usize).collect();
+        let page_ids: Vec<String> = page_rows
             .iter()
-            .take(limit as usize)
-            .map(user_from_row)
+            .map(|row| row.get::<_, String>("user_id"))
+            .collect();
+        let mut details: HashMap<String, (Value, Value, Value)> = HashMap::new();
+        if !page_ids.is_empty() {
+            let detail_rows = client.query(
+                "SELECT user_id, profile_json, custom_fields_json, tags_json \
+                 FROM im_cloud_users_detail \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND user_id = ANY($5::text[])",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &page_ids,
+                ],
+            )?;
+            for row in &detail_rows {
+                details.insert(
+                    row.get("user_id"),
+                    (
+                        row.get("profile_json"),
+                        row.get("custom_fields_json"),
+                        row.get("tags_json"),
+                    ),
+                );
+            }
+        }
+        let items: Vec<AppUserView> = page_rows
+            .iter()
+            .map(|row| {
+                let user_id: String = row.get("user_id");
+                let (profile, custom_fields, tags_json) = details
+                    .get(&user_id)
+                    .cloned()
+                    .unwrap_or_else(|| (json!({}), json!({}), json!([])));
+                AppUserView {
+                    user_id,
+                    nickname: row.get("nickname"),
+                    avatar_url: row.get("avatar_url"),
+                    gender: row.get("gender"),
+                    profile,
+                    custom_fields,
+                    tags: serde_json::from_value(tags_json).unwrap_or_default(),
+                    status: row.get("status"),
+                    platform_user_id: row.get("platform_user_id"),
+                    created_at: row.get("created_at"),
+                    updated_at: row.get("updated_at"),
+                    last_active_at: row.get("last_active_at"),
+                    deactivated_at: row.get("deactivated_at"),
+                }
+            })
             .collect();
         let next_cursor = if has_more {
             items
@@ -188,7 +245,34 @@ impl CloudService {
     ) -> Result<AppUserView, CloudError> {
         validate_app_scope(app)?;
         let user_id = normalize_user_id(user_id)?;
-        let current = self.get_user_sync(app, &user_id)?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let current_row = tx
+            .query_opt(
+                &format!(
+                    "SELECT {USER_JOINED_COLUMNS} \
+                     FROM im_cloud_users AS user_row \
+                     INNER JOIN im_cloud_users_detail AS detail \
+                        ON detail.tenant_id = user_row.tenant_id \
+                       AND detail.organization_id = user_row.organization_id \
+                       AND detail.application_id = user_row.application_id \
+                       AND detail.environment = user_row.environment \
+                       AND detail.user_id = user_row.user_id \
+                     WHERE user_row.tenant_id = $1 AND user_row.organization_id = $2 \
+                       AND user_row.application_id = $3 AND user_row.environment = $4 \
+                       AND user_row.user_id = $5 \
+                     FOR UPDATE OF user_row"
+                ),
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &user_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("application user not found"))?;
+        let current = user_from_row(&current_row);
         let nickname = match request.nickname.as_deref() {
             Some(value) => normalize_name(value, 128, "nickname")?,
             None => current.nickname.clone(),
@@ -221,9 +305,7 @@ impl CloudService {
         };
         let tags_json = serde_json::json!(tags);
 
-        let mut client = self.connection()?;
-        let mut tx = client.transaction()?;
-        tx.execute(
+        let changed = tx.execute(
             "WITH updated AS ( \
              UPDATE im_cloud_users \
              SET nickname = $6, avatar_url = $7, gender = $8, profile_json = $9, \
@@ -259,6 +341,26 @@ impl CloudService {
                 &status,
             ],
         )?;
+        if changed == 0 {
+            return Err(CloudError::not_found("application user not found"));
+        }
+        // Disabling/deactivating a user must revoke every active session in the
+        // same transaction so re-enabling the profile can never resurrect a
+        // previously issued device token.
+        if status != "active" {
+            tx.execute(
+                "UPDATE im_cloud_user_sessions SET revoked_at = NOW() \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND user_id = $5 AND revoked_at IS NULL",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &user_id,
+                ],
+            )?;
+        }
         // Profile/status changes are observable through the per-user sync log
         // so multi-device clients can refresh cached user identity without
         // requiring a full user-list rescan.

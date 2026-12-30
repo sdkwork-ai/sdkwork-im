@@ -66,8 +66,8 @@ Content-Type: application/json
 Client requests use the IM user token in both SDKWork dual-token headers:
 
 ```http
-Authorization: Bearer imut_<payload>.<signature>
-Access-Token: imut_<payload>.<signature>
+Authorization: Bearer imut.<payload>.<signature>
+Access-Token: imut.<payload>.<signature>
 ```
 
 The generated client family exposes:

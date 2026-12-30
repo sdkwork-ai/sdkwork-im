@@ -85,7 +85,7 @@ data model for customer applications.
 | Surface | Prefix | Credential | Purpose |
 | --- | --- | --- | --- |
 | Open API (server) | `/im/v3/api/cloud/*` | `X-API-Key: imsk_...` | Customer back end: users, tokens, system/user messages, groups, usage |
-| Open API (client) | `/im/v3/api/cloud/client/*` | `Authorization: Bearer imut_...` plus `Access-Token: imut_...` | End-user SDK: inbox, messages, membership, read, sync, devices |
+| Open API (client) | `/im/v3/api/cloud/client/*` | `Authorization: Bearer imut.<payload>.<signature>` plus matching `Access-Token` | End-user SDK: inbox, messages, membership, read, sync, devices |
 | Backend API | `/backend/v3/api/admin/cloud/*` | IAM dual token | Developer console: applications, environments, credentials, users, usage |
 
 Open API routes declare `RouteAuth::ApiKeyOrDualToken`, the profile required

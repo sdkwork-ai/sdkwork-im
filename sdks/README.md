@@ -103,7 +103,7 @@ families:
 All nine generated language transports include the IM Cloud server/application-user
 operations from the `sdkwork-im-sdk` authority OpenAPI; the TypeScript consumer
 package adds authored `CloudServerClient` (`imsk_` server key) and
-`CloudAppUserClient` (`imut_` application user token + `syncProfile` for
+`CloudAppUserClient` (`imut.` application user token + `syncProfile` for
 `user.updated` events) facades, and `createSdkworkIamClient` for the IAM
 dual-token mode. See `../docs/guides/im-cloud-sdk-integration.md` and the
 cross-language parity check `node sdks/test/cloud-sdk-parity.test.mjs`.
