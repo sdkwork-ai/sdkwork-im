@@ -342,9 +342,12 @@ for (const profile of ['standalone.production', 'cloud.staging', 'cloud.producti
       profile + ' must declare canonical SDKWORK_DATABASE_' + key,
     );
   }
+  // `SDKWORK_OEM_DATABASE_PROFILE_REF` is canonical OEM binding metadata
+  // rendered from `oem.json` (`databaseProfileRef`), not an application or
+  // module connection alias, so only non-OEM prefixes are forbidden here.
   assert.doesNotMatch(
     topology,
-    /^SDKWORK_(?!DATABASE_)[A-Z0-9_]+_DATABASE_/mu,
+    /^SDKWORK_(?!(?:DATABASE_|OEM_))[A-Z0-9_]+_DATABASE_/mu,
     profile + ' must not declare application- or module-prefixed database aliases',
   );
 }

@@ -651,7 +651,7 @@ impl CloudService {
                     &admin.organization_id,
                     &application_id,
                     &environment,
-                    credential_id,
+                    &credential_id,
                 ],
             )?
             .ok_or_else(|| CloudError::not_found("credential not found"))?;
@@ -736,7 +736,7 @@ impl CloudService {
                 &admin.organization_id,
                 &application_id,
                 &environment,
-                credential_id,
+                &credential_id,
             ],
         )?;
         if revoked == 0 {

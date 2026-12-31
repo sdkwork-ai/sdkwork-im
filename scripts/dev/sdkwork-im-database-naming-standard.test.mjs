@@ -108,13 +108,35 @@ const migrationSqlFiles = fs
   .readdirSync(path.join(repoRoot, 'database', 'migrations', 'postgres'))
   .filter((name) => name.endsWith('.up.sql'))
   .map((name) => read(`database/migrations/postgres/${name}`));
-const createdTables = unique(
-  [...baselineSqlFiles, ...migrationSqlFiles].flatMap((sql) =>
-    [...sql.matchAll(/\bCREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(im_[a-z0-9_]+)\s*\(/giu)].map(
-      (match) => match[1].toLowerCase(),
-    ),
-  ),
-);
+// Replay the SQL lifecycle in order: a table created by an earlier migration
+// and dropped by a later retirement migration is not part of the live schema
+// (for example the unwired `*_detail` tables retired by 0080).
+const migrationFileNames = fs
+  .readdirSync(path.join(repoRoot, 'database', 'migrations', 'postgres'))
+  .filter((name) => name.endsWith('.up.sql'))
+  .sort((left, right) => left.localeCompare(right));
+const baselineFileNames = fs
+  .readdirSync(path.join(repoRoot, 'database', 'ddl', 'baseline', 'postgres'))
+  .filter((name) => name.endsWith('.sql'))
+  .sort((left, right) => left.localeCompare(right));
+const lifecycleSqlFiles = [
+  ...baselineFileNames.map((name) => read(`database/ddl/baseline/postgres/${name}`)),
+  ...migrationFileNames.map((name) => read(`database/migrations/postgres/${name}`)),
+];
+const liveTables = new Set();
+for (const sql of lifecycleSqlFiles) {
+  for (const match of sql.matchAll(
+    /\bCREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(im_[a-z0-9_]+)\s*\(/giu,
+  )) {
+    liveTables.add(match[1].toLowerCase());
+  }
+  for (const match of sql.matchAll(
+    /\bDROP\s+TABLE(?:\s+IF\s+EXISTS)?\s+(im_[a-z0-9_]+)/giu,
+  )) {
+    liveTables.delete(match[1].toLowerCase());
+  }
+}
+const createdTables = [...liveTables];
 assert.deepEqual(
   [...registeredTables].sort(),
   [...createdTables].sort(),
@@ -184,10 +206,13 @@ for (const entry of tableRegistry.tables) {
   }
 }
 
+// Tables created by an earlier migration but retired by a later DROP TABLE
+// migration are not part of the live schema; keep the lifecycle filter so the
+// prefix/length checks apply to the tables the deployments actually carry.
 const migrationTables = extractAll(
   /\bcreate\s+table(?:\s+if\s+not\s+exists)?\s+([a-z_][a-z0-9_]*)\s*\(/giu,
   schema,
-);
+).filter((table) => liveTables.has(table));
 assert.ok(migrationTables.length > 0, 'core IM schema must define database tables');
 assert.equal(
   unique(migrationTables).length,

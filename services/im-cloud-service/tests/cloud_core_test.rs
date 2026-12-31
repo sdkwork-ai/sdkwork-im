@@ -2310,3 +2310,139 @@ fn validation_devices_usage_and_mark_read_bounds() {
     assert!(service.usage_summary_sync(&app, Some("2026-13")).is_err());
     assert!(service.usage_summary_sync(&app, Some("bad")).is_err());
 }
+
+#[test]
+fn concurrent_direct_open_send_and_rotation_are_serialized() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "concurrency");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "test");
+    let app = app_scope_from_credential(
+        &service
+            .verify_server_key_sync(&credential.secret)
+            .expect("verify"),
+    );
+    create_user(&service, &app, "alice");
+    create_user(&service, &app, "bob");
+    let alice = user_scope(&app, "alice");
+
+    // Concurrent direct-conversation opens for the same pair must converge on
+    // one conversation instead of racing the unique direct_key index.
+    let open_handles: Vec<_> = (0..4)
+        .map(|_| {
+            let service = service.clone();
+            let scope = alice.clone();
+            std::thread::spawn(move || {
+                service
+                    .create_direct_conversation_sync(&scope, "bob")
+                    .expect("concurrent direct open")
+                    .conversation_id
+            })
+        })
+        .collect();
+    let conversation_ids: std::collections::HashSet<String> = open_handles
+        .into_iter()
+        .map(|handle| handle.join().expect("direct open join"))
+        .collect();
+    assert_eq!(
+        conversation_ids.len(),
+        1,
+        "concurrent direct opens must share one conversation"
+    );
+    let conversation_id = conversation_ids.into_iter().next().expect("conversation id");
+
+    // Concurrent retries with the same clientMsgId must serialize behind the
+    // conversation row lock: one message, one sequence, one usage unit.
+    let send_handles: Vec<_> = (0..4)
+        .map(|_| {
+            let service = service.clone();
+            let scope = alice.clone();
+            let conversation_id = conversation_id.clone();
+            std::thread::spawn(move || {
+                service
+                    .send_message_sync(
+                        &scope.app,
+                        &conversation_id,
+                        "user",
+                        Some(&scope.user_id),
+                        &SendMessageRequest {
+                            message_type: "text".to_owned(),
+                            payload: Some(json!({"text": "idempotent"})),
+                            client_msg_id: Some("retry-1".to_owned()),
+                            ..Default::default()
+                        },
+                    )
+                    .expect("concurrent idempotent send")
+            })
+        })
+        .collect();
+    let messages: Vec<_> = send_handles
+        .into_iter()
+        .map(|handle| handle.join().expect("send join"))
+        .collect();
+    let message_ids: std::collections::HashSet<&str> =
+        messages.iter().map(|message| message.message_id.as_str()).collect();
+    let sequences: std::collections::HashSet<&str> =
+        messages.iter().map(|message| message.message_seq.as_str()).collect();
+    assert_eq!(message_ids.len(), 1, "one message id for all retries");
+    assert_eq!(sequences.len(), 1, "one sequence for all retries");
+    let history = service
+        .list_messages_for_app_sync(&app, &conversation_id, 50, None, None)
+        .expect("message history");
+    assert_eq!(history.items.len(), 1, "retries must not create extra messages");
+    let usage = service
+        .usage_summary_sync(&app, None)
+        .expect("usage summary");
+    assert_eq!(
+        usage
+            .metrics
+            .iter()
+            .find(|metric| metric.metric == "message_accepted")
+            .map(|metric| metric.quantity.as_str()),
+        Some("1"),
+        "idempotent retries must meter one accepted message"
+    );
+
+    // Concurrent rotations of one active credential: the row lock lets exactly
+    // one transaction create the replacement and revoke the old secret.
+    let rotate_handles: Vec<_> = (0..4)
+        .map(|_| {
+            let service = service.clone();
+            let admin = admin.clone();
+            let application_id = app_record.application_id.clone();
+            let credential_id = credential.credential.credential_id.clone();
+            std::thread::spawn(move || {
+                service.rotate_credential_sync(
+                    &admin,
+                    &application_id,
+                    "test",
+                    &credential_id,
+                    "tester",
+                )
+            })
+        })
+        .collect();
+    let rotations: Vec<_> = rotate_handles
+        .into_iter()
+        .map(|handle| handle.join().expect("rotation join"))
+        .collect();
+    let successes: Vec<_> = rotations
+        .iter()
+        .filter_map(|result| result.as_ref().ok())
+        .collect();
+    assert_eq!(successes.len(), 1, "exactly one concurrent rotation may succeed");
+    let listed = service
+        .list_credentials_sync(&admin, &app_record.application_id, "test")
+        .expect("credential list");
+    let active: Vec<_> = listed.iter().filter(|item| item.status == "active").collect();
+    assert_eq!(active.len(), 1, "rotation must leave exactly one active credential");
+    assert!(
+        service.verify_server_key_sync(&credential.secret).is_err(),
+        "old key must be revoked by the winning rotation"
+    );
+    assert!(
+        service.verify_server_key_sync(&successes[0].secret).is_ok(),
+        "winning replacement key must authenticate"
+    );
+}
