@@ -1,17 +1,16 @@
 {
   "name": "@sdkwork/im-sdk",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
+  "version": "0.1.2",
   "description": "Layered TypeScript SDK for Sdkwork IM IM runtime APIs and realtime adapters.",
-  "main": "./dist/index.cjs",
+  "type": "module",
+  "private": false,
+  "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": "./dist/index.js"
     }
   },
   "browser": {
@@ -25,7 +24,12 @@
     "dist",
     "src",
     "generated/server-openapi/dist",
-    "README.md"
+    "generated/server-openapi/src",
+    "generated/server-openapi/sdkwork-sdk.json",
+    "generated/server-openapi/README.md",
+    "generated/server-openapi/LICENSE",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -35,5 +39,9 @@
     "@sdkwork/sdk-common": "^1.0.2",
     "@sdkwork/utils": "^0.11.0",
     "ws": "^8.18.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }
