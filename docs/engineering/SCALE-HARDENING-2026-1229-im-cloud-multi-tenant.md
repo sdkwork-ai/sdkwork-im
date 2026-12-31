@@ -105,6 +105,15 @@ Findings that were fixed in this pass:
 - `issue_user_token_sync` resolves user, application, and environment status in
   the same scoped lookup and fails closed when the application or environment
   is disabled, matching `verify_server_key_sync` and `verify_user_token_sync`.
+- Identity management audit coverage: `create_user_with_actor_sync`,
+  `update_user_with_actor_sync`, `issue_user_token_with_actor_sync`,
+  `revoke_device_with_actor_sync`, and `revoke_session_with_actor_sync` write
+  scoped `im_cloud_audit_records` events (`user.created`, `user.updated`,
+  `user.token_issued`, `device.revoked`, `session.revoked`) in the same
+  transaction as the state change. Existing `*_sync` methods remain
+  source-compatible and delegate with the application or user as actor; route
+  handlers pass the verified API key credential id (`api-key`) or console IAM
+  user id (`iam-user`).
 
 `services/im-cloud-service/src/application.rs`:
 
@@ -365,8 +374,8 @@ Executed on 2026-12-29:
 Executed on 2026-12-31:
 
 - `cargo test -p im-cloud-service --offline` (offline, PostgreSQL
-  `sdkwork_ai_dev` profile): 14 integration tests passed, 0 failed, plus the
-  library unit tests. The
+  `sdkwork_ai_dev` profile): 15 integration tests passed, 0 failed, plus the
+  library unit tests (4 passed). The
   `concurrent_direct_open_send_and_rotation_are_serialized` test runs four
   concurrent direct-conversation opens for one pair and asserts one
   conversation id, four concurrent same-`clientMsgId` sends and asserts one
@@ -379,6 +388,10 @@ Executed on 2026-12-31:
   keeping the newer preview, and forbidden recall by an unrelated member of an
   already recalled message; the disabled-application lifecycle test now also
   asserts token issuance fails closed while the application is disabled.
+  `user_management_events_write_scoped_audit_records` asserts the created,
+  updated, token-issued, device-revoked, and session-revoked audit rows carry
+  the exact tenant/organization/application/environment scope, action, actor
+  kind/id, and target.
 - Commercial delivery gates repaired and re-run:
   - `node scripts/dev/sdkwork-im-database-naming-standard.test.mjs`: passed.
     The table-registry derivation now replays `CREATE TABLE` / `DROP TABLE`
