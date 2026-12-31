@@ -1,0 +1,2118 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:f80349b06a052440ca48b754252fdca10951f0cacbc72aae01734b2683db22e8",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-im-sdk",
+  "sdkName": "sdkwork-im-sdk",
+  "title": "SDKWork IM SDK",
+  "sdkOwner": "sdkwork-im",
+  "apiAuthority": "sdkwork-im.im",
+  "apiPrefix": "/im/v3/api",
+  "surface": "open-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "anonymous",
+    "api-key-or-dual-token"
+  ],
+  "primaryClient": "SdkworkImClient",
+  "packageName": "@sdkwork/im-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/im-sdk",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-typescript",
+      "generatedOutput": "sdkwork-im-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/im-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-im-sdk",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-python",
+      "generatedOutput": "sdkwork-im-sdk-python/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-python/generated/server-openapi/README.md",
+      "install": "pip install sdkwork-im-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-im-sdk",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-go",
+      "generatedOutput": "sdkwork-im-sdk-go/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-go/generated/server-openapi/README.md",
+      "install": "go get github.com/sdkwork/sdkwork-im-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-im-sdk",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-java",
+      "generatedOutput": "sdkwork-im-sdk-java/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-java/generated/server-openapi/README.md",
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-im-sdk:LATEST",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "kotlin",
+      "packageName": "com.sdkwork:sdkwork-im-sdk",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-kotlin",
+      "generatedOutput": "sdkwork-im-sdk-kotlin/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-kotlin/generated/server-openapi/README.md",
+      "install": "implementation(\"com.sdkwork:sdkwork-im-sdk:LATEST\")",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-im-sdk",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-rust",
+      "generatedOutput": "sdkwork-im-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-im-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "csharp",
+      "packageName": "Sdkwork.Im.Sdk.Generated",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-csharp",
+      "generatedOutput": "sdkwork-im-sdk-csharp/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-csharp/generated/server-openapi/README.md",
+      "install": "dotnet add package Sdkwork.Im.Sdk.Generated",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "swift",
+      "packageName": "ImSdkGenerated",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-swift",
+      "generatedOutput": "sdkwork-im-sdk-swift/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-swift/generated/server-openapi/README.md",
+      "install": "# Add package dependency: ImSdkGenerated",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_im_sdk",
+      "transportPackageName": "sdkwork-im-sdk-generated-typescript",
+      "workspace": "sdkwork-im-sdk-flutter",
+      "generatedOutput": "sdkwork-im-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_im_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "calls.sessions",
+      "tag": "calls",
+      "operations": [
+        {
+          "operationId": "calls.sessions.create",
+          "callPath": "calls.sessions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/calls/sessions",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create an IM call signaling session"
+        },
+        {
+          "operationId": "calls.sessions.retrieve",
+          "callPath": "calls.sessions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve IM call signaling session state"
+        },
+        {
+          "operationId": "calls.sessions.invite",
+          "callPath": "calls.sessions.invite",
+          "action": "invite",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}/invite",
+          "auth": "api-key-or-dual-token",
+          "summary": "Invite participants into an IM call signaling session"
+        },
+        {
+          "operationId": "calls.sessions.accept",
+          "callPath": "calls.sessions.accept",
+          "action": "accept",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}/accept",
+          "auth": "api-key-or-dual-token",
+          "summary": "Accept an IM call signaling session"
+        },
+        {
+          "operationId": "calls.sessions.reject",
+          "callPath": "calls.sessions.reject",
+          "action": "reject",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}/reject",
+          "auth": "api-key-or-dual-token",
+          "summary": "Reject an IM call signaling session"
+        },
+        {
+          "operationId": "calls.sessions.end",
+          "callPath": "calls.sessions.end",
+          "action": "end",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}/end",
+          "auth": "api-key-or-dual-token",
+          "summary": "End an IM call signaling session"
+        }
+      ]
+    },
+    {
+      "name": "calls.sessions.credentials",
+      "tag": "calls",
+      "operations": [
+        {
+          "operationId": "calls.sessions.credentials.create",
+          "callPath": "calls.sessions.credentials.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}/credentials",
+          "auth": "api-key-or-dual-token",
+          "summary": "Issue an RTC media participant credential for an IM call"
+        },
+        {
+          "operationId": "calls.sessions.credentials.refresh",
+          "callPath": "calls.sessions.credentials.refresh",
+          "action": "refresh",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}/credentials/refresh",
+          "auth": "api-key-or-dual-token",
+          "summary": "Refresh an expiring RTC media participant credential"
+        }
+      ]
+    },
+    {
+      "name": "calls.sessions.signals",
+      "tag": "calls",
+      "operations": [
+        {
+          "operationId": "calls.sessions.signals.list",
+          "callPath": "calls.sessions.signals.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}/signals",
+          "auth": "api-key-or-dual-token",
+          "summary": "List IM call signaling events"
+        },
+        {
+          "operationId": "calls.sessions.signals.create",
+          "callPath": "calls.sessions.signals.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/calls/sessions/{rtcSessionId}/signals",
+          "auth": "api-key-or-dual-token",
+          "summary": "Post an IM call signaling event"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.create",
+          "callPath": "chat.conversations.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a conversation"
+        },
+        {
+          "operationId": "conversations.retrieve",
+          "callPath": "chat.conversations.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve conversation summary"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.agentDialogs",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.agentDialogs.create",
+          "callPath": "chat.conversations.agentDialogs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/agent_dialogs",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create an agent dialog"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.agentHandoff",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.agentHandoff.retrieve",
+          "callPath": "chat.conversations.agentHandoff.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/agent_handoff",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve agent handoff state"
+        },
+        {
+          "operationId": "conversations.agentHandoff.accept",
+          "callPath": "chat.conversations.agentHandoff.accept",
+          "action": "accept",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/agent_handoff/accept",
+          "auth": "api-key-or-dual-token",
+          "summary": "Accept agent handoff"
+        },
+        {
+          "operationId": "conversations.agentHandoff.resolve",
+          "callPath": "chat.conversations.agentHandoff.resolve",
+          "action": "resolve",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/agent_handoff/resolve",
+          "auth": "api-key-or-dual-token",
+          "summary": "Resolve agent handoff"
+        },
+        {
+          "operationId": "conversations.agentHandoff.close",
+          "callPath": "chat.conversations.agentHandoff.close",
+          "action": "close",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/agent_handoff/close",
+          "auth": "api-key-or-dual-token",
+          "summary": "Close agent handoff"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.agentHandoffs",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.agentHandoffs.create",
+          "callPath": "chat.conversations.agentHandoffs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/agent_handoffs",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create an agent handoff"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.agents",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.agents.retrieve",
+          "callPath": "chat.conversations.agents.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/agents",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve assigned group agents"
+        },
+        {
+          "operationId": "conversations.agents.update",
+          "callPath": "chat.conversations.agents.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/agents",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update assigned group agents"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.binding",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.binding.retrieve",
+          "callPath": "chat.conversations.binding.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/binding",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve the business binding of a conversation"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.directChats.bindings",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.directChats.bindings.create",
+          "callPath": "chat.conversations.directChats.bindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/direct_chats/bindings",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a direct chat conversation binding"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.memberDirectory",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.memberDirectory.list",
+          "callPath": "chat.conversations.memberDirectory.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/member_directory",
+          "auth": "api-key-or-dual-token",
+          "summary": "List member directory"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.members",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.members.list",
+          "callPath": "chat.conversations.members.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "List conversation members"
+        },
+        {
+          "operationId": "conversations.members.add",
+          "callPath": "chat.conversations.members.add",
+          "action": "add",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/members/add",
+          "auth": "api-key-or-dual-token",
+          "summary": "Add a conversation member"
+        },
+        {
+          "operationId": "conversations.members.remove",
+          "callPath": "chat.conversations.members.remove",
+          "action": "remove",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/members/remove",
+          "auth": "api-key-or-dual-token",
+          "summary": "Remove a conversation member"
+        },
+        {
+          "operationId": "conversations.members.transferOwner",
+          "callPath": "chat.conversations.members.transferOwner",
+          "action": "transferOwner",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/members/transfer_owner",
+          "auth": "api-key-or-dual-token",
+          "summary": "Transfer conversation owner"
+        },
+        {
+          "operationId": "conversations.members.changeRole",
+          "callPath": "chat.conversations.members.changeRole",
+          "action": "changeRole",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/members/change_role",
+          "auth": "api-key-or-dual-token",
+          "summary": "Change conversation member role"
+        },
+        {
+          "operationId": "conversations.members.leave",
+          "callPath": "chat.conversations.members.leave",
+          "action": "leave",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/members/leave",
+          "auth": "api-key-or-dual-token",
+          "summary": "Leave a conversation"
+        },
+        {
+          "operationId": "conversations.members.acceptInvitation",
+          "callPath": "chat.conversations.members.acceptInvitation",
+          "action": "acceptInvitation",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/members/accept_invitation",
+          "auth": "api-key-or-dual-token",
+          "summary": "Accept a conversation invitation"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.members.current",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.members.current.retrieve",
+          "callPath": "chat.conversations.members.current.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/members/current",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve the current conversation member"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.messages",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.messages.list",
+          "callPath": "chat.conversations.messages.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "List conversation message history"
+        },
+        {
+          "operationId": "conversations.messages.create",
+          "callPath": "chat.conversations.messages.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "Post a conversation message"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.messages.interactionSummary",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.messages.interactionSummary.retrieve",
+          "callPath": "chat.conversations.messages.interactionSummary.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/messages/{messageId}/interaction_summary",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve message interaction summary"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.pins",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.pins.list",
+          "callPath": "chat.conversations.pins.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/pins",
+          "auth": "api-key-or-dual-token",
+          "summary": "List pinned messages"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.preferences",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.preferences.retrieve",
+          "callPath": "chat.conversations.preferences.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/preferences",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve conversation preferences"
+        },
+        {
+          "operationId": "conversations.preferences.update",
+          "callPath": "chat.conversations.preferences.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/preferences",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update conversation preferences"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.profile",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.profile.retrieve",
+          "callPath": "chat.conversations.profile.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/profile",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve conversation profile"
+        },
+        {
+          "operationId": "conversations.profile.update",
+          "callPath": "chat.conversations.profile.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/profile",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update conversation profile"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.readCursor",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.readCursor.retrieve",
+          "callPath": "chat.conversations.readCursor.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/read_cursor",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve read cursor"
+        },
+        {
+          "operationId": "conversations.readCursor.update",
+          "callPath": "chat.conversations.readCursor.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/read_cursor",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update read cursor"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.sharedChannelLinks",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.sharedChannelLinks.sync",
+          "callPath": "chat.conversations.sharedChannelLinks.sync",
+          "action": "sync",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/shared_channel_links/sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Sync a shared-channel linked member into a conversation"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.systemChannel",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.systemChannel.publish",
+          "callPath": "chat.conversations.systemChannel.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/system_channel/publish",
+          "auth": "api-key-or-dual-token",
+          "summary": "Publish a system channel message"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.systemChannels",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.systemChannels.create",
+          "callPath": "chat.conversations.systemChannels.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/system_channels",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a system channel"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.threads",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.threads.create",
+          "callPath": "chat.conversations.threads.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/threads",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a thread conversation"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.typing",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.typing.list",
+          "callPath": "chat.conversations.typing.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/typing",
+          "auth": "api-key-or-dual-token",
+          "summary": "List live typing indicators"
+        },
+        {
+          "operationId": "conversations.typing.signal",
+          "callPath": "chat.conversations.typing.signal",
+          "action": "signal",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/conversations/{conversationId}/typing/signal",
+          "auth": "api-key-or-dual-token",
+          "summary": "Signal typing in a conversation"
+        }
+      ]
+    },
+    {
+      "name": "chat.inbox",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "inbox.list",
+          "callPath": "chat.inbox.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/inbox",
+          "auth": "api-key-or-dual-token",
+          "summary": "List current inbox window"
+        }
+      ]
+    },
+    {
+      "name": "chat.me.welcome",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "chat.me.welcome.ensure",
+          "callPath": "chat.me.welcome.ensure",
+          "action": "ensure",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/me/welcome/ensure",
+          "auth": "api-key-or-dual-token",
+          "summary": "Ensure the current user received the system-agent Welcome message"
+        }
+      ]
+    },
+    {
+      "name": "chat.messages",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "messages.edit",
+          "callPath": "chat.messages.edit",
+          "action": "edit",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/messages/{messageId}/edit",
+          "auth": "api-key-or-dual-token",
+          "summary": "Edit a message"
+        },
+        {
+          "operationId": "messages.recall",
+          "callPath": "chat.messages.recall",
+          "action": "recall",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/messages/{messageId}/recall",
+          "auth": "api-key-or-dual-token",
+          "summary": "Recall a message"
+        },
+        {
+          "operationId": "messages.pin",
+          "callPath": "chat.messages.pin",
+          "action": "pin",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/messages/{messageId}/pin",
+          "auth": "api-key-or-dual-token",
+          "summary": "Pin a message"
+        },
+        {
+          "operationId": "messages.unpin",
+          "callPath": "chat.messages.unpin",
+          "action": "unpin",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/messages/{messageId}/unpin",
+          "auth": "api-key-or-dual-token",
+          "summary": "Unpin a message"
+        }
+      ]
+    },
+    {
+      "name": "chat.messages.favorites",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "messages.favorites.list",
+          "callPath": "chat.messages.favorites.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/messages/favorites",
+          "auth": "api-key-or-dual-token",
+          "summary": "List message favorites"
+        },
+        {
+          "operationId": "messages.favorites.create",
+          "callPath": "chat.messages.favorites.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/messages/{messageId}/favorites",
+          "auth": "api-key-or-dual-token",
+          "summary": "Favorite a message"
+        },
+        {
+          "operationId": "messages.favorites.delete",
+          "callPath": "chat.messages.favorites.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/chat/messages/favorites/{favoriteId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete a message favorite"
+        }
+      ]
+    },
+    {
+      "name": "chat.messages.reactions",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "messages.reactions.create",
+          "callPath": "chat.messages.reactions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/messages/{messageId}/reactions",
+          "auth": "api-key-or-dual-token",
+          "summary": "Add a message reaction"
+        },
+        {
+          "operationId": "messages.reactions.remove",
+          "callPath": "chat.messages.reactions.remove",
+          "action": "remove",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/messages/{messageId}/reactions/remove",
+          "auth": "api-key-or-dual-token",
+          "summary": "Remove a message reaction"
+        }
+      ]
+    },
+    {
+      "name": "chat.messages.search",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "messages.search.list",
+          "callPath": "chat.messages.search.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/messages/search",
+          "auth": "api-key-or-dual-token",
+          "summary": "Search conversation message history"
+        }
+      ]
+    },
+    {
+      "name": "chat.messages.visibility",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "messages.visibility.delete",
+          "callPath": "chat.messages.visibility.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/chat/messages/{messageId}/visibility",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete message visibility for the current principal"
+        }
+      ]
+    },
+    {
+      "name": "chat.rooms",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "rooms.create",
+          "callPath": "chat.rooms.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/rooms",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a live, chat, or game room bound to a group conversation"
+        },
+        {
+          "operationId": "rooms.retrieve",
+          "callPath": "chat.rooms.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/rooms/{roomId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve room metadata and active member count"
+        },
+        {
+          "operationId": "rooms.enter",
+          "callPath": "chat.rooms.enter",
+          "action": "enter",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/rooms/{roomId}/enter",
+          "auth": "api-key-or-dual-token",
+          "summary": "Enter a room as the authenticated principal"
+        },
+        {
+          "operationId": "rooms.leave",
+          "callPath": "chat.rooms.leave",
+          "action": "leave",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/rooms/{roomId}/leave",
+          "auth": "api-key-or-dual-token",
+          "summary": "Leave a room as the authenticated principal"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.logout",
+          "callPath": "cloud.cloudClient.logout",
+          "action": "logout",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/logout",
+          "auth": "api-key-or-dual-token",
+          "summary": "Revoke the current user session"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.conversations",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.conversations.list",
+          "callPath": "cloud.cloudClient.conversations.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/client/conversations",
+          "auth": "api-key-or-dual-token",
+          "summary": "List the current user inbox"
+        },
+        {
+          "operationId": "cloudClient.conversations.retrieve",
+          "callPath": "cloud.cloudClient.conversations.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve a conversation"
+        },
+        {
+          "operationId": "cloudClient.conversations.update",
+          "callPath": "cloud.cloudClient.conversations.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update group conversation metadata"
+        },
+        {
+          "operationId": "cloudClient.conversations.read",
+          "callPath": "cloud.cloudClient.conversations.read",
+          "action": "read",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/read",
+          "auth": "api-key-or-dual-token",
+          "summary": "Mark a conversation read through a sequence"
+        },
+        {
+          "operationId": "cloudClient.conversations.leave",
+          "callPath": "cloud.cloudClient.conversations.leave",
+          "action": "leave",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/leave",
+          "auth": "api-key-or-dual-token",
+          "summary": "Leave a conversation"
+        },
+        {
+          "operationId": "cloudClient.conversations.dissolve",
+          "callPath": "cloud.cloudClient.conversations.dissolve",
+          "action": "dissolve",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/dissolve",
+          "auth": "api-key-or-dual-token",
+          "summary": "Dissolve a group conversation"
+        },
+        {
+          "operationId": "cloudClient.conversations.transfer",
+          "callPath": "cloud.cloudClient.conversations.transfer",
+          "action": "transfer",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/transfer",
+          "auth": "api-key-or-dual-token",
+          "summary": "Transfer group ownership"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.conversations.preferences",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.conversations.preferences.update",
+          "callPath": "cloud.cloudClient.conversations.preferences.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/preferences",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update per-user conversation preferences"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.directConversations",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.directConversations.create",
+          "callPath": "cloud.cloudClient.directConversations.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/direct",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create or reuse a direct conversation"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.groupConversations",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.groupConversations.create",
+          "callPath": "cloud.cloudClient.groupConversations.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/groups",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a group conversation"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.me",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.me.retrieve",
+          "callPath": "cloud.cloudClient.me.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/client/me",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve the current application user"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.meDevices",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.meDevices.list",
+          "callPath": "cloud.cloudClient.meDevices.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/client/me/devices",
+          "auth": "api-key-or-dual-token",
+          "summary": "List the current user devices"
+        },
+        {
+          "operationId": "cloudClient.meDevices.delete",
+          "callPath": "cloud.cloudClient.meDevices.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/cloud/client/me/devices/{deviceId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Revoke a user device and its sessions"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.members",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.members.list",
+          "callPath": "cloud.cloudClient.members.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "List conversation members"
+        },
+        {
+          "operationId": "cloudClient.members.create",
+          "callPath": "cloud.cloudClient.members.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "Add group conversation members"
+        },
+        {
+          "operationId": "cloudClient.members.update",
+          "callPath": "cloud.cloudClient.members.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/members/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update a conversation member"
+        },
+        {
+          "operationId": "cloudClient.members.delete",
+          "callPath": "cloud.cloudClient.members.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/members/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Remove a group conversation member"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.messages",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.messages.list",
+          "callPath": "cloud.cloudClient.messages.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "List conversation history"
+        },
+        {
+          "operationId": "cloudClient.messages.create",
+          "callPath": "cloud.cloudClient.messages.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "Send a message as the current user"
+        },
+        {
+          "operationId": "cloudClient.messages.update",
+          "callPath": "cloud.cloudClient.messages.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Edit a message sent by the current user"
+        },
+        {
+          "operationId": "cloudClient.messages.recall",
+          "callPath": "cloud.cloudClient.messages.recall",
+          "action": "recall",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}/recall",
+          "auth": "api-key-or-dual-token",
+          "summary": "Recall a message"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.sessions",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.sessions.revoke",
+          "callPath": "cloud.cloudClient.sessions.revoke",
+          "action": "revoke",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/sessions/{sessionId}/revoke",
+          "auth": "api-key-or-dual-token",
+          "summary": "Revoke a user session"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.sync",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.sync.list",
+          "callPath": "cloud.cloudClient.sync.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/client/sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "List per-user sync events after a sequence"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudConversations",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudConversations.retrieve",
+          "callPath": "cloud.cloudConversations.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/conversations/{conversationId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve an application conversation"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudGroups",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudGroups.create",
+          "callPath": "cloud.cloudGroups.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/conversations/groups",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create an application group conversation"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudMessages",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudMessages.list",
+          "callPath": "cloud.cloudMessages.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/conversations/{conversationId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "List application conversation messages"
+        },
+        {
+          "operationId": "cloudMessages.create",
+          "callPath": "cloud.cloudMessages.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/conversations/{conversationId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "Send a message as the application or an application user"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudUsage",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudUsage.retrieve",
+          "callPath": "cloud.cloudUsage.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/usage",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve application usage for a calendar month"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudUsers",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudUsers.list",
+          "callPath": "cloud.cloudUsers.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/users",
+          "auth": "api-key-or-dual-token",
+          "summary": "List application users"
+        },
+        {
+          "operationId": "cloudUsers.create",
+          "callPath": "cloud.cloudUsers.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/users",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create an application user"
+        },
+        {
+          "operationId": "cloudUsers.retrieve",
+          "callPath": "cloud.cloudUsers.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/users/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve an application user"
+        },
+        {
+          "operationId": "cloudUsers.update",
+          "callPath": "cloud.cloudUsers.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/cloud/users/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update an application user"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudUsers.tokens",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudUsers.tokens.create",
+          "callPath": "cloud.cloudUsers.tokens.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/users/{userId}/tokens",
+          "auth": "api-key-or-dual-token",
+          "summary": "Issue an application user login token"
+        }
+      ]
+    },
+    {
+      "name": "presence",
+      "tag": "presence",
+      "operations": [
+        {
+          "operationId": "presence.heartbeat",
+          "callPath": "presence.heartbeat",
+          "action": "heartbeat",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/presence/heartbeat",
+          "auth": "api-key-or-dual-token",
+          "summary": "Publish current client route presence heartbeat"
+        }
+      ]
+    },
+    {
+      "name": "presence.me",
+      "tag": "presence",
+      "operations": [
+        {
+          "operationId": "presence.me.retrieve",
+          "callPath": "presence.me.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/presence/me",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve current principal presence"
+        }
+      ]
+    },
+    {
+      "name": "realtime.events",
+      "tag": "realtime",
+      "operations": [
+        {
+          "operationId": "realtime.events.ack",
+          "callPath": "realtime.events.ack",
+          "action": "ack",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/realtime/events/ack",
+          "auth": "api-key-or-dual-token",
+          "summary": "Acknowledge realtime events"
+        },
+        {
+          "operationId": "realtime.events.list",
+          "callPath": "realtime.events.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/realtime/events",
+          "auth": "api-key-or-dual-token",
+          "summary": "List pending realtime events"
+        }
+      ]
+    },
+    {
+      "name": "realtime.subscriptions",
+      "tag": "realtime",
+      "operations": [
+        {
+          "operationId": "realtime.subscriptions.sync",
+          "callPath": "realtime.subscriptions.sync",
+          "action": "sync",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/realtime/subscriptions/sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Sync realtime subscription targets"
+        }
+      ]
+    },
+    {
+      "name": "realtime.ws",
+      "tag": "realtime",
+      "operations": [
+        {
+          "operationId": "realtime.ws.retrieve",
+          "callPath": "realtime.ws.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/realtime/ws",
+          "auth": "anonymous",
+          "summary": "Retrieve the IM realtime websocket handshake"
+        }
+      ]
+    },
+    {
+      "name": "social.contacts",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.contacts.list",
+          "callPath": "social.contacts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/contacts",
+          "auth": "api-key-or-dual-token",
+          "summary": "List social contacts"
+        }
+      ]
+    },
+    {
+      "name": "social.contacts.preferences",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.contacts.preferences.retrieve",
+          "callPath": "social.contacts.preferences.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/contacts/{targetUserId}/preferences",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve contact preferences"
+        },
+        {
+          "operationId": "social.contacts.preferences.update",
+          "callPath": "social.contacts.preferences.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/social/contacts/{targetUserId}/preferences",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update contact preferences"
+        }
+      ]
+    },
+    {
+      "name": "social.contacts.recommendations",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.contacts.recommendations.create",
+          "callPath": "social.contacts.recommendations.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/social/contacts/{targetUserId}/recommendations",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a contact recommendation"
+        }
+      ]
+    },
+    {
+      "name": "social.contacts.tags",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.contacts.tags.list",
+          "callPath": "social.contacts.tags.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/contacts/tags",
+          "auth": "api-key-or-dual-token",
+          "summary": "List contact tags"
+        },
+        {
+          "operationId": "social.contacts.tags.create",
+          "callPath": "social.contacts.tags.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/social/contacts/tags",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a contact tag"
+        },
+        {
+          "operationId": "social.contacts.tags.update",
+          "callPath": "social.contacts.tags.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/social/contacts/tags/{tagId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update a contact tag"
+        },
+        {
+          "operationId": "social.contacts.tags.delete",
+          "callPath": "social.contacts.tags.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/social/contacts/tags/{tagId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete a contact tag"
+        }
+      ]
+    },
+    {
+      "name": "social.directChats",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.directChats.list",
+          "callPath": "social.directChats.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/direct_chats",
+          "auth": "api-key-or-dual-token",
+          "summary": "List direct chats of the authenticated user"
+        },
+        {
+          "operationId": "social.directChats.retrieve",
+          "callPath": "social.directChats.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/direct_chats/{directChatId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve a direct chat"
+        }
+      ]
+    },
+    {
+      "name": "social.friendRequests",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.friendRequests.list",
+          "callPath": "social.friendRequests.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/friend_requests",
+          "auth": "api-key-or-dual-token",
+          "summary": "List friend requests"
+        },
+        {
+          "operationId": "social.friendRequests.create",
+          "callPath": "social.friendRequests.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/social/friend_requests",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a friend request"
+        },
+        {
+          "operationId": "social.friendRequests.accept",
+          "callPath": "social.friendRequests.accept",
+          "action": "accept",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/social/friend_requests/{friendRequestId}/accept",
+          "auth": "api-key-or-dual-token",
+          "summary": "Accept a friend request"
+        },
+        {
+          "operationId": "social.friendRequests.decline",
+          "callPath": "social.friendRequests.decline",
+          "action": "decline",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/social/friend_requests/{friendRequestId}/decline",
+          "auth": "api-key-or-dual-token",
+          "summary": "Decline a friend request"
+        },
+        {
+          "operationId": "social.friendRequests.cancel",
+          "callPath": "social.friendRequests.cancel",
+          "action": "cancel",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/social/friend_requests/{friendRequestId}/cancel",
+          "auth": "api-key-or-dual-token",
+          "summary": "Cancel a friend request"
+        }
+      ]
+    },
+    {
+      "name": "social.friendRequests.pending.count",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.friendRequests.pending.count.retrieve",
+          "callPath": "social.friendRequests.pending.count.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/friend_requests/pending/count",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve pending incoming friend request count"
+        }
+      ]
+    },
+    {
+      "name": "social.friendships",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.friendships.list",
+          "callPath": "social.friendships.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/friendships",
+          "auth": "api-key-or-dual-token",
+          "summary": "List friendships of the authenticated user"
+        },
+        {
+          "operationId": "social.friendships.remove",
+          "callPath": "social.friendships.remove",
+          "action": "remove",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/social/friendships/{friendshipId}/remove",
+          "auth": "api-key-or-dual-token",
+          "summary": "Remove a friendship"
+        }
+      ]
+    },
+    {
+      "name": "social.userBlocks",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.userBlocks.list",
+          "callPath": "social.userBlocks.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/user_blocks",
+          "auth": "api-key-or-dual-token",
+          "summary": "List user blocks created by the authenticated user"
+        },
+        {
+          "operationId": "social.userBlocks.create",
+          "callPath": "social.userBlocks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/social/user_blocks",
+          "auth": "api-key-or-dual-token",
+          "summary": "Block a social user"
+        },
+        {
+          "operationId": "social.userBlocks.delete",
+          "callPath": "social.userBlocks.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/social/user_blocks/{blockId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Release a social user block"
+        }
+      ]
+    },
+    {
+      "name": "social.users",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.users.list",
+          "callPath": "social.users.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/users",
+          "auth": "api-key-or-dual-token",
+          "summary": "Search social users"
+        }
+      ]
+    },
+    {
+      "name": "social.users.profile",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.users.profile.retrieve",
+          "callPath": "social.users.profile.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/users/{userId}/profile",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve a social user profile"
+        },
+        {
+          "operationId": "social.users.profile.update",
+          "callPath": "social.users.profile.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/social/users/{userId}/profile",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update the authenticated user profile"
+        }
+      ]
+    },
+    {
+      "name": "social.users.settings",
+      "tag": "social",
+      "operations": [
+        {
+          "operationId": "social.users.settings.retrieve",
+          "callPath": "social.users.settings.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/social/users/{userId}/settings",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve social user settings"
+        },
+        {
+          "operationId": "social.users.settings.update",
+          "callPath": "social.users.settings.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/social/users/{userId}/settings",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update social user settings"
+        }
+      ]
+    },
+    {
+      "name": "spaces",
+      "tag": "spaces",
+      "operations": [
+        {
+          "operationId": "spaces.list",
+          "callPath": "spaces.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces",
+          "auth": "api-key-or-dual-token",
+          "summary": "List spaces"
+        },
+        {
+          "operationId": "spaces.create",
+          "callPath": "spaces.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a space"
+        },
+        {
+          "operationId": "spaces.retrieve",
+          "callPath": "spaces.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve a space"
+        },
+        {
+          "operationId": "spaces.update",
+          "callPath": "spaces.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/spaces/{spaceId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update a space"
+        },
+        {
+          "operationId": "spaces.delete",
+          "callPath": "spaces.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/spaces/{spaceId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete a space"
+        }
+      ]
+    },
+    {
+      "name": "spaces.bans",
+      "tag": "spaces",
+      "operations": [
+        {
+          "operationId": "spaces.bans.list",
+          "callPath": "spaces.bans.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/bans",
+          "auth": "api-key-or-dual-token",
+          "summary": "List spaces bans"
+        },
+        {
+          "operationId": "spaces.bans.create",
+          "callPath": "spaces.bans.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/bans",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create spaces bans"
+        },
+        {
+          "operationId": "spaces.bans.retrieve",
+          "callPath": "spaces.bans.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/bans/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "retrieve spaces bans"
+        },
+        {
+          "operationId": "spaces.bans.delete",
+          "callPath": "spaces.bans.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/spaces/{spaceId}/bans/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete spaces bans"
+        }
+      ]
+    },
+    {
+      "name": "spaces.channels",
+      "tag": "spaces",
+      "operations": [
+        {
+          "operationId": "spaces.channels.list",
+          "callPath": "spaces.channels.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/channels",
+          "auth": "api-key-or-dual-token",
+          "summary": "List spaces channels"
+        },
+        {
+          "operationId": "spaces.channels.create",
+          "callPath": "spaces.channels.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/channels",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create spaces channels"
+        },
+        {
+          "operationId": "spaces.channels.retrieve",
+          "callPath": "spaces.channels.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/channels/{channelId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "retrieve spaces channels"
+        },
+        {
+          "operationId": "spaces.channels.update",
+          "callPath": "spaces.channels.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/spaces/{spaceId}/channels/{channelId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update spaces channels"
+        },
+        {
+          "operationId": "spaces.channels.delete",
+          "callPath": "spaces.channels.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/spaces/{spaceId}/channels/{channelId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete spaces channels"
+        }
+      ]
+    },
+    {
+      "name": "spaces.channels.accessRules",
+      "tag": "spaces",
+      "operations": [
+        {
+          "operationId": "spaces.channels.accessRules.list",
+          "callPath": "spaces.channels.accessRules.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/channels/{channelId}/access_rules",
+          "auth": "api-key-or-dual-token",
+          "summary": "List spaces channels access Rules"
+        },
+        {
+          "operationId": "spaces.channels.accessRules.create",
+          "callPath": "spaces.channels.accessRules.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/channels/{channelId}/access_rules",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create spaces channels access Rules"
+        },
+        {
+          "operationId": "spaces.channels.accessRules.delete",
+          "callPath": "spaces.channels.accessRules.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/spaces/{spaceId}/channels/{channelId}/access_rules/{ruleId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete spaces channels access Rules"
+        }
+      ]
+    },
+    {
+      "name": "spaces.groups",
+      "tag": "spaces",
+      "operations": [
+        {
+          "operationId": "spaces.groups.list",
+          "callPath": "spaces.groups.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/groups",
+          "auth": "api-key-or-dual-token",
+          "summary": "List spaces groups"
+        },
+        {
+          "operationId": "spaces.groups.create",
+          "callPath": "spaces.groups.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/groups",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create spaces groups"
+        },
+        {
+          "operationId": "spaces.groups.retrieve",
+          "callPath": "spaces.groups.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "retrieve spaces groups"
+        },
+        {
+          "operationId": "spaces.groups.update",
+          "callPath": "spaces.groups.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update spaces groups"
+        },
+        {
+          "operationId": "spaces.groups.delete",
+          "callPath": "spaces.groups.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete spaces groups"
+        },
+        {
+          "operationId": "spaces.groups.transferOwner",
+          "callPath": "spaces.groups.transferOwner",
+          "action": "transferOwner",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}/transfer_owner",
+          "auth": "api-key-or-dual-token",
+          "summary": "Transfer spaces groups owner"
+        }
+      ]
+    },
+    {
+      "name": "spaces.groups.members",
+      "tag": "spaces",
+      "operations": [
+        {
+          "operationId": "spaces.groups.members.list",
+          "callPath": "spaces.groups.members.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "List spaces groups members"
+        },
+        {
+          "operationId": "spaces.groups.members.create",
+          "callPath": "spaces.groups.members.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create spaces groups members"
+        },
+        {
+          "operationId": "spaces.groups.members.retrieve",
+          "callPath": "spaces.groups.members.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}/members/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "retrieve spaces groups members"
+        },
+        {
+          "operationId": "spaces.groups.members.update",
+          "callPath": "spaces.groups.members.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}/members/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update spaces groups members"
+        },
+        {
+          "operationId": "spaces.groups.members.delete",
+          "callPath": "spaces.groups.members.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/spaces/{spaceId}/groups/{groupId}/members/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete spaces groups members"
+        }
+      ]
+    },
+    {
+      "name": "spaces.invites",
+      "tag": "spaces",
+      "operations": [
+        {
+          "operationId": "spaces.invites.list",
+          "callPath": "spaces.invites.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/invites",
+          "auth": "api-key-or-dual-token",
+          "summary": "List spaces invites"
+        },
+        {
+          "operationId": "spaces.invites.create",
+          "callPath": "spaces.invites.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/invites",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create spaces invites"
+        },
+        {
+          "operationId": "spaces.invites.retrieve",
+          "callPath": "spaces.invites.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/invites/{inviteCode}",
+          "auth": "api-key-or-dual-token",
+          "summary": "retrieve spaces invites"
+        },
+        {
+          "operationId": "spaces.invites.delete",
+          "callPath": "spaces.invites.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/spaces/{spaceId}/invites/{inviteCode}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete spaces invites"
+        },
+        {
+          "operationId": "spaces.invites.accept",
+          "callPath": "spaces.invites.accept",
+          "action": "accept",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/invites/{inviteCode}/accept",
+          "auth": "api-key-or-dual-token",
+          "summary": "Accept spaces invites"
+        }
+      ]
+    },
+    {
+      "name": "spaces.members",
+      "tag": "spaces",
+      "operations": [
+        {
+          "operationId": "spaces.members.list",
+          "callPath": "spaces.members.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "List spaces members"
+        },
+        {
+          "operationId": "spaces.members.create",
+          "callPath": "spaces.members.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/spaces/{spaceId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create spaces members"
+        },
+        {
+          "operationId": "spaces.members.retrieve",
+          "callPath": "spaces.members.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/spaces/{spaceId}/members/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "retrieve spaces members"
+        },
+        {
+          "operationId": "spaces.members.update",
+          "callPath": "spaces.members.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/spaces/{spaceId}/members/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update spaces members"
+        },
+        {
+          "operationId": "spaces.members.delete",
+          "callPath": "spaces.members.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/spaces/{spaceId}/members/{userId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete spaces members"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/im-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-im-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-im-sdk-python/generated/server-openapi/README.md",
+      "sdkwork-im-sdk-go/generated/server-openapi/README.md",
+      "sdkwork-im-sdk-java/generated/server-openapi/README.md",
+      "sdkwork-im-sdk-kotlin/generated/server-openapi/README.md",
+      "sdkwork-im-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-im-sdk-csharp/generated/server-openapi/README.md",
+      "sdkwork-im-sdk-swift/generated/server-openapi/README.md",
+      "sdkwork-im-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-im-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/sdkwork-im-sdk/bin/verify-sdk.mjs"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

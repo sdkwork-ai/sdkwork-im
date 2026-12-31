@@ -110,3 +110,237 @@ This workspace inherits the current SDK release snapshot from
 
 The release catalog remains the machine-readable source of truth:
 `sdk-release-catalog.json`.
+
+<!-- sdkwork:sdk-docs:start -->
+<!-- sdkwork-docs:hash=f80349b06a052440ca48b754252fdca10951f0cacbc72aae01734b2683db22e8 template=1 -->
+## SDK Capability Reference (Generated)
+
+> Generated from `sdk-manifest.json`, `specs/component.spec.json`, and the family OpenAPI contract by `sdkwork-specs/tools/sync-sdk-docs.mjs`. Do not edit this block by hand; run the sync command after regenerating the SDK.
+
+### Contract
+
+| Fact | Value |
+| --- | --- |
+| Title | SDKWork IM SDK |
+| SDK family | `sdkwork-im-sdk` |
+| SDK owner | `sdkwork-im` |
+| API authority | `sdkwork-im.im` |
+| Surface | `open-api` |
+| API prefix | `/im/v3/api` |
+| Protocol | `http-openapi` |
+| Auth | anonymous, api-key-or-dual-token |
+| Primary client | `SdkworkImClient` |
+| License | `AGPL-3.0-or-later` |
+
+### Resource Operations
+
+| Resource | Action | HTTP | Auth | Call path | Summary |
+| --- | --- | --- | --- | --- | --- |
+| `presence` | `heartbeat` | `POST /im/v3/api/presence/heartbeat` | api-key-or-dual-token | `presence.heartbeat` | Publish current client route presence heartbeat |
+| `presence.me` | `retrieve` | `GET /im/v3/api/presence/me` | api-key-or-dual-token | `presence.me.retrieve` | Retrieve current principal presence |
+| `realtime.subscriptions` | `sync` | `POST /im/v3/api/realtime/subscriptions/sync` | api-key-or-dual-token | `realtime.subscriptions.sync` | Sync realtime subscription targets |
+| `realtime.ws` | `retrieve` | `GET /im/v3/api/realtime/ws` | anonymous | `realtime.ws.retrieve` | Retrieve the IM realtime websocket handshake |
+| `realtime.events` | `ack` | `POST /im/v3/api/realtime/events/ack` | api-key-or-dual-token | `realtime.events.ack` | Acknowledge realtime events |
+| `realtime.events` | `list` | `GET /im/v3/api/realtime/events` | api-key-or-dual-token | `realtime.events.list` | List pending realtime events |
+| `calls.sessions` | `create` | `POST /im/v3/api/calls/sessions` | api-key-or-dual-token | `calls.sessions.create` | Create an IM call signaling session |
+| `calls.sessions` | `retrieve` | `GET /im/v3/api/calls/sessions/{rtcSessionId}` | api-key-or-dual-token | `calls.sessions.retrieve` | Retrieve IM call signaling session state |
+| `calls.sessions` | `invite` | `POST /im/v3/api/calls/sessions/{rtcSessionId}/invite` | api-key-or-dual-token | `calls.sessions.invite` | Invite participants into an IM call signaling session |
+| `calls.sessions` | `accept` | `POST /im/v3/api/calls/sessions/{rtcSessionId}/accept` | api-key-or-dual-token | `calls.sessions.accept` | Accept an IM call signaling session |
+| `calls.sessions` | `reject` | `POST /im/v3/api/calls/sessions/{rtcSessionId}/reject` | api-key-or-dual-token | `calls.sessions.reject` | Reject an IM call signaling session |
+| `calls.sessions` | `end` | `POST /im/v3/api/calls/sessions/{rtcSessionId}/end` | api-key-or-dual-token | `calls.sessions.end` | End an IM call signaling session |
+| `calls.sessions.signals` | `list` | `GET /im/v3/api/calls/sessions/{rtcSessionId}/signals` | api-key-or-dual-token | `calls.sessions.signals.list` | List IM call signaling events |
+| `calls.sessions.signals` | `create` | `POST /im/v3/api/calls/sessions/{rtcSessionId}/signals` | api-key-or-dual-token | `calls.sessions.signals.create` | Post an IM call signaling event |
+| `calls.sessions.credentials` | `create` | `POST /im/v3/api/calls/sessions/{rtcSessionId}/credentials` | api-key-or-dual-token | `calls.sessions.credentials.create` | Issue an RTC media participant credential for an IM call |
+| `calls.sessions.credentials` | `refresh` | `POST /im/v3/api/calls/sessions/{rtcSessionId}/credentials/refresh` | api-key-or-dual-token | `calls.sessions.credentials.refresh` | Refresh an expiring RTC media participant credential |
+| `social.users` | `list` | `GET /im/v3/api/social/users` | api-key-or-dual-token | `social.users.list` | Search social users |
+| `social.users.profile` | `retrieve` | `GET /im/v3/api/social/users/{userId}/profile` | api-key-or-dual-token | `social.users.profile.retrieve` | Retrieve a social user profile |
+| `social.users.profile` | `update` | `PATCH /im/v3/api/social/users/{userId}/profile` | api-key-or-dual-token | `social.users.profile.update` | Update the authenticated user profile |
+| `social.users.settings` | `retrieve` | `GET /im/v3/api/social/users/{userId}/settings` | api-key-or-dual-token | `social.users.settings.retrieve` | Retrieve social user settings |
+| `social.users.settings` | `update` | `PATCH /im/v3/api/social/users/{userId}/settings` | api-key-or-dual-token | `social.users.settings.update` | Update social user settings |
+| `social.friendships` | `list` | `GET /im/v3/api/social/friendships` | api-key-or-dual-token | `social.friendships.list` | List friendships of the authenticated user |
+| `social.directChats` | `list` | `GET /im/v3/api/social/direct_chats` | api-key-or-dual-token | `social.directChats.list` | List direct chats of the authenticated user |
+| `social.directChats` | `retrieve` | `GET /im/v3/api/social/direct_chats/{directChatId}` | api-key-or-dual-token | `social.directChats.retrieve` | Retrieve a direct chat |
+| `social.friendRequests` | `list` | `GET /im/v3/api/social/friend_requests` | api-key-or-dual-token | `social.friendRequests.list` | List friend requests |
+| `social.friendRequests` | `create` | `POST /im/v3/api/social/friend_requests` | api-key-or-dual-token | `social.friendRequests.create` | Create a friend request |
+| `social.friendRequests.pending.count` | `retrieve` | `GET /im/v3/api/social/friend_requests/pending/count` | api-key-or-dual-token | `social.friendRequests.pending.count.retrieve` | Retrieve pending incoming friend request count |
+| `social.friendRequests` | `accept` | `POST /im/v3/api/social/friend_requests/{friendRequestId}/accept` | api-key-or-dual-token | `social.friendRequests.accept` | Accept a friend request |
+| `social.friendRequests` | `decline` | `POST /im/v3/api/social/friend_requests/{friendRequestId}/decline` | api-key-or-dual-token | `social.friendRequests.decline` | Decline a friend request |
+| `social.friendRequests` | `cancel` | `POST /im/v3/api/social/friend_requests/{friendRequestId}/cancel` | api-key-or-dual-token | `social.friendRequests.cancel` | Cancel a friend request |
+| `social.friendships` | `remove` | `POST /im/v3/api/social/friendships/{friendshipId}/remove` | api-key-or-dual-token | `social.friendships.remove` | Remove a friendship |
+| `social.userBlocks` | `list` | `GET /im/v3/api/social/user_blocks` | api-key-or-dual-token | `social.userBlocks.list` | List user blocks created by the authenticated user |
+| `social.userBlocks` | `create` | `POST /im/v3/api/social/user_blocks` | api-key-or-dual-token | `social.userBlocks.create` | Block a social user |
+| `social.userBlocks` | `delete` | `DELETE /im/v3/api/social/user_blocks/{blockId}` | api-key-or-dual-token | `social.userBlocks.delete` | Release a social user block |
+| `social.contacts.tags` | `list` | `GET /im/v3/api/social/contacts/tags` | api-key-or-dual-token | `social.contacts.tags.list` | List contact tags |
+| `social.contacts.tags` | `create` | `POST /im/v3/api/social/contacts/tags` | api-key-or-dual-token | `social.contacts.tags.create` | Create a contact tag |
+| `social.contacts.tags` | `update` | `PATCH /im/v3/api/social/contacts/tags/{tagId}` | api-key-or-dual-token | `social.contacts.tags.update` | Update a contact tag |
+| `social.contacts.tags` | `delete` | `DELETE /im/v3/api/social/contacts/tags/{tagId}` | api-key-or-dual-token | `social.contacts.tags.delete` | Delete a contact tag |
+| `social.contacts.recommendations` | `create` | `POST /im/v3/api/social/contacts/{targetUserId}/recommendations` | api-key-or-dual-token | `social.contacts.recommendations.create` | Create a contact recommendation |
+| `social.contacts.preferences` | `retrieve` | `GET /im/v3/api/social/contacts/{targetUserId}/preferences` | api-key-or-dual-token | `social.contacts.preferences.retrieve` | Retrieve contact preferences |
+| `social.contacts.preferences` | `update` | `PATCH /im/v3/api/social/contacts/{targetUserId}/preferences` | api-key-or-dual-token | `social.contacts.preferences.update` | Update contact preferences |
+| `social.contacts` | `list` | `GET /im/v3/api/social/contacts` | api-key-or-dual-token | `social.contacts.list` | List social contacts |
+| `chat.inbox` | `list` | `GET /im/v3/api/chat/inbox` | api-key-or-dual-token | `chat.inbox.list` | List current inbox window |
+| `chat.me.welcome` | `ensure` | `POST /im/v3/api/chat/me/welcome/ensure` | api-key-or-dual-token | `chat.me.welcome.ensure` | Ensure the current user received the system-agent Welcome message |
+| `chat.conversations` | `create` | `POST /im/v3/api/chat/conversations` | api-key-or-dual-token | `chat.conversations.create` | Create a conversation |
+| `chat.conversations.agentDialogs` | `create` | `POST /im/v3/api/chat/conversations/agent_dialogs` | api-key-or-dual-token | `chat.conversations.agentDialogs.create` | Create an agent dialog |
+| `chat.conversations.agentHandoffs` | `create` | `POST /im/v3/api/chat/conversations/agent_handoffs` | api-key-or-dual-token | `chat.conversations.agentHandoffs.create` | Create an agent handoff |
+| `chat.conversations.systemChannels` | `create` | `POST /im/v3/api/chat/conversations/system_channels` | api-key-or-dual-token | `chat.conversations.systemChannels.create` | Create a system channel |
+| `chat.conversations.threads` | `create` | `POST /im/v3/api/chat/conversations/threads` | api-key-or-dual-token | `chat.conversations.threads.create` | Create a thread conversation |
+| `chat.conversations.directChats.bindings` | `create` | `POST /im/v3/api/chat/conversations/direct_chats/bindings` | api-key-or-dual-token | `chat.conversations.directChats.bindings.create` | Create a direct chat conversation binding |
+| `chat.conversations.sharedChannelLinks` | `sync` | `POST /im/v3/api/chat/conversations/shared_channel_links/sync` | api-key-or-dual-token | `chat.conversations.sharedChannelLinks.sync` | Sync a shared-channel linked member into a conversation |
+| `chat.conversations.agentHandoff` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}/agent_handoff` | api-key-or-dual-token | `chat.conversations.agentHandoff.retrieve` | Retrieve agent handoff state |
+| `chat.conversations.agentHandoff` | `accept` | `POST /im/v3/api/chat/conversations/{conversationId}/agent_handoff/accept` | api-key-or-dual-token | `chat.conversations.agentHandoff.accept` | Accept agent handoff |
+| `chat.conversations.agentHandoff` | `resolve` | `POST /im/v3/api/chat/conversations/{conversationId}/agent_handoff/resolve` | api-key-or-dual-token | `chat.conversations.agentHandoff.resolve` | Resolve agent handoff |
+| `chat.conversations.agentHandoff` | `close` | `POST /im/v3/api/chat/conversations/{conversationId}/agent_handoff/close` | api-key-or-dual-token | `chat.conversations.agentHandoff.close` | Close agent handoff |
+| `chat.conversations` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}` | api-key-or-dual-token | `chat.conversations.retrieve` | Retrieve conversation summary |
+| `chat.conversations.members` | `list` | `GET /im/v3/api/chat/conversations/{conversationId}/members` | api-key-or-dual-token | `chat.conversations.members.list` | List conversation members |
+| `chat.conversations.members.current` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}/members/current` | api-key-or-dual-token | `chat.conversations.members.current.retrieve` | Retrieve the current conversation member |
+| `chat.conversations.agents` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}/agents` | api-key-or-dual-token | `chat.conversations.agents.retrieve` | Retrieve assigned group agents |
+| `chat.conversations.agents` | `update` | `PUT /im/v3/api/chat/conversations/{conversationId}/agents` | api-key-or-dual-token | `chat.conversations.agents.update` | Update assigned group agents |
+| `chat.conversations.binding` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}/binding` | api-key-or-dual-token | `chat.conversations.binding.retrieve` | Retrieve the business binding of a conversation |
+| `chat.conversations.members` | `add` | `POST /im/v3/api/chat/conversations/{conversationId}/members/add` | api-key-or-dual-token | `chat.conversations.members.add` | Add a conversation member |
+| `chat.conversations.members` | `remove` | `POST /im/v3/api/chat/conversations/{conversationId}/members/remove` | api-key-or-dual-token | `chat.conversations.members.remove` | Remove a conversation member |
+| `chat.conversations.members` | `transferOwner` | `POST /im/v3/api/chat/conversations/{conversationId}/members/transfer_owner` | api-key-or-dual-token | `chat.conversations.members.transferOwner` | Transfer conversation owner |
+| `chat.conversations.members` | `changeRole` | `POST /im/v3/api/chat/conversations/{conversationId}/members/change_role` | api-key-or-dual-token | `chat.conversations.members.changeRole` | Change conversation member role |
+| `chat.conversations.members` | `leave` | `POST /im/v3/api/chat/conversations/{conversationId}/members/leave` | api-key-or-dual-token | `chat.conversations.members.leave` | Leave a conversation |
+| `chat.conversations.members` | `acceptInvitation` | `POST /im/v3/api/chat/conversations/{conversationId}/members/accept_invitation` | api-key-or-dual-token | `chat.conversations.members.acceptInvitation` | Accept a conversation invitation |
+| `chat.conversations.preferences` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}/preferences` | api-key-or-dual-token | `chat.conversations.preferences.retrieve` | Retrieve conversation preferences |
+| `chat.conversations.preferences` | `update` | `PATCH /im/v3/api/chat/conversations/{conversationId}/preferences` | api-key-or-dual-token | `chat.conversations.preferences.update` | Update conversation preferences |
+| `chat.conversations.profile` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}/profile` | api-key-or-dual-token | `chat.conversations.profile.retrieve` | Retrieve conversation profile |
+| `chat.conversations.profile` | `update` | `PATCH /im/v3/api/chat/conversations/{conversationId}/profile` | api-key-or-dual-token | `chat.conversations.profile.update` | Update conversation profile |
+| `chat.conversations.readCursor` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}/read_cursor` | api-key-or-dual-token | `chat.conversations.readCursor.retrieve` | Retrieve read cursor |
+| `chat.conversations.readCursor` | `update` | `PATCH /im/v3/api/chat/conversations/{conversationId}/read_cursor` | api-key-or-dual-token | `chat.conversations.readCursor.update` | Update read cursor |
+| `chat.conversations.typing` | `list` | `GET /im/v3/api/chat/conversations/{conversationId}/typing` | api-key-or-dual-token | `chat.conversations.typing.list` | List live typing indicators |
+| `chat.conversations.typing` | `signal` | `POST /im/v3/api/chat/conversations/{conversationId}/typing/signal` | api-key-or-dual-token | `chat.conversations.typing.signal` | Signal typing in a conversation |
+| `chat.conversations.memberDirectory` | `list` | `GET /im/v3/api/chat/conversations/{conversationId}/member_directory` | api-key-or-dual-token | `chat.conversations.memberDirectory.list` | List member directory |
+| `chat.conversations.messages` | `list` | `GET /im/v3/api/chat/conversations/{conversationId}/messages` | api-key-or-dual-token | `chat.conversations.messages.list` | List conversation message history |
+| `chat.conversations.messages` | `create` | `POST /im/v3/api/chat/conversations/{conversationId}/messages` | api-key-or-dual-token | `chat.conversations.messages.create` | Post a conversation message |
+| `chat.conversations.systemChannel` | `publish` | `POST /im/v3/api/chat/conversations/{conversationId}/system_channel/publish` | api-key-or-dual-token | `chat.conversations.systemChannel.publish` | Publish a system channel message |
+| `chat.conversations.pins` | `list` | `GET /im/v3/api/chat/conversations/{conversationId}/pins` | api-key-or-dual-token | `chat.conversations.pins.list` | List pinned messages |
+| `chat.conversations.messages.interactionSummary` | `retrieve` | `GET /im/v3/api/chat/conversations/{conversationId}/messages/{messageId}/interaction_summary` | api-key-or-dual-token | `chat.conversations.messages.interactionSummary.retrieve` | Retrieve message interaction summary |
+| `chat.messages.search` | `list` | `GET /im/v3/api/chat/messages/search` | api-key-or-dual-token | `chat.messages.search.list` | Search conversation message history |
+| `chat.messages` | `edit` | `POST /im/v3/api/chat/messages/{messageId}/edit` | api-key-or-dual-token | `chat.messages.edit` | Edit a message |
+| `chat.messages` | `recall` | `POST /im/v3/api/chat/messages/{messageId}/recall` | api-key-or-dual-token | `chat.messages.recall` | Recall a message |
+| `chat.messages.favorites` | `list` | `GET /im/v3/api/chat/messages/favorites` | api-key-or-dual-token | `chat.messages.favorites.list` | List message favorites |
+| `chat.messages.favorites` | `create` | `POST /im/v3/api/chat/messages/{messageId}/favorites` | api-key-or-dual-token | `chat.messages.favorites.create` | Favorite a message |
+| `chat.messages.favorites` | `delete` | `DELETE /im/v3/api/chat/messages/favorites/{favoriteId}` | api-key-or-dual-token | `chat.messages.favorites.delete` | Delete a message favorite |
+| `chat.messages.visibility` | `delete` | `DELETE /im/v3/api/chat/messages/{messageId}/visibility` | api-key-or-dual-token | `chat.messages.visibility.delete` | Delete message visibility for the current principal |
+| `chat.messages.reactions` | `create` | `POST /im/v3/api/chat/messages/{messageId}/reactions` | api-key-or-dual-token | `chat.messages.reactions.create` | Add a message reaction |
+| `chat.messages.reactions` | `remove` | `POST /im/v3/api/chat/messages/{messageId}/reactions/remove` | api-key-or-dual-token | `chat.messages.reactions.remove` | Remove a message reaction |
+| `chat.messages` | `pin` | `POST /im/v3/api/chat/messages/{messageId}/pin` | api-key-or-dual-token | `chat.messages.pin` | Pin a message |
+| `chat.messages` | `unpin` | `POST /im/v3/api/chat/messages/{messageId}/unpin` | api-key-or-dual-token | `chat.messages.unpin` | Unpin a message |
+| `chat.rooms` | `create` | `POST /im/v3/api/chat/rooms` | api-key-or-dual-token | `chat.rooms.create` | Create a live, chat, or game room bound to a group conversation |
+| `chat.rooms` | `retrieve` | `GET /im/v3/api/chat/rooms/{roomId}` | api-key-or-dual-token | `chat.rooms.retrieve` | Retrieve room metadata and active member count |
+| `chat.rooms` | `enter` | `POST /im/v3/api/chat/rooms/{roomId}/enter` | api-key-or-dual-token | `chat.rooms.enter` | Enter a room as the authenticated principal |
+| `chat.rooms` | `leave` | `POST /im/v3/api/chat/rooms/{roomId}/leave` | api-key-or-dual-token | `chat.rooms.leave` | Leave a room as the authenticated principal |
+| `spaces` | `list` | `GET /im/v3/api/spaces` | api-key-or-dual-token | `spaces.list` | List spaces |
+| `spaces` | `create` | `POST /im/v3/api/spaces` | api-key-or-dual-token | `spaces.create` | Create a space |
+| `spaces` | `retrieve` | `GET /im/v3/api/spaces/{spaceId}` | api-key-or-dual-token | `spaces.retrieve` | Retrieve a space |
+| `spaces` | `update` | `PATCH /im/v3/api/spaces/{spaceId}` | api-key-or-dual-token | `spaces.update` | Update a space |
+| `spaces` | `delete` | `DELETE /im/v3/api/spaces/{spaceId}` | api-key-or-dual-token | `spaces.delete` | Delete a space |
+| `spaces.members` | `list` | `GET /im/v3/api/spaces/{spaceId}/members` | api-key-or-dual-token | `spaces.members.list` | List spaces members |
+| `spaces.members` | `create` | `POST /im/v3/api/spaces/{spaceId}/members` | api-key-or-dual-token | `spaces.members.create` | Create spaces members |
+| `spaces.members` | `retrieve` | `GET /im/v3/api/spaces/{spaceId}/members/{userId}` | api-key-or-dual-token | `spaces.members.retrieve` | retrieve spaces members |
+| `spaces.members` | `update` | `PATCH /im/v3/api/spaces/{spaceId}/members/{userId}` | api-key-or-dual-token | `spaces.members.update` | Update spaces members |
+| `spaces.members` | `delete` | `DELETE /im/v3/api/spaces/{spaceId}/members/{userId}` | api-key-or-dual-token | `spaces.members.delete` | Delete spaces members |
+| `spaces.groups` | `list` | `GET /im/v3/api/spaces/{spaceId}/groups` | api-key-or-dual-token | `spaces.groups.list` | List spaces groups |
+| `spaces.groups` | `create` | `POST /im/v3/api/spaces/{spaceId}/groups` | api-key-or-dual-token | `spaces.groups.create` | Create spaces groups |
+| `spaces.groups` | `retrieve` | `GET /im/v3/api/spaces/{spaceId}/groups/{groupId}` | api-key-or-dual-token | `spaces.groups.retrieve` | retrieve spaces groups |
+| `spaces.groups` | `update` | `PATCH /im/v3/api/spaces/{spaceId}/groups/{groupId}` | api-key-or-dual-token | `spaces.groups.update` | Update spaces groups |
+| `spaces.groups` | `delete` | `DELETE /im/v3/api/spaces/{spaceId}/groups/{groupId}` | api-key-or-dual-token | `spaces.groups.delete` | Delete spaces groups |
+| `spaces.groups` | `transferOwner` | `POST /im/v3/api/spaces/{spaceId}/groups/{groupId}/transfer_owner` | api-key-or-dual-token | `spaces.groups.transferOwner` | Transfer spaces groups owner |
+| `spaces.groups.members` | `list` | `GET /im/v3/api/spaces/{spaceId}/groups/{groupId}/members` | api-key-or-dual-token | `spaces.groups.members.list` | List spaces groups members |
+| `spaces.groups.members` | `create` | `POST /im/v3/api/spaces/{spaceId}/groups/{groupId}/members` | api-key-or-dual-token | `spaces.groups.members.create` | Create spaces groups members |
+| `spaces.groups.members` | `retrieve` | `GET /im/v3/api/spaces/{spaceId}/groups/{groupId}/members/{userId}` | api-key-or-dual-token | `spaces.groups.members.retrieve` | retrieve spaces groups members |
+| `spaces.groups.members` | `update` | `PATCH /im/v3/api/spaces/{spaceId}/groups/{groupId}/members/{userId}` | api-key-or-dual-token | `spaces.groups.members.update` | Update spaces groups members |
+| `spaces.groups.members` | `delete` | `DELETE /im/v3/api/spaces/{spaceId}/groups/{groupId}/members/{userId}` | api-key-or-dual-token | `spaces.groups.members.delete` | Delete spaces groups members |
+| `spaces.channels` | `list` | `GET /im/v3/api/spaces/{spaceId}/channels` | api-key-or-dual-token | `spaces.channels.list` | List spaces channels |
+| `spaces.channels` | `create` | `POST /im/v3/api/spaces/{spaceId}/channels` | api-key-or-dual-token | `spaces.channels.create` | Create spaces channels |
+| `spaces.channels` | `retrieve` | `GET /im/v3/api/spaces/{spaceId}/channels/{channelId}` | api-key-or-dual-token | `spaces.channels.retrieve` | retrieve spaces channels |
+| `spaces.channels` | `update` | `PATCH /im/v3/api/spaces/{spaceId}/channels/{channelId}` | api-key-or-dual-token | `spaces.channels.update` | Update spaces channels |
+| `spaces.channels` | `delete` | `DELETE /im/v3/api/spaces/{spaceId}/channels/{channelId}` | api-key-or-dual-token | `spaces.channels.delete` | Delete spaces channels |
+| `spaces.channels.accessRules` | `list` | `GET /im/v3/api/spaces/{spaceId}/channels/{channelId}/access_rules` | api-key-or-dual-token | `spaces.channels.accessRules.list` | List spaces channels access Rules |
+| `spaces.channels.accessRules` | `create` | `POST /im/v3/api/spaces/{spaceId}/channels/{channelId}/access_rules` | api-key-or-dual-token | `spaces.channels.accessRules.create` | Create spaces channels access Rules |
+| `spaces.channels.accessRules` | `delete` | `DELETE /im/v3/api/spaces/{spaceId}/channels/{channelId}/access_rules/{ruleId}` | api-key-or-dual-token | `spaces.channels.accessRules.delete` | Delete spaces channels access Rules |
+| `spaces.invites` | `list` | `GET /im/v3/api/spaces/{spaceId}/invites` | api-key-or-dual-token | `spaces.invites.list` | List spaces invites |
+| `spaces.invites` | `create` | `POST /im/v3/api/spaces/{spaceId}/invites` | api-key-or-dual-token | `spaces.invites.create` | Create spaces invites |
+| `spaces.invites` | `retrieve` | `GET /im/v3/api/spaces/{spaceId}/invites/{inviteCode}` | api-key-or-dual-token | `spaces.invites.retrieve` | retrieve spaces invites |
+| `spaces.invites` | `delete` | `DELETE /im/v3/api/spaces/{spaceId}/invites/{inviteCode}` | api-key-or-dual-token | `spaces.invites.delete` | Delete spaces invites |
+| `spaces.invites` | `accept` | `POST /im/v3/api/spaces/{spaceId}/invites/{inviteCode}/accept` | api-key-or-dual-token | `spaces.invites.accept` | Accept spaces invites |
+| `spaces.bans` | `list` | `GET /im/v3/api/spaces/{spaceId}/bans` | api-key-or-dual-token | `spaces.bans.list` | List spaces bans |
+| `spaces.bans` | `create` | `POST /im/v3/api/spaces/{spaceId}/bans` | api-key-or-dual-token | `spaces.bans.create` | Create spaces bans |
+| `spaces.bans` | `retrieve` | `GET /im/v3/api/spaces/{spaceId}/bans/{userId}` | api-key-or-dual-token | `spaces.bans.retrieve` | retrieve spaces bans |
+| `spaces.bans` | `delete` | `DELETE /im/v3/api/spaces/{spaceId}/bans/{userId}` | api-key-or-dual-token | `spaces.bans.delete` | Delete spaces bans |
+| `cloud.cloudUsers` | `list` | `GET /im/v3/api/cloud/users` | api-key-or-dual-token | `cloud.cloudUsers.list` | List application users |
+| `cloud.cloudUsers` | `create` | `POST /im/v3/api/cloud/users` | api-key-or-dual-token | `cloud.cloudUsers.create` | Create an application user |
+| `cloud.cloudUsers` | `retrieve` | `GET /im/v3/api/cloud/users/{userId}` | api-key-or-dual-token | `cloud.cloudUsers.retrieve` | Retrieve an application user |
+| `cloud.cloudUsers` | `update` | `PATCH /im/v3/api/cloud/users/{userId}` | api-key-or-dual-token | `cloud.cloudUsers.update` | Update an application user |
+| `cloud.cloudUsers.tokens` | `create` | `POST /im/v3/api/cloud/users/{userId}/tokens` | api-key-or-dual-token | `cloud.cloudUsers.tokens.create` | Issue an application user login token |
+| `cloud.cloudConversations` | `retrieve` | `GET /im/v3/api/cloud/conversations/{conversationId}` | api-key-or-dual-token | `cloud.cloudConversations.retrieve` | Retrieve an application conversation |
+| `cloud.cloudMessages` | `list` | `GET /im/v3/api/cloud/conversations/{conversationId}/messages` | api-key-or-dual-token | `cloud.cloudMessages.list` | List application conversation messages |
+| `cloud.cloudMessages` | `create` | `POST /im/v3/api/cloud/conversations/{conversationId}/messages` | api-key-or-dual-token | `cloud.cloudMessages.create` | Send a message as the application or an application user |
+| `cloud.cloudGroups` | `create` | `POST /im/v3/api/cloud/conversations/groups` | api-key-or-dual-token | `cloud.cloudGroups.create` | Create an application group conversation |
+| `cloud.cloudUsage` | `retrieve` | `GET /im/v3/api/cloud/usage` | api-key-or-dual-token | `cloud.cloudUsage.retrieve` | Retrieve application usage for a calendar month |
+| `cloud.cloudClient.me` | `retrieve` | `GET /im/v3/api/cloud/client/me` | api-key-or-dual-token | `cloud.cloudClient.me.retrieve` | Retrieve the current application user |
+| `cloud.cloudClient.directConversations` | `create` | `POST /im/v3/api/cloud/client/conversations/direct` | api-key-or-dual-token | `cloud.cloudClient.directConversations.create` | Create or reuse a direct conversation |
+| `cloud.cloudClient.groupConversations` | `create` | `POST /im/v3/api/cloud/client/conversations/groups` | api-key-or-dual-token | `cloud.cloudClient.groupConversations.create` | Create a group conversation |
+| `cloud.cloudClient.conversations` | `list` | `GET /im/v3/api/cloud/client/conversations` | api-key-or-dual-token | `cloud.cloudClient.conversations.list` | List the current user inbox |
+| `cloud.cloudClient.conversations` | `retrieve` | `GET /im/v3/api/cloud/client/conversations/{conversationId}` | api-key-or-dual-token | `cloud.cloudClient.conversations.retrieve` | Retrieve a conversation |
+| `cloud.cloudClient.conversations` | `update` | `PATCH /im/v3/api/cloud/client/conversations/{conversationId}` | api-key-or-dual-token | `cloud.cloudClient.conversations.update` | Update group conversation metadata |
+| `cloud.cloudClient.messages` | `list` | `GET /im/v3/api/cloud/client/conversations/{conversationId}/messages` | api-key-or-dual-token | `cloud.cloudClient.messages.list` | List conversation history |
+| `cloud.cloudClient.messages` | `create` | `POST /im/v3/api/cloud/client/conversations/{conversationId}/messages` | api-key-or-dual-token | `cloud.cloudClient.messages.create` | Send a message as the current user |
+| `cloud.cloudClient.messages` | `update` | `PATCH /im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}` | api-key-or-dual-token | `cloud.cloudClient.messages.update` | Edit a message sent by the current user |
+| `cloud.cloudClient.messages` | `recall` | `POST /im/v3/api/cloud/client/conversations/{conversationId}/messages/{messageId}/recall` | api-key-or-dual-token | `cloud.cloudClient.messages.recall` | Recall a message |
+| `cloud.cloudClient.conversations` | `read` | `POST /im/v3/api/cloud/client/conversations/{conversationId}/read` | api-key-or-dual-token | `cloud.cloudClient.conversations.read` | Mark a conversation read through a sequence |
+| `cloud.cloudClient.members` | `list` | `GET /im/v3/api/cloud/client/conversations/{conversationId}/members` | api-key-or-dual-token | `cloud.cloudClient.members.list` | List conversation members |
+| `cloud.cloudClient.members` | `create` | `POST /im/v3/api/cloud/client/conversations/{conversationId}/members` | api-key-or-dual-token | `cloud.cloudClient.members.create` | Add group conversation members |
+| `cloud.cloudClient.members` | `update` | `PATCH /im/v3/api/cloud/client/conversations/{conversationId}/members/{userId}` | api-key-or-dual-token | `cloud.cloudClient.members.update` | Update a conversation member |
+| `cloud.cloudClient.members` | `delete` | `DELETE /im/v3/api/cloud/client/conversations/{conversationId}/members/{userId}` | api-key-or-dual-token | `cloud.cloudClient.members.delete` | Remove a group conversation member |
+| `cloud.cloudClient.conversations` | `leave` | `POST /im/v3/api/cloud/client/conversations/{conversationId}/leave` | api-key-or-dual-token | `cloud.cloudClient.conversations.leave` | Leave a conversation |
+| `cloud.cloudClient.conversations` | `dissolve` | `POST /im/v3/api/cloud/client/conversations/{conversationId}/dissolve` | api-key-or-dual-token | `cloud.cloudClient.conversations.dissolve` | Dissolve a group conversation |
+| `cloud.cloudClient.conversations` | `transfer` | `POST /im/v3/api/cloud/client/conversations/{conversationId}/transfer` | api-key-or-dual-token | `cloud.cloudClient.conversations.transfer` | Transfer group ownership |
+| `cloud.cloudClient.conversations.preferences` | `update` | `PUT /im/v3/api/cloud/client/conversations/{conversationId}/preferences` | api-key-or-dual-token | `cloud.cloudClient.conversations.preferences.update` | Update per-user conversation preferences |
+| `cloud.cloudClient.sync` | `list` | `GET /im/v3/api/cloud/client/sync` | api-key-or-dual-token | `cloud.cloudClient.sync.list` | List per-user sync events after a sequence |
+| `cloud.cloudClient.meDevices` | `list` | `GET /im/v3/api/cloud/client/me/devices` | api-key-or-dual-token | `cloud.cloudClient.meDevices.list` | List the current user devices |
+| `cloud.cloudClient.meDevices` | `delete` | `DELETE /im/v3/api/cloud/client/me/devices/{deviceId}` | api-key-or-dual-token | `cloud.cloudClient.meDevices.delete` | Revoke a user device and its sessions |
+| `cloud.cloudClient.sessions` | `revoke` | `POST /im/v3/api/cloud/client/sessions/{sessionId}/revoke` | api-key-or-dual-token | `cloud.cloudClient.sessions.revoke` | Revoke a user session |
+| `cloud.cloudClient` | `logout` | `POST /im/v3/api/cloud/client/logout` | api-key-or-dual-token | `cloud.cloudClient.logout` | Revoke the current user session |
+
+### Language Packages
+
+| Language | Package | Install | Workspace | Status |
+| --- | --- | --- | --- | --- |
+| TypeScript | `@sdkwork/im-sdk` | `npm install @sdkwork/im-sdk` | `sdkwork-im-sdk-typescript` | materialized |
+| Python | `sdkwork-im-sdk` | `pip install sdkwork-im-sdk` | `sdkwork-im-sdk-python` | materialized |
+| Go | `github.com/sdkwork/sdkwork-im-sdk` | `go get github.com/sdkwork/sdkwork-im-sdk` | `sdkwork-im-sdk-go` | materialized |
+| Java | `com.sdkwork:sdkwork-im-sdk` | `mvn dependency:get -Dartifact=com.sdkwork:sdkwork-im-sdk:LATEST` | `sdkwork-im-sdk-java` | materialized |
+| Kotlin | `com.sdkwork:sdkwork-im-sdk` | `implementation("com.sdkwork:sdkwork-im-sdk:LATEST")` | `sdkwork-im-sdk-kotlin` | materialized |
+| Rust | `sdkwork-im-sdk` | `cargo add sdkwork-im-sdk` | `sdkwork-im-sdk-rust` | materialized |
+| C# | `Sdkwork.Im.Sdk.Generated` | `dotnet add package Sdkwork.Im.Sdk.Generated` | `sdkwork-im-sdk-csharp` | materialized |
+| Swift | `ImSdkGenerated` | `# Add package dependency: ImSdkGenerated` | `sdkwork-im-sdk-swift` | materialized |
+| Flutter | `sdkwork_im_sdk` | `flutter pub add sdkwork_im_sdk` | `sdkwork-im-sdk-flutter` | materialized |
+
+### Dependency SDKs
+
+No dependency SDKs declared (`sdkDependencies: []`).
+
+### Agent And Machine Entrypoints
+
+- [AGENTS.md](AGENTS.md) — agent integration guide
+- [sdk-capabilities.json](sdk-capabilities.json) — machine-readable capability index
+- [im-sdk-integration/SKILL.md](skills/im-sdk-integration/SKILL.md) — integration skill (declared in [skills/README.md](skills/README.md))
+- Generated language READMEs: `sdkwork-im-sdk-typescript/generated/server-openapi/README.md`, `sdkwork-im-sdk-python/generated/server-openapi/README.md`, `sdkwork-im-sdk-go/generated/server-openapi/README.md`, `sdkwork-im-sdk-java/generated/server-openapi/README.md`, `sdkwork-im-sdk-kotlin/generated/server-openapi/README.md`, `sdkwork-im-sdk-rust/generated/server-openapi/README.md`, `sdkwork-im-sdk-csharp/generated/server-openapi/README.md`, `sdkwork-im-sdk-swift/generated/server-openapi/README.md`, `sdkwork-im-sdk-flutter/generated/server-openapi/README.md`
+
+### Regenerate And Verify
+
+Run from the repository root:
+
+```bash
+node sdks/sdkwork-im-sdk/bin/generate-sdk.mjs
+node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .
+node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .
+```
+
+### License
+
+`AGPL-3.0-or-later` — see repository [LICENSE](../../LICENSE).
+<!-- sdkwork:sdk-docs:end -->

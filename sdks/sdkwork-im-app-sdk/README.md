@@ -176,3 +176,98 @@ Extension points are limited to declared public exports, runtime entrypoints, SD
 ### Owner And Status
 
 Owner and lifecycle status are tracked in `specs/component.spec.json`.
+
+<!-- sdkwork:sdk-docs:start -->
+<!-- sdkwork-docs:hash=a9c5d785d5f8ed9fa11f6d37084e673d90f110f9fa62294c88e1733a83c02faa template=1 -->
+## SDK Capability Reference (Generated)
+
+> Generated from `sdk-manifest.json`, `specs/component.spec.json`, and the family OpenAPI contract by `sdkwork-specs/tools/sync-sdk-docs.mjs`. Do not edit this block by hand; run the sync command after regenerating the SDK.
+
+### Contract
+
+| Fact | Value |
+| --- | --- |
+| Title | SDKWork IM App API SDK |
+| SDK family | `sdkwork-im-app-sdk` |
+| SDK owner | `sdkwork-im` |
+| API authority | `sdkwork-im.app` |
+| Surface | `app-api` |
+| API prefix | `/app/v3/api` |
+| Protocol | `http-openapi` |
+| Auth | api-key-or-dual-token |
+| Primary client | `SdkworkImAppClient` |
+| License | `AGPL-3.0-or-later` |
+
+### Resource Operations
+
+| Resource | Action | HTTP | Auth | Call path | Summary |
+| --- | --- | --- | --- | --- | --- |
+| `automation.agentResponses` | `create` | `POST /app/v3/api/automation/agent_responses` | api-key-or-dual-token | `automation.agentResponses.create` | Start an agent response stream |
+| `automation.agentResponses` | `complete` | `POST /app/v3/api/automation/agent_responses/{streamId}/complete` | api-key-or-dual-token | `automation.agentResponses.complete` | Complete an agent response stream |
+| `automation.agentResponses.frames` | `create` | `POST /app/v3/api/automation/agent_responses/{streamId}/frames` | api-key-or-dual-token | `automation.agentResponses.frames.create` | Append a frame to an agent response stream |
+| `automation.agentToolCalls` | `create` | `POST /app/v3/api/automation/agent_tool_calls` | api-key-or-dual-token | `automation.agentToolCalls.create` | Request an agent tool call |
+| `automation.executions` | `create` | `POST /app/v3/api/automation/executions` | api-key-or-dual-token | `automation.executions.create` | Request an automation execution |
+| `automation.executions` | `retrieve` | `GET /app/v3/api/automation/executions/{executionId}` | api-key-or-dual-token | `automation.executions.retrieve` | Get an automation execution |
+| `automation.agentToolCalls` | `complete` | `POST /app/v3/api/automation/executions/{executionId}/agent_tool_calls/{toolCallId}/complete` | api-key-or-dual-token | `automation.agentToolCalls.complete` | Complete an agent tool call |
+| `notifications` | `list` | `GET /app/v3/api/notifications` | api-key-or-dual-token | `notifications.list` | List notifications for the current principal |
+| `notifications.requests` | `create` | `POST /app/v3/api/notifications/requests` | api-key-or-dual-token | `notifications.requests.create` | Request a notification task |
+| `notifications` | `retrieve` | `GET /app/v3/api/notifications/{notificationId}` | api-key-or-dual-token | `notifications.retrieve` | Get a notification task |
+| `portal.access` | `retrieve` | `GET /app/v3/api/portal/access` | api-key-or-dual-token | `portal.access.retrieve` | Read the tenant portal access snapshot |
+| `portal.automation` | `retrieve` | `GET /app/v3/api/portal/automation` | api-key-or-dual-token | `portal.automation.retrieve` | Read the tenant automation snapshot |
+| `portal.conversationSnapshot` | `retrieve` | `GET /app/v3/api/portal/conversations` | api-key-or-dual-token | `portal.conversationSnapshot.retrieve` | Read the tenant conversations snapshot |
+| `portal.dashboard` | `retrieve` | `GET /app/v3/api/portal/dashboard` | api-key-or-dual-token | `portal.dashboard.retrieve` | Read the tenant dashboard snapshot |
+| `portal.governance` | `retrieve` | `GET /app/v3/api/portal/governance` | api-key-or-dual-token | `portal.governance.retrieve` | Read the tenant governance snapshot |
+| `portal.home` | `retrieve` | `GET /app/v3/api/portal/home` | api-key-or-dual-token | `portal.home.retrieve` | Read the tenant portal home snapshot |
+| `portal.media` | `retrieve` | `GET /app/v3/api/portal/media` | api-key-or-dual-token | `portal.media.retrieve` | Read the tenant media snapshot |
+| `portal.realtime` | `retrieve` | `GET /app/v3/api/portal/realtime` | api-key-or-dual-token | `portal.realtime.retrieve` | Read the tenant realtime snapshot |
+| `portal.workspace` | `retrieve` | `GET /app/v3/api/portal/workspace` | api-key-or-dual-token | `portal.workspace.retrieve` | Read the current tenant workspace snapshot |
+| `provider.mediaHealth` | `retrieve` | `GET /app/v3/api/media/provider_health` | api-key-or-dual-token | `provider.mediaHealth.retrieve` | Retrieve media provider health |
+| `chat.conversations.knowledgebase` | `retrieve` | `GET /app/v3/api/chat/conversations/{conversationId}/knowledgebase` | api-key-or-dual-token | `chat.conversations.knowledgebase.retrieve` | Retrieve the group knowledgebase link |
+| `chat.conversations.knowledgebase` | `create` | `POST /app/v3/api/chat/conversations/{conversationId}/knowledgebase` | api-key-or-dual-token | `chat.conversations.knowledgebase.create` | Lazily create the group knowledgebase |
+| `chat.conversations.knowledgebase` | `launch` | `POST /app/v3/api/chat/conversations/{conversationId}/knowledgebase/launch` | api-key-or-dual-token | `chat.conversations.knowledgebase.launch` | Issue a one-time group knowledgebase launch ticket |
+| `chat.conversations` | `archive` | `POST /app/v3/api/chat/conversations/{conversationId}/archive` | api-key-or-dual-token | `chat.conversations.archive` | Archive a group conversation and schedule its knowledgebase archive |
+
+### Language Packages
+
+| Language | Package | Install | Workspace | Status |
+| --- | --- | --- | --- | --- |
+| TypeScript | `@sdkwork/im-app-sdk` | `npm install @sdkwork/im-app-sdk` | `sdkwork-im-app-sdk-typescript` | materialized |
+| Python | `sdkwork-im-app-sdk` | `pip install sdkwork-im-app-sdk` | `sdkwork-im-app-sdk-python` | materialized |
+| Go | `github.com/sdkwork/sdkwork-im-app-sdk` | `go get github.com/sdkwork/sdkwork-im-app-sdk` | `sdkwork-im-app-sdk-go` | materialized |
+| Java | `com.sdkwork:sdkwork-im-app-sdk` | `mvn dependency:get -Dartifact=com.sdkwork:sdkwork-im-app-sdk:LATEST` | `sdkwork-im-app-sdk-java` | materialized |
+| Kotlin | `com.sdkwork:sdkwork-im-app-sdk` | `implementation("com.sdkwork:sdkwork-im-app-sdk:LATEST")` | `sdkwork-im-app-sdk-kotlin` | materialized |
+| Rust | `sdkwork-im-app-sdk` | `cargo add sdkwork-im-app-sdk` | `sdkwork-im-app-sdk-rust` | materialized |
+| C# | `Sdkwork.Im.AppApi.Generated` | `dotnet add package Sdkwork.Im.AppApi.Generated` | `sdkwork-im-app-sdk-csharp` | materialized |
+| Swift | `ImAppApiGenerated` | `# Add package dependency: ImAppApiGenerated` | `sdkwork-im-app-sdk-swift` | materialized |
+| Flutter | `sdkwork_im_app_sdk` | `flutter pub add sdkwork_im_app_sdk` | `sdkwork-im-app-sdk-flutter` | materialized |
+
+### Dependency SDKs
+
+| Dependency workspace | Role | API authority | API prefix | Packages |
+| --- | --- | --- | --- | --- |
+| `sdkwork-iam-app-sdk` | appbase-identity-and-session-capability | `-` | `/app/v3/api` | csharp: SDKWork.Appbase.AppSdk; flutter: sdkwork_iam_app_sdk; go: github.com/sdkwork/sdkwork-iam-app-sdk; java: com.sdkwork:sdkwork-iam-app-sdk; kotlin: com.... |
+| `sdkwork-im-sdk` | standardized-im-capability | `-` | `/im/v3/api` | csharp: Sdkwork.Im.Sdk; flutter: im_sdk; go: github.com/sdkwork/im-sdk; java: com.sdkwork:im-sdk; kotlin: com.sdkwork:im-sdk; python: sdkwork-im-sdk; rust: i... |
+| `sdkwork-aiot-app-sdk` | device-aiot-app-capability | `-` | `/app/v3/api/iot` | csharp: SDKWork.Aiot.AppSdk; flutter: sdkwork_aiot_app_sdk; go: github.com/sdkwork/sdkwork-aiot-app-sdk; java: com.sdkwork:sdkwork-aiot-app-sdk; kotlin: com.... |
+| `sdkwork-rtc-sdk` | provider-standard-rtc-runtime | `-` | `null` | csharp: Sdkwork.Rtc.Sdk; flutter: rtc_sdk; go: github.com/sdkwork/rtc-sdk; java: com.sdkwork:rtc-sdk; kotlin: com.sdkwork:rtc-sdk; python: sdkwork-rtc-sdk; r... |
+
+### Agent And Machine Entrypoints
+
+- [AGENTS.md](AGENTS.md) — agent integration guide
+- [sdk-capabilities.json](sdk-capabilities.json) — machine-readable capability index
+- [im-app-sdk-integration/SKILL.md](skills/im-app-sdk-integration/SKILL.md) — integration skill (declared in [skills/README.md](skills/README.md))
+- Generated language READMEs: `sdkwork-im-app-sdk-typescript/generated/server-openapi/README.md`, `sdkwork-im-app-sdk-python/generated/server-openapi/README.md`, `sdkwork-im-app-sdk-go/generated/server-openapi/README.md`, `sdkwork-im-app-sdk-java/generated/server-openapi/README.md`, `sdkwork-im-app-sdk-kotlin/generated/server-openapi/README.md`, `sdkwork-im-app-sdk-rust/generated/server-openapi/README.md`, `sdkwork-im-app-sdk-csharp/generated/server-openapi/README.md`, `sdkwork-im-app-sdk-swift/generated/server-openapi/README.md`, `sdkwork-im-app-sdk-flutter/generated/server-openapi/README.md`
+
+### Regenerate And Verify
+
+Run from the repository root:
+
+```bash
+node sdks/sdkwork-im-app-sdk/bin/generate-sdk.mjs
+node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .
+node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .
+```
+
+### License
+
+`AGPL-3.0-or-later` — see repository [LICENSE](../../LICENSE).
+<!-- sdkwork:sdk-docs:end -->

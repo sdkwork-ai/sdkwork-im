@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:a9c5d785d5f8ed9fa11f6d37084e673d90f110f9fa62294c88e1733a83c02faa",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-im-app-sdk",
+  "sdkName": "sdkwork-im-app-sdk",
+  "title": "SDKWork IM App API SDK",
+  "sdkOwner": "sdkwork-im",
+  "apiAuthority": "sdkwork-im.app",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "api-key-or-dual-token"
+  ],
+  "primaryClient": "SdkworkImAppClient",
+  "packageName": "@sdkwork/im-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/im-app-sdk",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-typescript",
+      "generatedOutput": "sdkwork-im-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/im-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-im-app-sdk",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-python",
+      "generatedOutput": "sdkwork-im-app-sdk-python/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-python/generated/server-openapi/README.md",
+      "install": "pip install sdkwork-im-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-im-app-sdk",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-go",
+      "generatedOutput": "sdkwork-im-app-sdk-go/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-go/generated/server-openapi/README.md",
+      "install": "go get github.com/sdkwork/sdkwork-im-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-im-app-sdk",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-java",
+      "generatedOutput": "sdkwork-im-app-sdk-java/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-java/generated/server-openapi/README.md",
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-im-app-sdk:LATEST",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "kotlin",
+      "packageName": "com.sdkwork:sdkwork-im-app-sdk",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-kotlin",
+      "generatedOutput": "sdkwork-im-app-sdk-kotlin/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-kotlin/generated/server-openapi/README.md",
+      "install": "implementation(\"com.sdkwork:sdkwork-im-app-sdk:LATEST\")",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-im-app-sdk",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-rust",
+      "generatedOutput": "sdkwork-im-app-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-im-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "csharp",
+      "packageName": "Sdkwork.Im.AppApi.Generated",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-csharp",
+      "generatedOutput": "sdkwork-im-app-sdk-csharp/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-csharp/generated/server-openapi/README.md",
+      "install": "dotnet add package Sdkwork.Im.AppApi.Generated",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "swift",
+      "packageName": "ImAppApiGenerated",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-swift",
+      "generatedOutput": "sdkwork-im-app-sdk-swift/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-swift/generated/server-openapi/README.md",
+      "install": "# Add package dependency: ImAppApiGenerated",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_im_app_sdk",
+      "transportPackageName": "sdkwork-im-app-sdk-generated-typescript",
+      "workspace": "sdkwork-im-app-sdk-flutter",
+      "generatedOutput": "sdkwork-im-app-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-app-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_im_app_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "automation.agentResponses",
+      "tag": "automation",
+      "operations": [
+        {
+          "operationId": "agentResponses.create",
+          "callPath": "automation.agentResponses.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/automation/agent_responses",
+          "auth": "api-key-or-dual-token",
+          "summary": "Start an agent response stream"
+        },
+        {
+          "operationId": "agentResponses.complete",
+          "callPath": "automation.agentResponses.complete",
+          "action": "complete",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/automation/agent_responses/{streamId}/complete",
+          "auth": "api-key-or-dual-token",
+          "summary": "Complete an agent response stream"
+        }
+      ]
+    },
+    {
+      "name": "automation.agentResponses.frames",
+      "tag": "automation",
+      "operations": [
+        {
+          "operationId": "agentResponses.frames.create",
+          "callPath": "automation.agentResponses.frames.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/automation/agent_responses/{streamId}/frames",
+          "auth": "api-key-or-dual-token",
+          "summary": "Append a frame to an agent response stream"
+        }
+      ]
+    },
+    {
+      "name": "automation.agentToolCalls",
+      "tag": "automation",
+      "operations": [
+        {
+          "operationId": "agentToolCalls.create",
+          "callPath": "automation.agentToolCalls.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/automation/agent_tool_calls",
+          "auth": "api-key-or-dual-token",
+          "summary": "Request an agent tool call"
+        },
+        {
+          "operationId": "agentToolCalls.complete",
+          "callPath": "automation.agentToolCalls.complete",
+          "action": "complete",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/automation/executions/{executionId}/agent_tool_calls/{toolCallId}/complete",
+          "auth": "api-key-or-dual-token",
+          "summary": "Complete an agent tool call"
+        }
+      ]
+    },
+    {
+      "name": "automation.executions",
+      "tag": "automation",
+      "operations": [
+        {
+          "operationId": "executions.create",
+          "callPath": "automation.executions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/automation/executions",
+          "auth": "api-key-or-dual-token",
+          "summary": "Request an automation execution"
+        },
+        {
+          "operationId": "executions.retrieve",
+          "callPath": "automation.executions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/automation/executions/{executionId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Get an automation execution"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.archive",
+          "callPath": "chat.conversations.archive",
+          "action": "archive",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/chat/conversations/{conversationId}/archive",
+          "auth": "api-key-or-dual-token",
+          "summary": "Archive a group conversation and schedule its knowledgebase archive"
+        }
+      ]
+    },
+    {
+      "name": "chat.conversations.knowledgebase",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "conversations.knowledgebase.retrieve",
+          "callPath": "chat.conversations.knowledgebase.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/chat/conversations/{conversationId}/knowledgebase",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve the group knowledgebase link"
+        },
+        {
+          "operationId": "conversations.knowledgebase.create",
+          "callPath": "chat.conversations.knowledgebase.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/chat/conversations/{conversationId}/knowledgebase",
+          "auth": "api-key-or-dual-token",
+          "summary": "Lazily create the group knowledgebase"
+        },
+        {
+          "operationId": "conversations.knowledgebase.launch",
+          "callPath": "chat.conversations.knowledgebase.launch",
+          "action": "launch",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/chat/conversations/{conversationId}/knowledgebase/launch",
+          "auth": "api-key-or-dual-token",
+          "summary": "Issue a one-time group knowledgebase launch ticket"
+        }
+      ]
+    },
+    {
+      "name": "notifications",
+      "tag": "notifications",
+      "operations": [
+        {
+          "operationId": "notifications.list",
+          "callPath": "notifications.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/notifications",
+          "auth": "api-key-or-dual-token",
+          "summary": "List notifications for the current principal"
+        },
+        {
+          "operationId": "notifications.retrieve",
+          "callPath": "notifications.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/notifications/{notificationId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Get a notification task"
+        }
+      ]
+    },
+    {
+      "name": "notifications.requests",
+      "tag": "notifications",
+      "operations": [
+        {
+          "operationId": "notifications.requests.create",
+          "callPath": "notifications.requests.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/notifications/requests",
+          "auth": "api-key-or-dual-token",
+          "summary": "Request a notification task"
+        }
+      ]
+    },
+    {
+      "name": "portal.access",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "access.retrieve",
+          "callPath": "portal.access.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/access",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the tenant portal access snapshot"
+        }
+      ]
+    },
+    {
+      "name": "portal.automation",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "automation.retrieve",
+          "callPath": "portal.automation.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/automation",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the tenant automation snapshot"
+        }
+      ]
+    },
+    {
+      "name": "portal.conversationSnapshot",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "conversationSnapshot.retrieve",
+          "callPath": "portal.conversationSnapshot.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/conversations",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the tenant conversations snapshot"
+        }
+      ]
+    },
+    {
+      "name": "portal.dashboard",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "dashboard.retrieve",
+          "callPath": "portal.dashboard.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/dashboard",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the tenant dashboard snapshot"
+        }
+      ]
+    },
+    {
+      "name": "portal.governance",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "governance.retrieve",
+          "callPath": "portal.governance.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/governance",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the tenant governance snapshot"
+        }
+      ]
+    },
+    {
+      "name": "portal.home",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "home.retrieve",
+          "callPath": "portal.home.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/home",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the tenant portal home snapshot"
+        }
+      ]
+    },
+    {
+      "name": "portal.media",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "media.retrieve",
+          "callPath": "portal.media.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/media",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the tenant media snapshot"
+        }
+      ]
+    },
+    {
+      "name": "portal.realtime",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "realtime.retrieve",
+          "callPath": "portal.realtime.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/realtime",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the tenant realtime snapshot"
+        }
+      ]
+    },
+    {
+      "name": "portal.workspace",
+      "tag": "portal",
+      "operations": [
+        {
+          "operationId": "workspace.retrieve",
+          "callPath": "portal.workspace.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/portal/workspace",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the current tenant workspace snapshot"
+        }
+      ]
+    },
+    {
+      "name": "provider.mediaHealth",
+      "tag": "provider",
+      "operations": [
+        {
+          "operationId": "mediaHealth.retrieve",
+          "callPath": "provider.mediaHealth.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/media/provider_health",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve media provider health"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-app-sdk",
+      "role": "appbase-identity-and-session-capability",
+      "required": true,
+      "apiAuthority": null,
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-app-sdk",
+        "flutter": "sdkwork_iam_app_sdk",
+        "rust": "sdkwork-iam-app-sdk",
+        "java": "com.sdkwork:sdkwork-iam-app-sdk",
+        "csharp": "SDKWork.Appbase.AppSdk",
+        "swift": "sdkwork-iam-app-sdk",
+        "kotlin": "com.sdkwork:sdkwork-iam-app-sdk",
+        "go": "github.com/sdkwork/sdkwork-iam-app-sdk",
+        "python": "sdkwork-iam-app-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-im-sdk",
+      "role": "standardized-im-capability",
+      "required": true,
+      "apiAuthority": null,
+      "apiPrefix": "/im/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/im-sdk",
+        "flutter": "im_sdk",
+        "rust": "im-sdk",
+        "java": "com.sdkwork:im-sdk",
+        "csharp": "Sdkwork.Im.Sdk",
+        "swift": "ImSdk",
+        "kotlin": "com.sdkwork:im-sdk",
+        "go": "github.com/sdkwork/im-sdk",
+        "python": "sdkwork-im-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-aiot-app-sdk",
+      "role": "device-aiot-app-capability",
+      "required": true,
+      "apiAuthority": null,
+      "apiPrefix": "/app/v3/api/iot",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/aiot-app-sdk",
+        "flutter": "sdkwork_aiot_app_sdk",
+        "rust": "sdkwork-aiot-app-sdk",
+        "java": "com.sdkwork:sdkwork-aiot-app-sdk",
+        "csharp": "SDKWork.Aiot.AppSdk",
+        "swift": "sdkwork-aiot-app-sdk",
+        "kotlin": "com.sdkwork:sdkwork-aiot-app-sdk",
+        "go": "github.com/sdkwork/sdkwork-aiot-app-sdk",
+        "python": "sdkwork-aiot-app-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-rtc-sdk",
+      "role": "provider-standard-rtc-runtime",
+      "required": true,
+      "apiAuthority": null,
+      "apiPrefix": null,
+      "packageByLanguage": {
+        "typescript": "@sdkwork/rtc-sdk",
+        "flutter": "rtc_sdk",
+        "rust": "rtc_sdk",
+        "java": "com.sdkwork:rtc-sdk",
+        "csharp": "Sdkwork.Rtc.Sdk",
+        "swift": "RtcSdk",
+        "kotlin": "com.sdkwork:rtc-sdk",
+        "go": "github.com/sdkwork/rtc-sdk",
+        "python": "sdkwork-rtc-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/im-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-im-app-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-im-app-sdk-python/generated/server-openapi/README.md",
+      "sdkwork-im-app-sdk-go/generated/server-openapi/README.md",
+      "sdkwork-im-app-sdk-java/generated/server-openapi/README.md",
+      "sdkwork-im-app-sdk-kotlin/generated/server-openapi/README.md",
+      "sdkwork-im-app-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-im-app-sdk-csharp/generated/server-openapi/README.md",
+      "sdkwork-im-app-sdk-swift/generated/server-openapi/README.md",
+      "sdkwork-im-app-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-im-app-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node apps/scripts/validate-component-specs.mjs --apps-root apps --json"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

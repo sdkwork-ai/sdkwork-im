@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:780726a3f399c04a42dc12da7f31d131f0a66abb6722f92a507df53191d8a438",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-im-rpc-sdk",
+  "sdkName": "sdkwork-im-rpc-sdk",
+  "title": "SDKWork IM RPC SDK",
+  "sdkOwner": "sdkwork-im",
+  "apiAuthority": "sdkwork-im-rpc",
+  "apiPrefix": null,
+  "surface": "rpc",
+  "protocol": "rpc",
+  "authModes": [],
+  "primaryClient": "SdkworkImRpcClient",
+  "packageName": "@sdkwork/im-rpc-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/im-rpc-sdk",
+      "transportPackageName": "sdkwork-im-rpc-sdk-generated-typescript",
+      "workspace": "sdkwork-im-rpc-sdk-typescript",
+      "generatedOutput": "sdkwork-im-rpc-sdk-typescript/generated/proto",
+      "generatedReadme": null,
+      "install": "npm install @sdkwork/im-rpc-sdk",
+      "status": "materialized",
+      "version": "1.0.11"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-im-rpc-sdk",
+      "transportPackageName": "sdkwork-im-rpc-sdk-generated-typescript",
+      "workspace": "sdkwork-im-rpc-sdk-python",
+      "generatedOutput": "sdkwork-im-rpc-sdk-python/generated/proto",
+      "generatedReadme": null,
+      "install": "pip install sdkwork-im-rpc-sdk",
+      "status": "materialized",
+      "version": "1.0.3"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/im-rpc-sdk-go",
+      "transportPackageName": "sdkwork-im-rpc-sdk-generated-typescript",
+      "workspace": "sdkwork-im-rpc-sdk-go",
+      "generatedOutput": "sdkwork-im-rpc-sdk-go/generated/proto",
+      "generatedReadme": null,
+      "install": "go get github.com/sdkwork/im-rpc-sdk-go",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork.im.rpc",
+      "transportPackageName": "sdkwork-im-rpc-sdk-generated-typescript",
+      "workspace": "sdkwork-im-rpc-sdk-java",
+      "generatedOutput": "sdkwork-im-rpc-sdk-java/generated/proto/java",
+      "generatedReadme": null,
+      "install": "# add com.sdkwork.im.rpc with Maven/Gradle (coordinates in generated README)",
+      "status": "materialized",
+      "version": "1.0.5"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-im-rpc-sdk-rust",
+      "transportPackageName": "sdkwork-im-rpc-sdk-generated-typescript",
+      "workspace": "sdkwork-im-rpc-sdk-rust",
+      "generatedOutput": "sdkwork-im-rpc-sdk-rust/generated/proto",
+      "generatedReadme": null,
+      "install": "cargo add sdkwork-im-rpc-sdk-rust",
+      "status": "materialized",
+      "version": "1.0.5"
+    }
+  ],
+  "resources": [],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/im-rpc-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": []
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node scripts/dev/sdkwork-im-rpc-contract.test.mjs",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js generate --protocol rpc --input sdks/sdkwork-im-rpc-sdk/rpc/sdkwork-im-rpc.manifest.json --proto-root apis/rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-typescript --name SdkworkImRpc --sdk-name sdkwork-im-rpc-sdk --language typescript --package-name @sdkwork/im-rpc-sdk --fixed-sdk-version 1.0.5 --dry-run --no-sync-published-version",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js generate --protocol rpc --input sdks/sdkwork-im-rpc-sdk/rpc/sdkwork-im-rpc.manifest.json --proto-root apis/rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-go --name SdkworkImRpc --sdk-name sdkwork-im-rpc-sdk --language go --package-name github.com/sdkwork/im-rpc-sdk-go --fixed-sdk-version 0.1.0 --dry-run --no-sync-published-version",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js generate --protocol rpc --input sdks/sdkwork-im-rpc-sdk/rpc/sdkwork-im-rpc.manifest.json --proto-root apis/rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-java --name SdkworkImRpc --sdk-name sdkwork-im-rpc-sdk --language java --package-name com.sdkwork.im.rpc --fixed-sdk-version 1.0.5 --dry-run --no-sync-published-version",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js generate --protocol rpc --input sdks/sdkwork-im-rpc-sdk/rpc/sdkwork-im-rpc.manifest.json --proto-root apis/rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-python --name SdkworkImRpc --sdk-name sdkwork-im-rpc-sdk --language python --package-name sdkwork_im_rpc_sdk --fixed-sdk-version 1.0.3 --dry-run --no-sync-published-version",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js generate --protocol rpc --input sdks/sdkwork-im-rpc-sdk/rpc/sdkwork-im-rpc.manifest.json --proto-root apis/rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-rust --name SdkworkImRpc --sdk-name sdkwork-im-rpc-sdk --language rust --package-name sdkwork-im-rpc-sdk-rust --fixed-sdk-version 1.0.5 --dry-run --no-sync-published-version",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js inspect --protocol rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-typescript --json",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js inspect --protocol rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-go --json",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js inspect --protocol rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-java --json",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js inspect --protocol rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-python --json",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js inspect --protocol rpc --output sdks/sdkwork-im-rpc-sdk/sdkwork-im-rpc-sdk-rust --json"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

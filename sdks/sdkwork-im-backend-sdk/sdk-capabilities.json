@@ -1,0 +1,1111 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:b690978b4318bdfe2d22ba4779923cc92587e4291d79e568ca6cab7a713d4ad6",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-im-backend-sdk",
+  "sdkName": "sdkwork-im-backend-sdk",
+  "title": "SDKWork IM Backend API SDK",
+  "sdkOwner": "sdkwork-im",
+  "apiAuthority": "sdkwork-im.backend",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "api-key-or-dual-token",
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkImBackendClient",
+  "packageName": "@sdkwork/im-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/im-backend-sdk",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-im-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/im-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-im-backend-sdk",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-python",
+      "generatedOutput": "sdkwork-im-backend-sdk-python/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-python/generated/server-openapi/README.md",
+      "install": "pip install sdkwork-im-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-im-backend-sdk",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-go",
+      "generatedOutput": "sdkwork-im-backend-sdk-go/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-go/generated/server-openapi/README.md",
+      "install": "go get github.com/sdkwork/sdkwork-im-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-im-backend-sdk",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-java",
+      "generatedOutput": "sdkwork-im-backend-sdk-java/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-java/generated/server-openapi/README.md",
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-im-backend-sdk:LATEST",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "kotlin",
+      "packageName": "com.sdkwork:sdkwork-im-backend-sdk",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-kotlin",
+      "generatedOutput": "sdkwork-im-backend-sdk-kotlin/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-kotlin/generated/server-openapi/README.md",
+      "install": "implementation(\"com.sdkwork:sdkwork-im-backend-sdk:LATEST\")",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-im-backend-sdk",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-rust",
+      "generatedOutput": "sdkwork-im-backend-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-im-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "csharp",
+      "packageName": "Sdkwork.Im.BackendApi.Generated",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-csharp",
+      "generatedOutput": "sdkwork-im-backend-sdk-csharp/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-csharp/generated/server-openapi/README.md",
+      "install": "dotnet add package Sdkwork.Im.BackendApi.Generated",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "swift",
+      "packageName": "ImBackendApiGenerated",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-swift",
+      "generatedOutput": "sdkwork-im-backend-sdk-swift/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-swift/generated/server-openapi/README.md",
+      "install": "# Add package dependency: ImBackendApiGenerated",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_im_backend_sdk",
+      "transportPackageName": "sdkwork-im-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-im-backend-sdk-flutter",
+      "generatedOutput": "sdkwork-im-backend-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-im-backend-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_im_backend_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "audit.export",
+      "tag": "audit",
+      "operations": [
+        {
+          "operationId": "audit.export.retrieve",
+          "callPath": "audit.export.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/audit/export",
+          "auth": "api-key-or-dual-token",
+          "summary": "Export the audit ledger"
+        }
+      ]
+    },
+    {
+      "name": "audit.records",
+      "tag": "audit",
+      "operations": [
+        {
+          "operationId": "audit.records.list",
+          "callPath": "audit.records.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/audit/records",
+          "auth": "api-key-or-dual-token",
+          "summary": "List audit records"
+        },
+        {
+          "operationId": "audit.records.create",
+          "callPath": "audit.records.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/audit/records",
+          "auth": "api-key-or-dual-token",
+          "summary": "Record an audit anchor"
+        }
+      ]
+    },
+    {
+      "name": "audit.verify",
+      "tag": "audit",
+      "operations": [
+        {
+          "operationId": "verify.retrieve",
+          "callPath": "audit.verify.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/audit/verify",
+          "auth": "api-key-or-dual-token",
+          "summary": "Verify audit chain integrity"
+        }
+      ]
+    },
+    {
+      "name": "automation.governance",
+      "tag": "automation",
+      "operations": [
+        {
+          "operationId": "governance.retrieve",
+          "callPath": "automation.governance.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/automation/governance",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve automation governance"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudBackend.applications",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudBackend.applications.list",
+          "callPath": "cloud.cloudBackend.applications.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/admin/cloud/applications",
+          "auth": "dual-token",
+          "summary": "List tenant applications"
+        },
+        {
+          "operationId": "cloudBackend.applications.create",
+          "callPath": "cloud.cloudBackend.applications.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/admin/cloud/applications",
+          "auth": "dual-token",
+          "summary": "Create an IM application"
+        },
+        {
+          "operationId": "cloudBackend.applications.retrieve",
+          "callPath": "cloud.cloudBackend.applications.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an IM application"
+        },
+        {
+          "operationId": "cloudBackend.applications.update",
+          "callPath": "cloud.cloudBackend.applications.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}",
+          "auth": "dual-token",
+          "summary": "Update an IM application"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudBackend.credentials",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudBackend.credentials.list",
+          "callPath": "cloud.cloudBackend.credentials.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials",
+          "auth": "dual-token",
+          "summary": "List environment credentials (masked)"
+        },
+        {
+          "operationId": "cloudBackend.credentials.create",
+          "callPath": "cloud.cloudBackend.credentials.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials",
+          "auth": "dual-token",
+          "summary": "Create a client credential or server key"
+        },
+        {
+          "operationId": "cloudBackend.credentials.revoke",
+          "callPath": "cloud.cloudBackend.credentials.revoke",
+          "action": "revoke",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials/{credentialId}/revoke",
+          "auth": "dual-token",
+          "summary": "Revoke an environment credential"
+        },
+        {
+          "operationId": "cloudBackend.credentials.rotate",
+          "callPath": "cloud.cloudBackend.credentials.rotate",
+          "action": "rotate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/credentials/{credentialId}/rotate",
+          "auth": "dual-token",
+          "summary": "Rotate an environment credential"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudBackend.environments",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudBackend.environments.list",
+          "callPath": "cloud.cloudBackend.environments.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments",
+          "auth": "dual-token",
+          "summary": "List application environments"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudBackend.usage",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudBackend.usage.retrieve",
+          "callPath": "cloud.cloudBackend.usage.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/usage",
+          "auth": "dual-token",
+          "summary": "Retrieve environment usage for a calendar month"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudBackend.users",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudBackend.users.list",
+          "callPath": "cloud.cloudBackend.users.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/users",
+          "auth": "dual-token",
+          "summary": "List environment application users"
+        },
+        {
+          "operationId": "cloudBackend.users.create",
+          "callPath": "cloud.cloudBackend.users.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/users",
+          "auth": "dual-token",
+          "summary": "Create an environment application user"
+        },
+        {
+          "operationId": "cloudBackend.users.retrieve",
+          "callPath": "cloud.cloudBackend.users.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/users/{userId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an environment application user"
+        },
+        {
+          "operationId": "cloudBackend.users.update",
+          "callPath": "cloud.cloudBackend.users.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/admin/cloud/applications/{applicationId}/environments/{environment}/users/{userId}",
+          "auth": "dual-token",
+          "summary": "Update an environment application user"
+        }
+      ]
+    },
+    {
+      "name": "control.nodes",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "nodes.activate",
+          "callPath": "control.nodes.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/nodes/{nodeId}/activate",
+          "auth": "api-key-or-dual-token",
+          "summary": "Activate a realtime node and clear drain state."
+        },
+        {
+          "operationId": "nodes.drain",
+          "callPath": "control.nodes.drain",
+          "action": "drain",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/nodes/{nodeId}/drain",
+          "auth": "api-key-or-dual-token",
+          "summary": "Mark a realtime node as draining."
+        }
+      ]
+    },
+    {
+      "name": "control.nodes.routes",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "nodes.routes.migrate",
+          "callPath": "control.nodes.routes.migrate",
+          "action": "migrate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/nodes/{nodeId}/routes/migrate",
+          "auth": "api-key-or-dual-token",
+          "summary": "Migrate owned routes from the source node to the target node."
+        }
+      ]
+    },
+    {
+      "name": "control.protocolGovernance",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "protocolGovernance.retrieve",
+          "callPath": "control.protocolGovernance.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/protocol_governance",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the control-plane protocol governance snapshot."
+        }
+      ]
+    },
+    {
+      "name": "control.protocolRegistry",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "protocolRegistry.retrieve",
+          "callPath": "control.protocolRegistry.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/protocol_registry",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the control-plane protocol registry snapshot."
+        }
+      ]
+    },
+    {
+      "name": "control.providerBindings",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "control.providerBindings.list",
+          "callPath": "control.providerBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/provider_bindings",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read effective provider bindings."
+        },
+        {
+          "operationId": "control.providerBindings.create",
+          "callPath": "control.providerBindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/provider_bindings",
+          "auth": "api-key-or-dual-token",
+          "summary": "Upsert a provider binding policy."
+        }
+      ]
+    },
+    {
+      "name": "control.providerPolicies",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "providerPolicies.list",
+          "callPath": "control.providerPolicies.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/provider_policies",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read provider policy history."
+        },
+        {
+          "operationId": "providerPolicies.preview",
+          "callPath": "control.providerPolicies.preview",
+          "action": "preview",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/provider_policies/preview",
+          "auth": "api-key-or-dual-token",
+          "summary": "Preview the effective provider policy result before commit."
+        },
+        {
+          "operationId": "providerPolicies.rollback",
+          "callPath": "control.providerPolicies.rollback",
+          "action": "rollback",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/provider_policies/rollback",
+          "auth": "api-key-or-dual-token",
+          "summary": "Rollback provider policy history to a target version."
+        }
+      ]
+    },
+    {
+      "name": "control.providerPolicies.diff",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "providerPolicies.diff.list",
+          "callPath": "control.providerPolicies.diff.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/provider_policies/diff",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read provider policy diff between two versions."
+        }
+      ]
+    },
+    {
+      "name": "control.providerRegistry",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "providerRegistry.retrieve",
+          "callPath": "control.providerRegistry.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/provider_registry",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the provider registry snapshot."
+        }
+      ]
+    },
+    {
+      "name": "control.social.directChats",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.directChats.retrieve",
+          "callPath": "control.social.directChats.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/direct_chats/{directChatId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read a direct chat snapshot."
+        }
+      ]
+    },
+    {
+      "name": "control.social.directChats.bindings",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.directChats.bindings.create",
+          "callPath": "control.social.directChats.bindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/direct_chats/bindings",
+          "auth": "api-key-or-dual-token",
+          "summary": "Bind a direct chat to a conversation."
+        }
+      ]
+    },
+    {
+      "name": "control.social.externalConnections",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.externalConnections.create",
+          "callPath": "control.social.externalConnections.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/external_connections",
+          "auth": "api-key-or-dual-token",
+          "summary": "Establish an external collaboration connection."
+        },
+        {
+          "operationId": "social.externalConnections.retrieve",
+          "callPath": "control.social.externalConnections.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/external_connections/{connectionId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read an external connection snapshot."
+        }
+      ]
+    },
+    {
+      "name": "control.social.externalMemberLinks",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.externalMemberLinks.create",
+          "callPath": "control.social.externalMemberLinks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/external_member_links",
+          "auth": "api-key-or-dual-token",
+          "summary": "Bind an external member link."
+        },
+        {
+          "operationId": "social.externalMemberLinks.retrieve",
+          "callPath": "control.social.externalMemberLinks.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/external_member_links/{linkId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read an external member link snapshot."
+        }
+      ]
+    },
+    {
+      "name": "control.social.friendRequests",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.friendRequests.list",
+          "callPath": "control.social.friendRequests.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/friend_requests",
+          "auth": "api-key-or-dual-token",
+          "summary": "List friend requests for a user."
+        },
+        {
+          "operationId": "social.friendRequests.create",
+          "callPath": "control.social.friendRequests.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/friend_requests",
+          "auth": "api-key-or-dual-token",
+          "summary": "Submit a friend request event."
+        },
+        {
+          "operationId": "social.friendRequests.retrieve",
+          "callPath": "control.social.friendRequests.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/friend_requests/{requestId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read a friend request snapshot."
+        },
+        {
+          "operationId": "social.friendRequests.accept",
+          "callPath": "control.social.friendRequests.accept",
+          "action": "accept",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/friend_requests/{requestId}/accept",
+          "auth": "api-key-or-dual-token",
+          "summary": "Accept a friend request."
+        },
+        {
+          "operationId": "social.friendRequests.decline",
+          "callPath": "control.social.friendRequests.decline",
+          "action": "decline",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/friend_requests/{requestId}/decline",
+          "auth": "api-key-or-dual-token",
+          "summary": "Decline a friend request."
+        },
+        {
+          "operationId": "social.friendRequests.cancel",
+          "callPath": "control.social.friendRequests.cancel",
+          "action": "cancel",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/friend_requests/{requestId}/cancel",
+          "auth": "api-key-or-dual-token",
+          "summary": "Cancel a friend request."
+        }
+      ]
+    },
+    {
+      "name": "control.social.friendships",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.friendships.create",
+          "callPath": "control.social.friendships.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/friendships",
+          "auth": "api-key-or-dual-token",
+          "summary": "Activate a friendship event."
+        },
+        {
+          "operationId": "social.friendships.retrieve",
+          "callPath": "control.social.friendships.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/friendships/{friendshipId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read a friendship snapshot."
+        },
+        {
+          "operationId": "social.friendships.remove",
+          "callPath": "control.social.friendships.remove",
+          "action": "remove",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/friendships/{friendshipId}/remove",
+          "auth": "api-key-or-dual-token",
+          "summary": "Remove a friendship."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.claimPendingSharedChannelSyncTargeted",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.claimPendingSharedChannelSyncTargeted.create",
+          "callPath": "control.social.runtime.claimPendingSharedChannelSyncTargeted.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/claim_pending_shared_channel_sync_targeted",
+          "auth": "api-key-or-dual-token",
+          "summary": "Claim selected pending shared-channel sync entries."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.deadLetterSharedChannelSync",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.deadLetterSharedChannelSync.list",
+          "callPath": "control.social.runtime.deadLetterSharedChannelSync.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/runtime/dead_letter_shared_channel_sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the dead-letter shared-channel sync queue."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.deliveredSharedChannelSync",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.deliveredSharedChannelSync.list",
+          "callPath": "control.social.runtime.deliveredSharedChannelSync.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/runtime/delivered_shared_channel_sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the delivered shared-channel sync ledger."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.deliveryStateSharedChannelSync",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.deliveryStateSharedChannelSync.list",
+          "callPath": "control.social.runtime.deliveryStateSharedChannelSync.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/runtime/delivery_state_shared_channel_sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read merged shared-channel sync delivery state."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.pendingSharedChannelSync",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.pendingSharedChannelSync.list",
+          "callPath": "control.social.runtime.pendingSharedChannelSync.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/runtime/pending_shared_channel_sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read the pending shared-channel sync queue."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.reclaimStalePendingSharedChannelSync",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.reclaimStalePendingSharedChannelSync.create",
+          "callPath": "control.social.runtime.reclaimStalePendingSharedChannelSync.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/reclaim_stale_pending_shared_channel_sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Reclaim stale shared-channel sync pending ownership."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.releasePendingSharedChannelSyncTargeted",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.releasePendingSharedChannelSyncTargeted.create",
+          "callPath": "control.social.runtime.releasePendingSharedChannelSyncTargeted.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/release_pending_shared_channel_sync_targeted",
+          "auth": "api-key-or-dual-token",
+          "summary": "Release selected pending shared-channel sync entries."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.repairDerivedSnapshot",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.repairDerivedSnapshot.create",
+          "callPath": "control.social.runtime.repairDerivedSnapshot.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/repair_derived_snapshot",
+          "auth": "api-key-or-dual-token",
+          "summary": "Repair the persisted social runtime derived snapshot."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.repairSharedChannelSync",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.repairSharedChannelSync.create",
+          "callPath": "control.social.runtime.repairSharedChannelSync.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/repair_shared_channel_sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Repair shared-channel sync backlog state."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.republishPendingSharedChannelSyncTargeted",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.republishPendingSharedChannelSyncTargeted.create",
+          "callPath": "control.social.runtime.republishPendingSharedChannelSyncTargeted.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/republish_pending_shared_channel_sync_targeted",
+          "auth": "api-key-or-dual-token",
+          "summary": "Republish selected pending shared-channel sync entries."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.requeueDeadLetterSharedChannelSync",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.requeueDeadLetterSharedChannelSync.create",
+          "callPath": "control.social.runtime.requeueDeadLetterSharedChannelSync.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/requeue_dead_letter_shared_channel_sync",
+          "auth": "api-key-or-dual-token",
+          "summary": "Requeue all dead-letter shared-channel sync entries."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.requeueDeadLetterSharedChannelSyncTargeted",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.requeueDeadLetterSharedChannelSyncTargeted.create",
+          "callPath": "control.social.runtime.requeueDeadLetterSharedChannelSyncTargeted.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/requeue_dead_letter_shared_channel_sync_targeted",
+          "auth": "api-key-or-dual-token",
+          "summary": "Requeue selected dead-letter shared-channel sync entries."
+        }
+      ]
+    },
+    {
+      "name": "control.social.runtime.takeoverPendingSharedChannelSyncTargeted",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.runtime.takeoverPendingSharedChannelSyncTargeted.create",
+          "callPath": "control.social.runtime.takeoverPendingSharedChannelSyncTargeted.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/runtime/takeover_pending_shared_channel_sync_targeted",
+          "auth": "api-key-or-dual-token",
+          "summary": "Take over selected pending shared-channel sync entries."
+        }
+      ]
+    },
+    {
+      "name": "control.social.sharedChannelPolicies",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.sharedChannelPolicies.create",
+          "callPath": "control.social.sharedChannelPolicies.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/shared_channel_policies",
+          "auth": "api-key-or-dual-token",
+          "summary": "Apply a shared-channel policy."
+        },
+        {
+          "operationId": "social.sharedChannelPolicies.retrieve",
+          "callPath": "control.social.sharedChannelPolicies.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/shared_channel_policies/{policyId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read a shared-channel policy snapshot."
+        }
+      ]
+    },
+    {
+      "name": "control.social.userBlocks",
+      "tag": "control",
+      "operations": [
+        {
+          "operationId": "social.userBlocks.create",
+          "callPath": "control.social.userBlocks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/control/social/user_blocks",
+          "auth": "api-key-or-dual-token",
+          "summary": "Block a user in the social graph."
+        },
+        {
+          "operationId": "social.userBlocks.retrieve",
+          "callPath": "control.social.userBlocks.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/control/social/user_blocks/{blockId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Read a user block snapshot."
+        }
+      ]
+    },
+    {
+      "name": "ops.cluster",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "cluster.retrieve",
+          "callPath": "ops.cluster.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/ops/cluster",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve cluster state"
+        }
+      ]
+    },
+    {
+      "name": "ops.diagnostics",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "diagnostics.retrieve",
+          "callPath": "ops.diagnostics.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/ops/diagnostics",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve diagnostics"
+        }
+      ]
+    },
+    {
+      "name": "ops.health",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "health.retrieve",
+          "callPath": "ops.health.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/ops/health",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve ops health"
+        }
+      ]
+    },
+    {
+      "name": "ops.lag",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "lag.retrieve",
+          "callPath": "ops.lag.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/ops/lag",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve operational lag"
+        }
+      ]
+    },
+    {
+      "name": "ops.providerBindings",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "ops.providerBindings.list",
+          "callPath": "ops.providerBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/ops/provider_bindings",
+          "auth": "api-key-or-dual-token",
+          "summary": "List provider bindings"
+        }
+      ]
+    },
+    {
+      "name": "ops.providerBindings.drift",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "ops.providerBindings.drift.retrieve",
+          "callPath": "ops.providerBindings.drift.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/ops/provider_bindings/drift",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve provider binding drift"
+        }
+      ]
+    },
+    {
+      "name": "ops.replayStatus",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "replayStatus.retrieve",
+          "callPath": "ops.replayStatus.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/ops/replay_status",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve commit-journal replay status"
+        }
+      ]
+    },
+    {
+      "name": "ops.retention",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "retention.purge",
+          "callPath": "ops.retention.purge",
+          "action": "purge",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/ops/retention/purge",
+          "auth": "api-key-or-dual-token",
+          "summary": "Purge expired retention batches"
+        }
+      ]
+    },
+    {
+      "name": "ops.runtimeDir",
+      "tag": "ops",
+      "operations": [
+        {
+          "operationId": "runtimeDir.retrieve",
+          "callPath": "ops.runtimeDir.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/ops/runtime_dir",
+          "auth": "api-key-or-dual-token",
+          "summary": "Inspect runtime directory"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-backend-sdk",
+      "role": "appbase-backend-management-capability",
+      "required": true,
+      "apiAuthority": null,
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-backend-sdk",
+        "flutter": "sdkwork_iam_backend_sdk",
+        "rust": "sdkwork-iam-backend-sdk",
+        "java": "com.sdkwork:sdkwork-iam-backend-sdk",
+        "csharp": "SDKWork.Appbase.BackendSdk",
+        "swift": "sdkwork-iam-backend-sdk",
+        "kotlin": "com.sdkwork:sdkwork-iam-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-iam-backend-sdk",
+        "python": "sdkwork-iam-backend-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/im-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-im-backend-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-im-backend-sdk-python/generated/server-openapi/README.md",
+      "sdkwork-im-backend-sdk-go/generated/server-openapi/README.md",
+      "sdkwork-im-backend-sdk-java/generated/server-openapi/README.md",
+      "sdkwork-im-backend-sdk-kotlin/generated/server-openapi/README.md",
+      "sdkwork-im-backend-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-im-backend-sdk-csharp/generated/server-openapi/README.md",
+      "sdkwork-im-backend-sdk-swift/generated/server-openapi/README.md",
+      "sdkwork-im-backend-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-im-backend-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node apps/scripts/validate-component-specs.mjs --apps-root apps --json"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

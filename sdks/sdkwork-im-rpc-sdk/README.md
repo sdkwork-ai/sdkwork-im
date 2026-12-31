@@ -1,4 +1,4 @@
-﻿# SDKWork IM RPC SDK
+# SDKWork IM RPC SDK
 
 `sdkwork-im-rpc-sdk` is the canonical gRPC SDK family for Sdkwork IM communication services. It is additive to the existing HTTP SDK families and does not replace `sdkwork-im-sdk`, `sdkwork-im-app-sdk`, or `sdkwork-im-backend-sdk`.
 
@@ -209,3 +209,62 @@ cd .\sdks\sdkwork-im-rpc-sdk\sdkwork-im-rpc-sdk-rust; cargo check
 ```
 
 Do not claim generated language clients compile until Buf/protoc execution and these language-specific compile checks have run.
+
+<!-- sdkwork:sdk-docs:start -->
+<!-- sdkwork-docs:hash=780726a3f399c04a42dc12da7f31d131f0a66abb6722f92a507df53191d8a438 template=1 -->
+## SDK Capability Reference (Generated)
+
+> Generated from `sdk-manifest.json`, `specs/component.spec.json`, and the family OpenAPI contract by `sdkwork-specs/tools/sync-sdk-docs.mjs`. Do not edit this block by hand; run the sync command after regenerating the SDK.
+
+### Contract
+
+| Fact | Value |
+| --- | --- |
+| Title | SDKWork IM RPC SDK |
+| SDK family | `sdkwork-im-rpc-sdk` |
+| SDK owner | `sdkwork-im` |
+| API authority | `sdkwork-im-rpc` |
+| Surface | `rpc` |
+| API prefix | `-` |
+| Protocol | `rpc` |
+| Auth | not declared in OpenAPI contract (see generated package README) |
+| Primary client | `SdkworkImRpcClient` |
+| License | `AGPL-3.0-or-later` |
+
+### Resource Operations
+
+No HTTP operations are declared in this family's OpenAPI contract (RPC or manual-provider SDK). See the generated language READMEs and dependency SDKs for the callable surface.
+
+### Language Packages
+
+| Language | Package | Install | Workspace | Status |
+| --- | --- | --- | --- | --- |
+| TypeScript | `@sdkwork/im-rpc-sdk` | `npm install @sdkwork/im-rpc-sdk` | `sdkwork-im-rpc-sdk-typescript` | materialized |
+| Python | `sdkwork-im-rpc-sdk` | `pip install sdkwork-im-rpc-sdk` | `sdkwork-im-rpc-sdk-python` | materialized |
+| Go | `github.com/sdkwork/im-rpc-sdk-go` | `go get github.com/sdkwork/im-rpc-sdk-go` | `sdkwork-im-rpc-sdk-go` | materialized |
+| Java | `com.sdkwork.im.rpc` | `# add com.sdkwork.im.rpc with Maven/Gradle (coordinates in generated README)` | `sdkwork-im-rpc-sdk-java` | materialized |
+| Rust | `sdkwork-im-rpc-sdk-rust` | `cargo add sdkwork-im-rpc-sdk-rust` | `sdkwork-im-rpc-sdk-rust` | materialized |
+
+### Dependency SDKs
+
+No dependency SDKs declared (`sdkDependencies: []`).
+
+### Agent And Machine Entrypoints
+
+- [AGENTS.md](AGENTS.md) — agent integration guide
+- [sdk-capabilities.json](sdk-capabilities.json) — machine-readable capability index
+- [im-rpc-sdk-integration/SKILL.md](skills/im-rpc-sdk-integration/SKILL.md) — integration skill (declared in [skills/README.md](skills/README.md))
+
+### Regenerate And Verify
+
+Run from the repository root:
+
+```bash
+node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .
+node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .
+```
+
+### License
+
+`AGPL-3.0-or-later` — see repository [LICENSE](../../LICENSE).
+<!-- sdkwork:sdk-docs:end -->
