@@ -336,7 +336,10 @@ Executed on 2026-12-29:
   role, and dissolve checks serialize against the same authoritative state.
   User `platformUserId` linkage is trimmed and bounded to 128 characters without
   control characters; credential scope lists are capped at 64 entries before
-  storage.
+  storage. New direct and group conversations append a single
+  `conversation.created` event (conversation id/type/creator) to every joined
+  member in the creation transaction; reopening an existing direct conversation
+  is idempotent and does not emit another event.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
   user update/token issuance headers and routes, `imut.` dual-header client

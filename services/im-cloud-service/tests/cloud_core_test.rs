@@ -410,6 +410,21 @@ fn direct_conversation_messages_idempotency_unread_and_sync() {
     assert_eq!(first.peer_user_id.as_deref(), Some("bob"));
     assert_eq!(again.peer_user_id.as_deref(), Some("bob"));
     assert!(service.create_direct_conversation_sync(&alice, "alice").is_err());
+    let bob_created_events = service
+        .list_sync_events_sync(&bob, 0, 100)
+        .expect("bob conversation created events");
+    assert_eq!(
+        bob_created_events
+            .items
+            .iter()
+            .filter(|event| {
+                event.event_type == "conversation.created"
+                    && event.conversation_id.as_deref() == Some(first.conversation_id.as_str())
+            })
+            .count(),
+        1,
+        "creating a direct conversation emits one created event; reopening is idempotent"
+    );
 
     let send = SendMessageRequest {
         message_type: "text".to_owned(),
@@ -606,6 +621,14 @@ fn group_membership_rules_and_role_enforcement() {
     assert_eq!(group.conversation_type, "group");
     assert_eq!(group.owner_user_id.as_deref(), Some("owner"));
     assert_eq!(group.member_count, 2);
+    let group_member_events = service
+        .list_sync_events_sync(&user_scope(&app, "member"), 0, 100)
+        .expect("group member created events");
+    assert!(group_member_events.items.iter().any(|event| {
+        event.event_type == "conversation.created"
+            && event.conversation_id.as_deref() == Some(group.conversation_id.as_str())
+            && event.payload["conversationType"] == json!("group")
+    }));
 
     // A regular member cannot add members or update the group.
     let member = user_scope(&app, "member");

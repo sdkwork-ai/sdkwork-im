@@ -128,6 +128,7 @@ impl CloudService {
                 ],
             )?
             .map(|row| (row.get(0), row.get(1)));
+        let mut created_new = false;
         let conversation_id = match existing {
             Some((conversation_id, status)) => {
                 if status != "active" {
@@ -156,6 +157,7 @@ impl CloudService {
                 conversation_id
             }
             None => {
+                created_new = true;
                 let conversation_id = new_id("imconv", 24);
                 tx.execute(
                     "WITH inserted AS ( \
@@ -203,6 +205,19 @@ impl CloudService {
                 conversation_id
             }
         };
+        if created_new {
+            append_conversation_event(
+                &mut tx,
+                app,
+                &conversation_id,
+                "conversation.created",
+                &json!({
+                    "conversationId": conversation_id,
+                    "conversationType": "direct",
+                    "createdBy": user.user_id,
+                }),
+            )?;
+        }
         let view = load_conversation_view(
             &mut tx,
             app,
@@ -379,6 +394,17 @@ impl CloudService {
                 &conversation_id,
                 &members,
             ],
+        )?;
+        append_conversation_event(
+            &mut tx,
+            app,
+            &conversation_id,
+            "conversation.created",
+            &json!({
+                "conversationId": conversation_id,
+                "conversationType": "group",
+                "createdBy": creator.user_id,
+            }),
         )?;
         let view = load_conversation_view(
             &mut tx,
