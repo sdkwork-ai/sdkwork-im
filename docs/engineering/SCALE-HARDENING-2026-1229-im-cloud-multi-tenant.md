@@ -280,7 +280,10 @@ Executed on 2026-12-29:
   `conversation.preferences_updated` (`pinned`/`muted`/`hidden`) to the actor
   for multi-device preference sync. `recall_message_sync` locks the message row
   (`FOR UPDATE OF m`) before validating/idempotently returning it, and repeated
-  recalls emit exactly one `message.recalled` event per member.
+  recalls emit exactly one `message.recalled` event per member. Membership
+  mutations (`add/remove/update member`, `leave`, `dissolve`, `transfer
+  ownership`) lock the conversation row first so concurrent ownership, limit,
+  role, and dissolve checks serialize against the same authoritative state.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
   user update/token issuance headers and routes, `imut.` dual-header client

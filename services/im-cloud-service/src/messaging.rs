@@ -718,7 +718,6 @@ impl CloudService {
         }
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
-        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         // Locking the conversation row serializes membership-limit checks so
         // concurrent join requests cannot both pass the maxMembers check.
         let (conversation_type, max_members): (String, i32) = tx
@@ -735,6 +734,7 @@ impl CloudService {
                 ],
             )
             .map(|row| (row.get(0), row.get(1)))?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         if conversation_type != "group" {
             return Err(CloudError::bad_request(
                 "members can only be added to a group conversation",
@@ -891,6 +891,7 @@ impl CloudService {
         }
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
+        lock_conversation(&mut tx, &actor.app, &conversation_id)?;
         let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         let target_member = joined_member(&mut tx, &actor.app, &conversation_id, &target_user_id)?;
         if target_member.role == "owner" {
@@ -965,7 +966,6 @@ impl CloudService {
         let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
-        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         let (conversation_type, member_count): (String, i32) = tx
             .query_one(
                 "SELECT conversation_type, member_count FROM im_cloud_conversations \
@@ -981,6 +981,7 @@ impl CloudService {
                 ],
             )
             .map(|row| (row.get(0), row.get(1)))?;
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         if conversation_type == "group"
             && actor_member.role == "owner"
             && member_count > 1
@@ -1038,12 +1039,11 @@ impl CloudService {
         let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
-        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         let conversation_type: String = tx
             .query_one(
                 "SELECT conversation_type FROM im_cloud_conversations \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5",
+                   AND environment = $4 AND conversation_id = $5 FOR UPDATE",
                 &[
                     &actor.app.tenant_id,
                     &actor.app.organization_id,
@@ -1053,6 +1053,7 @@ impl CloudService {
                 ],
             )?
             .get(0);
+        let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         if conversation_type != "group" {
             return Err(CloudError::bad_request(
                 "only group conversations can be dissolved",
@@ -1111,6 +1112,7 @@ impl CloudService {
         let new_owner = normalize_user_id(&request.new_owner_user_id)?;
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
+        lock_conversation(&mut tx, &actor.app, &conversation_id)?;
         let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         if actor_member.role != "owner" {
             return Err(CloudError::forbidden(
@@ -1192,6 +1194,7 @@ impl CloudService {
         let target_user_id = normalize_user_id(target_user_id)?;
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
+        lock_conversation(&mut tx, &actor.app, &conversation_id)?;
         let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         let target = joined_member(&mut tx, &actor.app, &conversation_id, &target_user_id)?;
         let is_admin = matches!(actor_member.role.as_str(), "owner" | "admin");
@@ -2379,6 +2382,29 @@ fn load_conversation_view(
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     }))
+}
+
+fn lock_conversation(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    conversation_id: &str,
+) -> Result<(), CloudError> {
+    client
+        .query_opt(
+            "SELECT 1 FROM im_cloud_conversations \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 \
+             FOR UPDATE",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+            ],
+        )?
+        .map(|_| ())
+        .ok_or_else(|| CloudError::not_found("conversation not found"))
 }
 
 fn joined_member(
