@@ -461,34 +461,19 @@ impl CloudService {
                 "cannot create credentials for a disabled environment",
             ));
         }
-        tx.execute(
-            "WITH inserted AS ( \
-             INSERT INTO im_cloud_credentials \
-             (tenant_id, organization_id, application_id, environment, credential_id, kind, name, \
-              secret_prefix, secret_hash, scopes_json, created_by, expires_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
-             RETURNING tenant_id, organization_id, application_id, environment, credential_id, \
-                scopes_json, created_at) \
-             INSERT INTO im_cloud_credentials_detail \
-             (tenant_id, organization_id, application_id, environment, credential_id, \
-              scopes_json, created_at) \
-             SELECT tenant_id, organization_id, application_id, environment, credential_id, \
-                scopes_json, created_at FROM inserted \
-             WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
-            &[
-                &admin.tenant_id,
-                &admin.organization_id,
-                &application_id,
-                &environment,
-                &credential_id,
-                &kind,
-                &name,
-                &secret_prefix,
-                &secret_hash,
-                &scopes_json,
-                &created_by,
-                &request.expires_at,
-            ],
+        insert_credential_row(
+            &mut tx,
+            admin,
+            application_id,
+            &environment,
+            &credential_id,
+            kind,
+            &name,
+            &secret_prefix,
+            &secret_hash,
+            &scopes_json,
+            created_by,
+            request.expires_at,
         )?;
         insert_audit(
             &mut tx,
@@ -629,33 +614,178 @@ impl CloudService {
     ) -> Result<CredentialSecretView, CloudError> {
         validate_admin_scope(admin)?;
         let environment = normalize_environment(environment)?;
-        let current = self.get_credential_sync(admin, application_id, &environment, credential_id)?;
-        if current.status != "active" {
+        // Rotation creates the replacement and revokes the old credential in
+        // one transaction while holding a row lock on the old credential.
+        // Previously the two steps ran in separate transactions, so a failed or
+        // racing revoke could leave two active secrets (or return an error
+        // after the new secret was already persisted).
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let current_row = tx
+            .query_opt(
+                "SELECT credential.kind, credential.name, detail.scopes_json, \
+                        credential.status, application.status AS app_status, \
+                        environment_row.status AS env_status \
+                 FROM im_cloud_credentials AS credential \
+                 INNER JOIN im_cloud_credentials_detail AS detail \
+                    ON detail.tenant_id = credential.tenant_id \
+                   AND detail.organization_id = credential.organization_id \
+                   AND detail.application_id = credential.application_id \
+                   AND detail.environment = credential.environment \
+                   AND detail.credential_id = credential.credential_id \
+                 INNER JOIN im_cloud_applications AS application \
+                    ON application.tenant_id = credential.tenant_id \
+                   AND application.organization_id = credential.organization_id \
+                   AND application.application_id = credential.application_id \
+                 INNER JOIN im_cloud_application_environments AS environment_row \
+                    ON environment_row.tenant_id = credential.tenant_id \
+                   AND environment_row.organization_id = credential.organization_id \
+                   AND environment_row.application_id = credential.application_id \
+                   AND environment_row.environment = credential.environment \
+                 WHERE credential.tenant_id = $1 AND credential.organization_id = $2 \
+                   AND credential.application_id = $3 AND credential.environment = $4 \
+                   AND credential.credential_id = $5 \
+                 FOR UPDATE OF credential",
+                &[
+                    &admin.tenant_id,
+                    &admin.organization_id,
+                    &application_id,
+                    &environment,
+                    credential_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("credential not found"))?;
+        let current_status: String = current_row.get("status");
+        if current_status != "active" {
             return Err(CloudError::conflict(
                 "only an active credential can be rotated",
             ));
         }
-        let request = CreateCredentialRequest {
-            kind: current.kind.clone(),
-            name: Some(current.name.clone()),
-            scopes: Some(current.scopes.clone()),
-            expires_at: None,
+        let app_status: String = current_row.get("app_status");
+        if app_status != "active" {
+            return Err(CloudError::conflict(
+                "cannot create credentials for a disabled application",
+            ));
+        }
+        let env_status: String = current_row.get("env_status");
+        if env_status != "active" {
+            return Err(CloudError::conflict(
+                "cannot create credentials for a disabled environment",
+            ));
+        }
+        let kind: String = current_row.get("kind");
+        let name: String = current_row.get("name");
+        let scopes_json: Value = current_row.get("scopes_json");
+        let scopes: Vec<String> = serde_json::from_value(scopes_json)
+            .map_err(|error| CloudError::internal(format!("scope decode failed: {error}")))?;
+        let kind = match kind.as_str() {
+            "client" | "server" => kind.as_str(),
+            _ => {
+                return Err(CloudError::internal(
+                    "stored credential kind is not supported",
+                ));
+            }
         };
-        let created = self.create_credential_sync(
+        let prefix_marker = match kind {
+            "server" => "imsk",
+            _ => "imck",
+        };
+        let tenant_segment = base64url_encode(admin.tenant_id.as_bytes());
+        let organization_segment = base64url_encode(admin.organization_id.as_bytes());
+        let new_secret_prefix = format!(
+            "{prefix_marker}_{tenant_segment}~{organization_segment}~{}",
+            random_string(12)
+        );
+        let raw_secret = format!("{new_secret_prefix}.{}", random_string(40));
+        let secret_hash = sha256_hash(raw_secret.as_bytes());
+        let new_credential_id = new_id("imcred", 24);
+        let scopes_json = serde_json::to_value(&scopes)
+            .map_err(|error| CloudError::internal(format!("scope encode failed: {error}")))?;
+        insert_credential_row(
+            &mut tx,
             admin,
             application_id,
             &environment,
-            &request,
+            &new_credential_id,
+            kind,
+            &name,
+            &new_secret_prefix,
+            &secret_hash,
+            &scopes_json,
             created_by,
+            None,
         )?;
-        self.revoke_credential_sync(
+        insert_audit(
+            &mut tx,
             admin,
             application_id,
             &environment,
+            "credential.created",
+            "iam-user",
+            created_by,
+            "credential",
+            &new_credential_id,
+        )?;
+        let revoked = tx.execute(
+            "UPDATE im_cloud_credentials \
+             SET status = 'revoked', revoked_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND credential_id = $5 AND status = 'active'",
+            &[
+                &admin.tenant_id,
+                &admin.organization_id,
+                &application_id,
+                &environment,
+                credential_id,
+            ],
+        )?;
+        if revoked == 0 {
+            return Err(CloudError::conflict(
+                "only an active credential can be rotated",
+            ));
+        }
+        insert_audit(
+            &mut tx,
+            admin,
+            application_id,
+            &environment,
+            "credential.revoked",
+            "iam-user",
+            created_by,
+            "credential",
             credential_id,
-            created_by,
         )?;
-        Ok(created)
+        let created_row = tx
+            .query_one(
+                "SELECT credential.credential_id, credential.application_id, \
+                        credential.environment, credential.kind, credential.name, \
+                        credential.secret_prefix, detail.scopes_json, credential.status, \
+                        credential.created_by, credential.created_at, credential.last_used_at, \
+                        credential.expires_at, credential.revoked_at \
+                 FROM im_cloud_credentials AS credential \
+                 INNER JOIN im_cloud_credentials_detail AS detail \
+                    ON detail.tenant_id = credential.tenant_id \
+                   AND detail.organization_id = credential.organization_id \
+                   AND detail.application_id = credential.application_id \
+                   AND detail.environment = credential.environment \
+                   AND detail.credential_id = credential.credential_id \
+                 WHERE credential.tenant_id = $1 AND credential.organization_id = $2 \
+                   AND credential.application_id = $3 AND credential.environment = $4 \
+                   AND credential.credential_id = $5",
+                &[
+                    &admin.tenant_id,
+                    &admin.organization_id,
+                    &application_id,
+                    &environment,
+                    &new_credential_id,
+                ],
+            )?;
+        let credential = credential_from_row(&created_row);
+        tx.commit()?;
+        Ok(CredentialSecretView {
+            credential,
+            secret: raw_secret,
+        })
     }
 
     // -- credential verification (server keys) ---------------------------
@@ -782,6 +912,53 @@ impl CloudService {
             scopes,
         })
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn insert_credential_row<C: GenericClient>(
+    client: &mut C,
+    admin: &AdminScope,
+    application_id: &str,
+    environment: &str,
+    credential_id: &str,
+    kind: &str,
+    name: &str,
+    secret_prefix: &str,
+    secret_hash: &str,
+    scopes_json: &Value,
+    created_by: &str,
+    expires_at: Option<DateTime<Utc>>,
+) -> Result<(), CloudError> {
+    client.execute(
+        "WITH inserted AS ( \
+         INSERT INTO im_cloud_credentials \
+         (tenant_id, organization_id, application_id, environment, credential_id, kind, name, \
+          secret_prefix, secret_hash, scopes_json, created_by, expires_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+         RETURNING tenant_id, organization_id, application_id, environment, credential_id, \
+            scopes_json, created_at) \
+         INSERT INTO im_cloud_credentials_detail \
+         (tenant_id, organization_id, application_id, environment, credential_id, \
+          scopes_json, created_at) \
+         SELECT tenant_id, organization_id, application_id, environment, credential_id, \
+            scopes_json, created_at FROM inserted \
+         WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
+        &[
+            &admin.tenant_id,
+            &admin.organization_id,
+            &application_id,
+            &environment,
+            &credential_id,
+            &kind,
+            &name,
+            &secret_prefix,
+            &secret_hash,
+            &scopes_json,
+            &created_by,
+            &expires_at,
+        ],
+    )?;
+    Ok(())
 }
 
 pub(crate) fn insert_audit<C: GenericClient>(

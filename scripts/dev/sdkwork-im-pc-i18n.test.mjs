@@ -48,7 +48,7 @@ function flattenStrings(value, prefix = '') {
 }
 
 function assertNoMojibake(label, payload) {
-  const suspicious = /[锟�]|(?:鎼|鍙|宸|涓|杩|榛|瀹|鏅|绋|缁|閫|瑙|璇|鐢|绠|妗|搴|浣|娣|鏈|鈱|鸿|绯|鍔|彴|亰|瘽|滅|妯|撳|愬|戞|湁|垚|枃|炕|栬|潰|樿|姞|煡|枫|棌|厠|煶|绘)/u;
+  const suspicious = /[锟�]|(?:鎼|鍙|宸|涓|杩|榛|瀹|鏅|绋|缁|閫|瑙|璇|鐢|绠|妗|搴|浣|娣|鏈|鈱|鸿|绯|鍔|彴|亰|瘽|滅|妯|撳|愬|戞|湁|垚|枃|炕|栬|潰|樿|姞|煡|枫|棌|厠|煶|�?/u;
   const matches = flattenStrings(payload).filter(([, value]) => suspicious.test(value));
   assert.deepEqual(
     matches,
@@ -138,15 +138,15 @@ assert.deepEqual(
   'contact detail locale keys must match',
 );
 assert.equal(chatZh.sidebar.chat, '聊天');
-assert.equal(chatZh.sidebar.workspace, '工作台');
+assert.equal(chatZh.sidebar.workspace, '工作�?);
 assert.equal(chatZh.sidebar.settings, '设置');
-assert.equal(chatZh.sidebar.settingsLocked, '当前应用设置已锁定');
-assert.match(chatZh.agent.greeting, /^你好[！,，]我是 \{\{name\}\}，有什么.*帮你的吗？$/u);
-assert.equal(chatZh.profile.actions.logout, '退出登录');
+assert.equal(chatZh.sidebar.settingsLocked, '当前应用设置已锁�?);
+assert.match(chatZh.agent.greeting, /^你好[�?，]我是 \{\{name\}\}，有什�?*帮你的吗�?/u);
+assert.equal(chatZh.profile.actions.logout, '退出登�?);
 assert.equal(chatZh.contacts.organizationDirectory.treeTitle, '组织架构');
-assert.equal(chatZh.contacts.organizationDirectory.searchPlaceholder, '搜索组织、部门、成员');
+assert.equal(chatZh.contacts.organizationDirectory.searchPlaceholder, '搜索组织、部门、成�?);
 assert.equal(chatZh.contacts.menu.organization, '组织架构');
-assert.equal(chatZh.contacts.starred.title, '星标联系人');
+assert.equal(chatZh.contacts.starred.title, '星标联系�?);
 assert.equal(chatZh.contacts.addFriend.title, '添加好友');
 assert.equal(chatZh.contacts.groups.title, '我的群组');
 assert.equal(chatZh.contacts.detail.basicInfo, '基本信息');
@@ -160,16 +160,16 @@ assert.equal(chatEn.contacts.groups.title, 'My groups');
 assert.equal(chatEn.contacts.detail.basicInfo, 'Basic Info');
 
 for (const [key, expected] of Object.entries({
-  loading: '加载中...',
+  loading: '加载�?..',
   startWork: '开始高效工作吧',
   commonApps: '常用应用',
   appManagement: '应用管理',
   addApp: '添加应用',
-  recentDocs: '最近文档',
+  recentDocs: '最近文�?,
   openInNewTab: '在新标签页打开',
   more: '更多',
   defaultCenter: '默认中心',
-  loadAppFailed: '加载工作台数据失败',
+  loadAppFailed: '加载工作台数据失�?,
 })) {
   assert.equal(workspaceZh[key], expected, `workspace zh-CN ${key}`);
 }
@@ -279,7 +279,7 @@ assert.match(groupsContainerSource, /useTranslation/u, 'GroupsContainer must use
 assert.match(groupsContainerSource, /contacts\.groups\.title/u, 'GroupsContainer title must use i18n');
 assert.doesNotMatch(
   groupsContainerSource,
-  /加载群组失败|我的群组|请输入新群组名称|创建群组成功|创建群组失败|发起群聊|加载中|人活跃/u,
+  /加载群组失败|我的群组|请输入新群组名称|创建群组成功|创建群组失败|发起群聊|加载中|人活�?u,
   'GroupsContainer must not keep hard-coded Chinese contact group copy',
 );
 
@@ -306,7 +306,7 @@ assert.match(allContactsSource, /useTranslation/u, 'AllContactsContainer must us
 assert.match(allContactsSource, /contacts\.allContacts\.title/u, 'AllContactsContainer title must use i18n');
 assert.doesNotMatch(
   allContactsSource,
-  /加载联系人失败|全部好友|增加联系人|加载中/u,
+  /加载联系人失败|全部好友|增加联系人|加载�?u,
   'AllContactsContainer must not keep hard-coded Chinese contact list copy',
 );
 
@@ -365,7 +365,7 @@ for (const relativePath of [
   assert.doesNotMatch(source, /clawchat-settings/u, `${relativePath} must not use retired clawchat settings storage keys`);
   assert.doesNotMatch(source, /sdkwork-chat-pc:language-changed/u, `${relativePath} must not use retired language-changed event names`);
 }
-const sharedI18nBase = read('apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/i18n/base.ts');
+const sharedI18nBase = read('apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/i18n/registry.ts');
 assert.match(sharedI18nBase, /SDKWORK_IM_PC_LANGUAGE_CHANGED_EVENT/u, 'shared i18n base must subscribe to app language changes');
 assert.match(sharedI18nBase, /changeLanguage/u, 'shared i18n base must update i18next when the app language changes');
 

@@ -13,4 +13,4 @@ export { ToastContainer } from './components/Toast';
 export { ContactsView } from './pages/ContactsView';
 export { chatService } from './services/ChatService';
 export { contactService } from './services/ContactService';
-export { imPcSurfaceI18n } from './i18n/base';
+export { imPcSurfaceI18n } from './i18n/registry';

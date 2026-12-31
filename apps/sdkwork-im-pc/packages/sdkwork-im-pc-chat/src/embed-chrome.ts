@@ -7,4 +7,4 @@
  */
 
 export { ToastContainer } from './components/Toast';
-export { imPcSurfaceI18n } from './i18n/base';
+export { imPcSurfaceI18n } from './i18n/registry';

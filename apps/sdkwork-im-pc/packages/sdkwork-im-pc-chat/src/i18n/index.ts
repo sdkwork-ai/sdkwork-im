@@ -10,7 +10,7 @@ import {
   createImPcI18n,
   normalizeLanguage,
   resolveInitialLanguage,
-} from './base';
+} from './registry';
 
 const zhCN = {
   ...sdkworkSubscriptionCheckoutResources['zh-CN'],

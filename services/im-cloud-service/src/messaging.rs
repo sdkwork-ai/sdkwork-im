@@ -72,6 +72,18 @@ impl CloudService {
         let app = &user.app;
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
+        // Serialize concurrent opens of the same direct pair. A row lock on the
+        // conversation cannot help before the row exists: without this
+        // transaction-scoped advisory lock two simultaneous creations both miss
+        // the lookup and one fails on the unique direct_key index instead of
+        // returning the shared conversation.
+        tx.query_one(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+            &[&format!(
+                "im_cloud_direct:{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{direct_key}",
+                app.tenant_id, app.organization_id, app.application_id, app.environment
+            )],
+        )?;
         // Validate the peer inside the same transaction/connection so the
         // direct-chat open path does not acquire a second pooled connection.
         let peer_status: Option<String> = tx
@@ -551,6 +563,9 @@ impl CloudService {
         let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
+        // Lock the conversation before reading the actor role so a concurrent
+        // transfer of ownership or role change serializes with the update.
+        lock_conversation(&mut tx, &actor.app, &conversation_id)?;
         let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         if !matches!(actor_member.role.as_str(), "owner" | "admin") {
             return Err(CloudError::forbidden(
@@ -1410,11 +1425,16 @@ impl CloudService {
 
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
+        // Lock the conversation row for the whole send. This serializes sends
+        // (and idempotent clientMsgId retries) within one conversation,
+        // prevents a message from committing after a concurrent dissolve, and
+        // matches the lock order used by membership mutations (conversation
+        // row before member/counter rows), avoiding deadlocks.
         let conversation_status: Option<String> = tx
             .query_opt(
                 "SELECT status FROM im_cloud_conversations \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
-                   AND environment = $4 AND conversation_id = $5",
+                   AND environment = $4 AND conversation_id = $5 FOR UPDATE",
                 &[
                     &app.tenant_id,
                     &app.organization_id,
@@ -1445,11 +1465,33 @@ impl CloudService {
                     ));
                 }
             } else {
-                let sender = self.get_user_sync(app, sender_user_id)?;
-                if sender.status != "active" {
-                    return Err(CloudError::forbidden(
-                        "the sender application user is not active",
-                    ));
+                // Read the sender status inside the same transaction/connection
+                // instead of checking out a second pooled connection while the
+                // send transaction is open.
+                let sender_status: Option<String> = tx
+                    .query_opt(
+                        "SELECT status FROM im_cloud_users \
+                         WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                           AND environment = $4 AND user_id = $5",
+                        &[
+                            &app.tenant_id,
+                            &app.organization_id,
+                            &app.application_id,
+                            &app.environment,
+                            &sender_user_id,
+                        ],
+                    )?
+                    .map(|row| row.get(0));
+                match sender_status.as_deref() {
+                    Some("active") => {}
+                    Some(_) => {
+                        return Err(CloudError::forbidden(
+                            "the sender application user is not active",
+                        ));
+                    }
+                    None => {
+                        return Err(CloudError::not_found("application user not found"));
+                    }
                 }
             }
         }
@@ -2167,6 +2209,7 @@ impl CloudService {
         validate_user_scope(user)?;
         let since = since.max(0);
         let limit = normalize_limit(limit, 100, 500)?;
+        let fetch_limit = limit + 1;
         let mut client = self.connection()?;
         let rows = client.query(
             "SELECT e.event_seq, e.event_type, e.conversation_id, e.message_id, \
@@ -2186,11 +2229,13 @@ impl CloudService {
                 &user.app.environment,
                 &user.user_id,
                 &since,
-                &limit,
+                &fetch_limit,
             ],
         )?;
+        let has_more = rows.len() as i64 > limit;
         let items: Vec<SyncEventView> = rows
             .iter()
+            .take(limit as usize)
             .map(|row| SyncEventView {
                 event_seq: row.get::<_, i64>("event_seq").to_string(),
                 event_type: row.get("event_type"),
@@ -2204,7 +2249,6 @@ impl CloudService {
             .last()
             .map(|event| event.event_seq.clone())
             .unwrap_or_else(|| since.to_string());
-        let has_more = items.len() as i64 >= limit;
         Ok(SyncEventPageView {
             items,
             page_info: PageInfo::cursor(has_more, Some(next_cursor)),
