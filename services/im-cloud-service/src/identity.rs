@@ -395,12 +395,18 @@ impl CloudService {
         // separate secret query before any write.
         let account_row = client
             .query_opt(
-                "SELECT user_row.status, app.token_secret \
+                "SELECT user_row.status, app.token_secret, \
+                        app.status AS app_status, environment_row.status AS env_status \
                  FROM im_cloud_users AS user_row \
                  LEFT JOIN im_cloud_applications AS app \
                    ON app.tenant_id = user_row.tenant_id \
                   AND app.organization_id = user_row.organization_id \
                   AND app.application_id = user_row.application_id \
+                 LEFT JOIN im_cloud_application_environments AS environment_row \
+                   ON environment_row.tenant_id = user_row.tenant_id \
+                  AND environment_row.organization_id = user_row.organization_id \
+                  AND environment_row.application_id = user_row.application_id \
+                  AND environment_row.environment = user_row.environment \
                  WHERE user_row.tenant_id = $1 AND user_row.organization_id = $2 \
                    AND user_row.application_id = $3 AND user_row.environment = $4 \
                    AND user_row.user_id = $5",
@@ -416,6 +422,16 @@ impl CloudService {
         let status: String = account_row.get("status");
         if status != "active" {
             return Err(CloudError::forbidden("the application user is not active"));
+        }
+        let app_status: Option<String> = account_row.get("app_status");
+        if app_status.as_deref() != Some("active") {
+            return Err(CloudError::forbidden("the application is not active"));
+        }
+        let env_status: Option<String> = account_row.get("env_status");
+        if env_status.as_deref() != Some("active") {
+            return Err(CloudError::forbidden(
+                "the application environment is not active",
+            ));
         }
         let token_secret: String = account_row
             .get::<_, Option<String>>("token_secret")

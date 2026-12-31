@@ -380,7 +380,11 @@ Executed on 2026-12-31:
     the missing `@sdkwork/mcp-app-sdk`, `sdkwork-drive-pc-file-preview`,
     `@sdkwork/comments-app-sdk`, `@sdkwork/agents-pc-agent-authoring`, and
     `@sdkwork/agents-backend-sdk` members and removed the invalid
-    `.../src/index.ts` path entry).
+    `.../src/index.ts` path entry). `agent.workflow.json` declares the added
+    `sdkwork-comments` and `sdkwork-mcp` siblings and the rendered
+    `.github/workflows/package.yml` dependency refs were synchronized with
+    `align-github-workflows.mjs`; `check-dependency-list-completeness.mjs`
+    passes.
   - `node ../sdkwork-specs/tools/check-i18n-standard.mjs --root .`: passed
     (8324 files scanned) after the chat i18n registry boundary file was renamed
     from `src/i18n/base.ts` to `src/i18n/registry.ts` and its imports/tests

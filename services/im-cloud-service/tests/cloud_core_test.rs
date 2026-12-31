@@ -2013,6 +2013,12 @@ fn application_updates_environments_and_disabled_enforcement() {
     assert!(service.verify_user_token_sync(&token.token).is_err());
     assert!(
         service
+            .issue_user_token_sync(&app, "u1", &IssueTokenRequest::default())
+            .is_err(),
+        "disabled applications must not issue new user tokens"
+    );
+    assert!(
+        service
             .create_credential_sync(
                 &admin,
                 &app_record.application_id,
@@ -2498,5 +2504,140 @@ fn concurrent_direct_open_send_and_rotation_are_serialized() {
     assert!(
         service.verify_server_key_sync(&successes[0].secret).is_ok(),
         "winning replacement key must authenticate"
+    );
+}
+
+#[test]
+fn message_reply_summary_and_recall_authorization_are_consistent() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "summaries");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "test");
+    let app = app_scope_from_credential(
+        &service
+            .verify_server_key_sync(&credential.secret)
+            .expect("verify"),
+    );
+    create_user(&service, &app, "alice");
+    create_user(&service, &app, "bob");
+    let alice = user_scope(&app, "alice");
+    let bob = user_scope(&app, "bob");
+    let direct = service
+        .create_direct_conversation_sync(&alice, "bob")
+        .expect("direct conversation");
+
+    let first = service
+        .send_message_sync(
+            &app,
+            &direct.conversation_id,
+            "user",
+            Some("alice"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "original text"})),
+                ..Default::default()
+            },
+        )
+        .expect("first message");
+    let inbox = service.list_conversations_sync(&bob, 30, None).expect("inbox");
+    assert_eq!(
+        inbox.items[0].last_message_summary.as_deref(),
+        Some("original text")
+    );
+
+    // A reply must resolve to a message in the same scoped conversation.
+    assert!(
+        service
+            .send_message_sync(
+                &app,
+                &direct.conversation_id,
+                "user",
+                Some("bob"),
+                &SendMessageRequest {
+                    message_type: "text".to_owned(),
+                    payload: Some(json!({"text": "dangling reply"})),
+                    reply_to_message_id: Some("imm_missing_message".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err(),
+        "replyToMessageId must reference an existing message in the conversation"
+    );
+    let reply = service
+        .send_message_sync(
+            &app,
+            &direct.conversation_id,
+            "user",
+            Some("bob"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "reply text"})),
+                reply_to_message_id: Some(first.message_id.clone()),
+                ..Default::default()
+            },
+        )
+        .expect("valid reply");
+    assert_eq!(reply.reply_to_message_id.as_deref(), Some(first.message_id.as_str()));
+
+    // Editing the latest message refreshes the inbox preview.
+    service
+        .edit_message_sync(
+            &bob,
+            &direct.conversation_id,
+            &reply.message_id,
+            &im_cloud_service::EditMessageRequest {
+                message_type: Some("text".to_owned()),
+                payload: Some(json!({"text": "edited reply"})),
+            },
+        )
+        .expect("edit reply");
+    let inbox = service.list_conversations_sync(&alice, 30, None).expect("inbox");
+    assert_eq!(
+        inbox.items[0].last_message_summary.as_deref(),
+        Some("edited reply")
+    );
+
+    // Recalling the latest message clears the inbox preview payload.
+    service
+        .recall_message_sync(&bob, &direct.conversation_id, &reply.message_id)
+        .expect("recall latest");
+    let inbox = service.list_conversations_sync(&alice, 30, None).expect("inbox");
+    assert_eq!(inbox.items[0].last_message_summary, None);
+
+    // A non-sender member must not receive a success response for an already
+    // recalled message.
+    assert!(
+        service
+            .recall_message_sync(&alice, &direct.conversation_id, &reply.message_id)
+            .is_err(),
+        "unrelated members cannot recall an already recalled message"
+    );
+
+    // Recalling an older message keeps the newer inbox preview intact.
+    let later = service
+        .send_message_sync(
+            &app,
+            &direct.conversation_id,
+            "user",
+            Some("bob"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "newest text"})),
+                ..Default::default()
+            },
+        )
+        .expect("newest message");
+    service
+        .recall_message_sync(&alice, &direct.conversation_id, &first.message_id)
+        .expect("recall older message");
+    let inbox = service.list_conversations_sync(&alice, 30, None).expect("inbox");
+    assert_eq!(
+        inbox.items[0].last_message_summary.as_deref(),
+        Some("newest text")
+    );
+    assert_eq!(
+        inbox.items[0].last_message_id.as_deref(),
+        Some(later.message_id.as_str())
     );
 }

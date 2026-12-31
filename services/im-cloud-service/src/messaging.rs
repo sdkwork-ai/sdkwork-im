@@ -842,7 +842,7 @@ impl CloudService {
                  ON CONFLICT (tenant_id, organization_id, application_id, environment, \
                               conversation_id, user_id) \
                  DO UPDATE SET state = 'joined', role = 'member', invited_by = EXCLUDED.invited_by, \
-                     joined_at = NOW(), updated_at = NOW()",
+                     muted_until = NULL, joined_at = NOW(), updated_at = NOW()",
                 &[
                     &actor.app.tenant_id,
                     &actor.app.organization_id,
@@ -1279,7 +1279,6 @@ impl CloudService {
                 ],
             )?;
         let view = member_from_row(&row);
-        let _ = target;
         let mut recipients = vec![target_user_id.clone()];
         if actor.user_id != target_user_id {
             recipients.push(actor.user_id.clone());
@@ -1453,6 +1452,31 @@ impl CloudService {
             }
             None => return Err(CloudError::not_found("conversation not found")),
         }
+        if let Some(reply_to_id) = &reply_to {
+            // A reply must reference an existing message in the same scoped
+            // conversation; otherwise the history exposes a dangling
+            // replyToMessageId that no client can resolve.
+            let reply_exists = tx
+                .query_opt(
+                    "SELECT 1 FROM im_cloud_messages \
+                     WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                       AND environment = $4 AND conversation_id = $5 AND message_id = $6",
+                    &[
+                        &app.tenant_id,
+                        &app.organization_id,
+                        &app.application_id,
+                        &app.environment,
+                        &conversation_id,
+                        reply_to_id,
+                    ],
+                )?
+                .is_some();
+            if !reply_exists {
+                return Err(CloudError::bad_request(
+                    "replyToMessageId must reference a message in this conversation",
+                ));
+            }
+        }
         if let Some(sender_user_id) = &sender_user_id {
             if require_membership {
                 let member =
@@ -1546,12 +1570,7 @@ impl CloudService {
             )?
             .get(0);
         let message_id = new_id("imm", 24);
-        let summary = payload
-            .get("text")
-            .and_then(Value::as_str)
-            .map(|text| text.chars().take(120).collect::<String>())
-            .filter(|text| !text.is_empty())
-            .unwrap_or_else(|| message_type.clone());
+        let summary = message_summary(&payload, &message_type);
         // Insert the message, dual-write its payload detail row, update the
         // conversation summary, and return the inserted view in one statement.
         let row = tx.query_one(
@@ -1989,6 +2008,24 @@ impl CloudService {
             .ok_or_else(|| {
                 CloudError::conflict("the message changed before it could be edited")
             })?;
+        let edited_summary = message_summary(&payload, &message.message_type);
+        // Keep the inbox preview consistent when the edited message is the
+        // conversation's latest message.
+        tx.execute(
+            "UPDATE im_cloud_conversations \
+             SET last_message_summary = $6, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND last_message_id = $7",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &edited_summary,
+                &message_id,
+            ],
+        )?;
         append_conversation_event(
             &mut tx,
             &actor.app,
@@ -2038,18 +2075,21 @@ impl CloudService {
             )?
             .ok_or_else(|| CloudError::not_found("message not found"))?;
         let message = message_from_row(&row);
+        let is_admin = matches!(actor_member.role.as_str(), "owner" | "admin");
+        let is_sender = message.sender_kind == "user" && message.sender_user_id == actor.user_id;
+        // Authorize before the idempotent-recall early return so an unrelated
+        // member cannot receive a success response for an already recalled
+        // message they are not allowed to recall.
+        if !is_admin && !is_sender {
+            return Err(CloudError::forbidden(
+                "only the sender or a group administrator can recall this message",
+            ));
+        }
         if message.status == "recalled" {
             tx.commit()?;
             return Ok(message);
         }
-        let is_admin = matches!(actor_member.role.as_str(), "owner" | "admin");
-        let is_sender = message.sender_kind == "user" && message.sender_user_id == actor.user_id;
         if !is_admin {
-            if !is_sender {
-                return Err(CloudError::forbidden(
-                    "only the sender or a group administrator can recall this message",
-                ));
-            }
             let created_at: DateTime<Utc> = row.get("created_at");
             if created_at + Duration::seconds(MESSAGE_RECALL_WINDOW_SECONDS) < Utc::now() {
                 return Err(CloudError::forbidden(
@@ -2079,6 +2119,22 @@ impl CloudService {
             .ok_or_else(|| {
                 CloudError::conflict("the message changed before it could be recalled")
             })?;
+        // Recalled payload must not survive in any conversation view: clear
+        // the inbox preview when the recalled message was the latest one.
+        tx.execute(
+            "UPDATE im_cloud_conversations \
+             SET last_message_summary = NULL, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND last_message_id = $6",
+            &[
+                &actor.app.tenant_id,
+                &actor.app.organization_id,
+                &actor.app.application_id,
+                &actor.app.environment,
+                &conversation_id,
+                &message_id,
+            ],
+        )?;
         append_conversation_event(
             &mut tx,
             &actor.app,
@@ -2274,6 +2330,15 @@ impl CloudService {
 // ---------------------------------------------------------------------------
 // Row mapping and shared helpers
 // ---------------------------------------------------------------------------
+
+fn message_summary(payload: &Value, message_type: &str) -> String {
+    payload
+        .get("text")
+        .and_then(Value::as_str)
+        .map(|text| text.chars().take(120).collect::<String>())
+        .filter(|text| !text.is_empty())
+        .unwrap_or_else(|| message_type.to_owned())
+}
 
 fn message_from_row(row: &postgres::Row) -> MessageView {
     let status: String = row.get("status");
