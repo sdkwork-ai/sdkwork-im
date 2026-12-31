@@ -221,6 +221,22 @@ fn application_lifecycle_environments_and_credentials_are_scoped() {
     assert!(client_credential.secret.starts_with("imck_"));
     assert!(service.verify_server_key_sync(&client_credential.secret).is_err());
     assert!(service.verify_server_key_sync("imsk_wrong.secret").is_err());
+    assert!(
+        service
+            .create_credential_sync(
+                &admin,
+                &app.application_id,
+                "development",
+                &CreateCredentialRequest {
+                    kind: "server".to_owned(),
+                    scopes: Some(vec!["im.server".to_owned(); 65]),
+                    ..Default::default()
+                },
+                "tester",
+            )
+            .is_err(),
+        "credential scope list must stay bounded"
+    );
 
     // Rotation activates a new key and revokes the old key.
     let rotated = service
@@ -830,6 +846,44 @@ fn user_updates_validation_and_list_cursor() {
         .expect("page two");
     assert_eq!(page_two.items.len(), 1);
     assert_eq!(page_two.items[0].user_id, "u3");
+
+    // Platform linkage ids are trimmed and bounded; control characters are
+    // rejected before storage.
+    let linked = service
+        .create_user_sync(
+            &app,
+            &CreateUserRequest {
+                user_id: "linked".to_owned(),
+                platform_user_id: Some("  crm-user-42  ".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("linked user");
+    assert_eq!(linked.platform_user_id.as_deref(), Some("crm-user-42"));
+    assert!(
+        service
+            .create_user_sync(
+                &app,
+                &CreateUserRequest {
+                    user_id: "bad-platform-length".to_owned(),
+                    platform_user_id: Some("x".repeat(129)),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        service
+            .create_user_sync(
+                &app,
+                &CreateUserRequest {
+                    user_id: "bad-platform-control".to_owned(),
+                    platform_user_id: Some("bad\nlink".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
 
     let updated = service
         .update_user_sync(

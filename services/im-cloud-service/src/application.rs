@@ -410,6 +410,11 @@ impl CloudService {
                 _ => vec!["im.client".to_owned()],
             },
         };
+        if scopes.len() > 64 {
+            return Err(CloudError::bad_request(
+                "at most 64 credential scopes are allowed",
+            ));
+        }
         for scope in &scopes {
             normalize_token(scope, 64, "credential scope")?;
         }

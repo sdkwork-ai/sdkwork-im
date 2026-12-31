@@ -59,6 +59,8 @@ impl CloudService {
         let custom_fields = normalize_object(request.custom_fields.clone(), "custom fields")?;
         let tags = normalize_tags(request.tags.clone())?;
         let tags_json = serde_json::json!(tags);
+        let platform_user_id =
+            normalize_optional_text(request.platform_user_id.as_deref(), 128, "platform user id")?;
 
         let mut client = self.connection()?;
         client.execute(
@@ -87,7 +89,7 @@ impl CloudService {
                 &profile,
                 &custom_fields,
                 &tags_json,
-                &request.platform_user_id,
+                &platform_user_id,
             ],
         )
         .map_err(|error| map_user_insert_error(error, &user_id))?;

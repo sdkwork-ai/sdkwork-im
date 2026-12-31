@@ -73,10 +73,40 @@ Findings that were fixed in this pass:
   returns the message view in one data-modifying CTE instead of separate
   statements plus a post-commit re-read.
 
+`services/im-cloud-service/src/messaging.rs` (2026-12-31 regression pass):
+
+- `send_message_inner_sync` now locks the conversation row (`FOR UPDATE`) for
+  the whole send transaction. This serializes concurrent sends and same
+  `clientMsgId` retries within one conversation (the unique
+  `uk_im_cloud_messages_client` index can no longer turn an idempotent retry
+  into a conflict), prevents a message from committing after a concurrent
+  dissolve, and follows the same conversation-row-first lock order as
+  membership mutations to avoid deadlocks. The server-side sender status is
+  also read inside the same transaction/connection instead of checking out a
+  second pooled connection through `get_user_sync`.
+- `create_direct_conversation_sync` acquires a transaction-scoped advisory lock
+  keyed by the scoped direct pair before looking up or inserting, so two
+  simultaneous opens of the same direct chat converge on one conversation
+  instead of one failing on the unique `direct_key` index.
+- `update_conversation_sync` locks the conversation row before reading the
+  actor's membership/role, matching ownership transfer, dissolve, and member
+  mutation locking so concurrent role changes serialize with metadata updates.
+- `list_sync_events_sync` fetches `limit + 1` rows to report
+  `pageInfo.hasMore` accurately instead of treating a page that is exactly
+  full as having another page.
+
 `services/im-cloud-service/src/application.rs`:
 
 - `list_applications_sync` loads all environments for the page in one query and
   groups them by application id.
+- `rotate_credential_sync` is now a single transaction that locks the active
+  credential row (`FOR UPDATE`), verifies the application and environment are
+  active, inserts the replacement credential plus detail row, writes both
+  creation/revocation audit records, and revokes the old credential atomically.
+  Concurrent rotations of one credential serialize so exactly one replacement
+  is created and no orphan active secret can survive a failed second step.
+  Credential insert SQL is shared with `create_credential_sync` through an
+  internal helper.
 
 Statement complexity per request:
 
@@ -284,6 +314,9 @@ Executed on 2026-12-29:
   mutations (`add/remove/update member`, `leave`, `dissolve`, `transfer
   ownership`) lock the conversation row first so concurrent ownership, limit,
   role, and dissolve checks serialize against the same authoritative state.
+  User `platformUserId` linkage is trimmed and bounded to 128 characters without
+  control characters; credential scope lists are capped at 64 entries before
+  storage.
 - TypeScript SDK: `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
   (3 passed) verifies IAM/cloud credential mode separation, `imsk_` server-key
   user update/token issuance headers and routes, `imut.` dual-header client
@@ -315,6 +348,57 @@ Executed on 2026-12-29:
 - `node scripts/dev/sdkwork-im-database-framework-standard.test.mjs`: passed.
 - `node ../sdkwork-specs/tools/check-tenant-isolation-sql.mjs --root .`: passed
   (`tenant isolation SQL standard ok (1 root(s) scanned)`).
+
+### 2026-12-31 regression pass
+
+Executed on 2026-12-31:
+
+- `cargo test -p im-cloud-service --test cloud_core_test` (offline, PostgreSQL
+  `sdkwork_ai_dev` profile, existing compiled target): 13 passed, 0 failed. The
+  new `concurrent_direct_open_send_and_rotation_are_serialized` test runs four
+  concurrent direct-conversation opens for one pair and asserts one
+  conversation id, four concurrent same-`clientMsgId` sends and asserts one
+  message id/sequence, one history row, and one `message_accepted` usage unit,
+  and four concurrent credential rotations and asserts exactly one success,
+  exactly one active credential, revoked old key, and working replacement key.
+- Commercial delivery gates repaired and re-run:
+  - `node scripts/dev/sdkwork-im-database-naming-standard.test.mjs`: passed.
+    The table-registry derivation now replays `CREATE TABLE` / `DROP TABLE`
+    lifecycle in baseline-plus-migration order, so tables retired by migration
+    `0080` are not expected in the live registry, and the canonical table set is
+    compared against live tables only.
+  - `node scripts/dev/sdkwork-im-commercial-deployment-contract.test.mjs`:
+    passed. The no-app/module-prefixed database alias assertion now excludes the
+    canonical OEM binding field `SDKWORK_OEM_DATABASE_PROFILE_REF` (rendered
+    from `oem.json.databaseProfileRef`) while still forbidding non-canonical
+    `SDKWORK_<APP>_DATABASE_*` aliases.
+  - `pnpm install --lockfile-only --ignore-scripts` and
+    `pnpm install --frozen-lockfile --lockfile-only --ignore-scripts`: passed
+    after `pnpm-workspace.yaml` was synchronized with the workspace registry,
+    the non-standard `link:` override for `@sdkwork/drive-pc-drive` was
+    removed, and the workspace registry consumer overlay was repaired (added
+    the missing `@sdkwork/mcp-app-sdk`, `sdkwork-drive-pc-file-preview`,
+    `@sdkwork/comments-app-sdk`, `@sdkwork/agents-pc-agent-authoring`, and
+    `@sdkwork/agents-backend-sdk` members and removed the invalid
+    `.../src/index.ts` path entry).
+  - `node ../sdkwork-specs/tools/check-i18n-standard.mjs --root .`: passed
+    (8324 files scanned) after the chat i18n registry boundary file was renamed
+    from `src/i18n/base.ts` to `src/i18n/registry.ts` and its imports/tests
+    updated.
+  - `node scripts/dev/sdkwork-im-pc-i18n.test.mjs`: passed.
+  - `node scripts/dev/sdkwork-im-database-framework-standard.test.mjs`,
+    `node scripts/dev/sdkwork-im-cloud-runtime-env-contract.test.mjs`,
+    `node scripts/dev/sdkwork-im-deployment-security-posture.test.mjs`,
+    `node scripts/dev/sdkwork-im-production-security-standard.test.mjs`,
+    `node --test sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs`
+    (3 passed), `node sdks/test/cloud-sdk-parity.test.mjs` (9 languages), and
+    `node ../sdkwork-specs/tools/check-pagination.mjs --workspace .`: passed.
+  - `check-api-operation-patterns.mjs --workspace .`,
+    `check-api-response-envelope.mjs --workspace .`,
+    `check-tenant-isolation-sql.mjs --root .`,
+    `check-rust-crate-naming-standard.mjs --root .` (0 errors),
+    `check-rust-manifest-standard.mjs --root .` (0 errors), and
+    `check-workspace-member-protocol.mjs --root .`: passed.
 
 ## 7. Follow-Up Roadmap (Not Required For This Change)
 
