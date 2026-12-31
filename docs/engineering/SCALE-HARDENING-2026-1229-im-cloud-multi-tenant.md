@@ -94,6 +94,17 @@ Findings that were fixed in this pass:
 - `list_sync_events_sync` fetches `limit + 1` rows to report
   `pageInfo.hasMore` accurately instead of treating a page that is exactly
   full as having another page.
+- Message integrity and privacy: `send_message_inner_sync` validates
+  `replyToMessageId` against the same scoped conversation; editing the latest
+  message refreshes `last_message_summary`; recalling the latest message
+  clears `last_message_summary` so recalled text never survives in inbox
+  previews; `recall_message_sync` authorizes the actor before the idempotent
+  already-recalled early return (an unrelated member no longer receives a
+  success response); re-adding a previously removed/left member clears a
+  stale `muted_until` (membership re-join starts fresh).
+- `issue_user_token_sync` resolves user, application, and environment status in
+  the same scoped lookup and fails closed when the application or environment
+  is disabled, matching `verify_server_key_sync` and `verify_user_token_sync`.
 
 `services/im-cloud-service/src/application.rs`:
 
@@ -353,14 +364,21 @@ Executed on 2026-12-29:
 
 Executed on 2026-12-31:
 
-- `cargo test -p im-cloud-service --test cloud_core_test` (offline, PostgreSQL
-  `sdkwork_ai_dev` profile, existing compiled target): 13 passed, 0 failed. The
-  new `concurrent_direct_open_send_and_rotation_are_serialized` test runs four
+- `cargo test -p im-cloud-service --offline` (offline, PostgreSQL
+  `sdkwork_ai_dev` profile): 14 integration tests passed, 0 failed, plus the
+  library unit tests. The
+  `concurrent_direct_open_send_and_rotation_are_serialized` test runs four
   concurrent direct-conversation opens for one pair and asserts one
   conversation id, four concurrent same-`clientMsgId` sends and asserts one
   message id/sequence, one history row, and one `message_accepted` usage unit,
   and four concurrent credential rotations and asserts exactly one success,
   exactly one active credential, revoked old key, and working replacement key.
+  The new `message_reply_summary_and_recall_authorization_are_consistent` test
+  covers dangling reply rejection, valid reply linkage, inbox summary update on
+  edit, summary clearing on recall of the latest message, older-message recall
+  keeping the newer preview, and forbidden recall by an unrelated member of an
+  already recalled message; the disabled-application lifecycle test now also
+  asserts token issuance fails closed while the application is disabled.
 - Commercial delivery gates repaired and re-run:
   - `node scripts/dev/sdkwork-im-database-naming-standard.test.mjs`: passed.
     The table-registry derivation now replays `CREATE TABLE` / `DROP TABLE`
