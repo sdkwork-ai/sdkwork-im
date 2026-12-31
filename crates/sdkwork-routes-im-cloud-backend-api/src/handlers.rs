@@ -425,10 +425,11 @@ async fn create_user(
         let Path((application_id, environment)) = path.map_err(|_| invalid_path())?;
         let axum::Json(request) = payload.map_err(|_| invalid_body())?;
         let scope = app_scope(&admin, &application_id, &environment)?;
+        let actor = auth.user_id.clone();
         let service = service.clone();
         let user = spawn_cloud(move || {
             service.get_application_sync(&admin, &application_id)?;
-            service.create_user_sync(&scope, &request)
+            service.create_user_with_actor_sync(&scope, &request, "iam-user", &actor)
         })
         .await?;
         Ok(user)
@@ -471,10 +472,11 @@ async fn update_user(
         let Path((application_id, environment, user_id)) = path.map_err(|_| invalid_path())?;
         let axum::Json(request) = payload.map_err(|_| invalid_body())?;
         let scope = app_scope(&admin, &application_id, &environment)?;
+        let actor = auth.user_id.clone();
         let service = service.clone();
         let user = spawn_cloud(move || {
             service.get_application_sync(&admin, &application_id)?;
-            service.update_user_sync(&scope, &user_id, &request)
+            service.update_user_with_actor_sync(&scope, &user_id, &request, "iam-user", &actor)
         })
         .await?;
         Ok(user)

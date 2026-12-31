@@ -10,7 +10,7 @@ use chrono::{Duration, Utc};
 use serde_json::{Value, json};
 
 use crate::application::{
-    normalize_limit, normalize_name, normalize_object, normalize_optional_text,
+    insert_audit, normalize_limit, normalize_name, normalize_object, normalize_optional_text,
 };
 use crate::db::{
     CloudService, decode_id_cursor, encode_cursor, new_id, validate_app_scope,
@@ -47,6 +47,23 @@ impl CloudService {
         app: &AppScope,
         request: &CreateUserRequest,
     ) -> Result<AppUserView, CloudError> {
+        self.create_user_with_actor_sync(
+            app,
+            request,
+            "application",
+            app.application_id.as_str(),
+        )
+    }
+
+    /// Creates an application user and records a scoped audit event with the
+    /// caller-supplied actor identity.
+    pub fn create_user_with_actor_sync(
+        &self,
+        app: &AppScope,
+        request: &CreateUserRequest,
+        actor_kind: &str,
+        actor_id: &str,
+    ) -> Result<AppUserView, CloudError> {
         validate_app_scope(app)?;
         let user_id = normalize_user_id(&request.user_id)?;
         let nickname = match request.nickname.as_deref() {
@@ -63,7 +80,8 @@ impl CloudService {
             normalize_optional_text(request.platform_user_id.as_deref(), 128, "platform user id")?;
 
         let mut client = self.connection()?;
-        client.execute(
+        let mut tx = client.transaction()?;
+        tx.execute(
             "WITH inserted AS ( \
              INSERT INTO im_cloud_users \
              (tenant_id, organization_id, application_id, environment, user_id, nickname, \
@@ -93,6 +111,18 @@ impl CloudService {
             ],
         )
         .map_err(|error| map_user_insert_error(error, &user_id))?;
+        insert_audit(
+            &mut tx,
+            &app.admin(),
+            &app.application_id,
+            &app.environment,
+            "user.created",
+            actor_kind,
+            actor_id,
+            "user",
+            &user_id,
+        )?;
+        tx.commit()?;
         self.get_user_sync(app, &user_id)
     }
 
@@ -245,6 +275,25 @@ impl CloudService {
         user_id: &str,
         request: &UpdateUserRequest,
     ) -> Result<AppUserView, CloudError> {
+        self.update_user_with_actor_sync(
+            app,
+            user_id,
+            request,
+            "application",
+            app.application_id.as_str(),
+        )
+    }
+
+    /// Updates an application user profile/status and records a scoped audit
+    /// event with the caller-supplied actor identity.
+    pub fn update_user_with_actor_sync(
+        &self,
+        app: &AppScope,
+        user_id: &str,
+        request: &UpdateUserRequest,
+        actor_kind: &str,
+        actor_id: &str,
+    ) -> Result<AppUserView, CloudError> {
         validate_app_scope(app)?;
         let user_id = normalize_user_id(user_id)?;
         let mut client = self.connection()?;
@@ -375,6 +424,17 @@ impl CloudService {
             None,
             &json!({"userId": user_id}),
         )?;
+        insert_audit(
+            &mut tx,
+            &app.admin(),
+            &app.application_id,
+            &app.environment,
+            "user.updated",
+            actor_kind,
+            actor_id,
+            "user",
+            &user_id,
+        )?;
         tx.commit()?;
         self.get_user_sync(app, &user_id)
     }
@@ -386,6 +446,25 @@ impl CloudService {
         app: &AppScope,
         user_id: &str,
         request: &IssueTokenRequest,
+    ) -> Result<TokenView, CloudError> {
+        self.issue_user_token_with_actor_sync(
+            app,
+            user_id,
+            request,
+            "application",
+            app.application_id.as_str(),
+        )
+    }
+
+    /// Issues a device-bound application user token and records a scoped audit
+    /// event with the caller-supplied actor identity.
+    pub fn issue_user_token_with_actor_sync(
+        &self,
+        app: &AppScope,
+        user_id: &str,
+        request: &IssueTokenRequest,
+        actor_kind: &str,
+        actor_id: &str,
     ) -> Result<TokenView, CloudError> {
         validate_app_scope(app)?;
         let user_id = normalize_user_id(user_id)?;
@@ -523,6 +602,17 @@ impl CloudService {
                 &session_id,
                 &expires_at,
             ],
+        )?;
+        insert_audit(
+            &mut tx,
+            &app.admin(),
+            &app.application_id,
+            &app.environment,
+            "user.token_issued",
+            actor_kind,
+            actor_id,
+            "user",
+            &user_id,
         )?;
         tx.commit()?;
 
@@ -669,6 +759,17 @@ impl CloudService {
     }
 
     pub fn revoke_device_sync(&self, user: &UserScope, device_id: &str) -> Result<(), CloudError> {
+        self.revoke_device_with_actor_sync(user, device_id, "user", user.user_id.as_str())
+    }
+
+    /// Revokes a device and its sessions, recording the actor on the audit log.
+    pub fn revoke_device_with_actor_sync(
+        &self,
+        user: &UserScope,
+        device_id: &str,
+        actor_kind: &str,
+        actor_id: &str,
+    ) -> Result<(), CloudError> {
         validate_user_scope(user)?;
         let device_id = normalize_user_id(device_id)?;
         let mut client = self.connection()?;
@@ -703,6 +804,17 @@ impl CloudService {
                 &device_id,
             ],
         )?;
+        insert_audit(
+            &mut tx,
+            &user.app.admin(),
+            &user.app.application_id,
+            &user.app.environment,
+            "device.revoked",
+            actor_kind,
+            actor_id,
+            "device",
+            &device_id,
+        )?;
         tx.commit()?;
         Ok(())
     }
@@ -712,10 +824,22 @@ impl CloudService {
         user: &UserScope,
         session_id: &str,
     ) -> Result<(), CloudError> {
+        self.revoke_session_with_actor_sync(user, session_id, "user", user.user_id.as_str())
+    }
+
+    /// Revokes a user session, recording the actor on the audit log.
+    pub fn revoke_session_with_actor_sync(
+        &self,
+        user: &UserScope,
+        session_id: &str,
+        actor_kind: &str,
+        actor_id: &str,
+    ) -> Result<(), CloudError> {
         validate_user_scope(user)?;
         let session_id = normalize_user_id(session_id)?;
         let mut client = self.connection()?;
-        let updated = client.execute(
+        let mut tx = client.transaction()?;
+        let updated = tx.execute(
             "UPDATE im_cloud_user_sessions SET revoked_at = NOW() \
              WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
                AND environment = $4 AND user_id = $5 AND session_id = $6 AND revoked_at IS NULL",
@@ -731,6 +855,18 @@ impl CloudService {
         if updated == 0 {
             return Err(CloudError::not_found("session not found"));
         }
+        insert_audit(
+            &mut tx,
+            &user.app.admin(),
+            &user.app.application_id,
+            &user.app.environment,
+            "session.revoked",
+            actor_kind,
+            actor_id,
+            "session",
+            &session_id,
+        )?;
+        tx.commit()?;
         Ok(())
     }
 }

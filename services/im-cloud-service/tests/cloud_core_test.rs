@@ -2641,3 +2641,103 @@ fn message_reply_summary_and_recall_authorization_are_consistent() {
         Some(later.message_id.as_str())
     );
 }
+
+#[test]
+fn user_management_events_write_scoped_audit_records() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app_record = create_app(&service, &admin, "audited");
+    let credential = create_server_key(&service, &admin, &app_record.application_id, "test");
+    let app = app_scope_from_credential(
+        &service
+            .verify_server_key_sync(&credential.secret)
+            .expect("verify"),
+    );
+
+    service
+        .create_user_with_actor_sync(
+            &app,
+            &CreateUserRequest {
+                user_id: "audited-user".to_owned(),
+                ..Default::default()
+            },
+            "api-key",
+            "imcred_actor_create",
+        )
+        .expect("audited create");
+    service
+        .update_user_with_actor_sync(
+            &app,
+            "audited-user",
+            &UpdateUserRequest {
+                nickname: Some("Audited".to_owned()),
+                ..Default::default()
+            },
+            "iam-user",
+            "console-actor",
+        )
+        .expect("audited update");
+    let token = service
+        .issue_user_token_with_actor_sync(
+            &app,
+            "audited-user",
+            &IssueTokenRequest {
+                device_id: Some("audited-device".to_owned()),
+                ..Default::default()
+            },
+            "api-key",
+            "imcred_actor_token",
+        )
+        .expect("audited token");
+    let user = user_scope(&app, "audited-user");
+    service
+        .revoke_session_with_actor_sync(
+            &user,
+            &token.session_id,
+            "user",
+            "audited-user",
+        )
+        .expect("audited session revoke");
+    service
+        .revoke_device_with_actor_sync(&user, "audited-device", "user", "audited-user")
+        .expect("audited device revoke");
+
+    let mut client = postgres::Client::connect(&database_url(), postgres::NoTls)
+        .expect("audit query database connection");
+    let rows = client
+        .query(
+            "SELECT action, actor_kind, actor_id, target_type, target_id              FROM im_cloud_audit_records              WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3                AND environment = $4                AND (target_id = $5 OR target_id = $6 OR target_id = $7)              ORDER BY action ASC",
+            &[
+                &tenant,
+                &"0",
+                &app_record.application_id,
+                &"test",
+                &"audited-user",
+                &token.session_id,
+                &"audited-device",
+            ],
+        )
+        .expect("audit rows");
+    let find = |action: &str| {
+        rows.iter()
+            .find(|row| row.get::<_, String>("action") == action)
+            .unwrap_or_else(|| panic!("missing audit action {action}"))
+    };
+    let created = find("user.created");
+    assert_eq!(created.get::<_, String>("actor_kind"), "api-key");
+    assert_eq!(created.get::<_, String>("actor_id"), "imcred_actor_create");
+    assert_eq!(created.get::<_, String>("target_type"), "user");
+    assert_eq!(created.get::<_, String>("target_id"), "audited-user");
+    let updated = find("user.updated");
+    assert_eq!(updated.get::<_, String>("actor_kind"), "iam-user");
+    assert_eq!(updated.get::<_, String>("actor_id"), "console-actor");
+    let issued = find("user.token_issued");
+    assert_eq!(issued.get::<_, String>("actor_id"), "imcred_actor_token");
+    let device_revoked = find("device.revoked");
+    assert_eq!(device_revoked.get::<_, String>("target_type"), "device");
+    assert_eq!(device_revoked.get::<_, String>("target_id"), "audited-device");
+    let session_revoked = find("session.revoked");
+    assert_eq!(session_revoked.get::<_, String>("target_type"), "session");
+    assert_eq!(session_revoked.get::<_, String>("target_id"), token.session_id);
+}

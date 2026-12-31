@@ -314,9 +314,13 @@ async fn create_user(
 ) -> Response {
     let result: Result<AppUserView, CloudError> = async {
         let scope = server_scope(&ctx)?;
+        let actor_id = principal(&ctx)?.user_id().to_owned();
         let axum::Json(request) = payload.map_err(|_| invalid_body())?;
         let service = service.clone();
-        let user = spawn_cloud(move || service.create_user_sync(&scope, &request)).await?;
+        let user = spawn_cloud(move || {
+            service.create_user_with_actor_sync(&scope, &request, "api-key", &actor_id)
+        })
+        .await?;
         Ok(user)
     }
     .await;
@@ -347,11 +351,14 @@ async fn update_user(
 ) -> Response {
     let result: Result<AppUserView, CloudError> = async {
         let scope = server_scope(&ctx)?;
+        let actor_id = principal(&ctx)?.user_id().to_owned();
         let Path(user_id) = path.map_err(|_| invalid_path())?;
         let axum::Json(request) = payload.map_err(|_| invalid_body())?;
         let service = service.clone();
-        let user =
-            spawn_cloud(move || service.update_user_sync(&scope, &user_id, &request)).await?;
+        let user = spawn_cloud(move || {
+            service.update_user_with_actor_sync(&scope, &user_id, &request, "api-key", &actor_id)
+        })
+        .await?;
         Ok(user)
     }
     .await;
@@ -366,11 +373,16 @@ async fn issue_user_token(
 ) -> Response {
     let result: Result<TokenView, CloudError> = async {
         let scope = server_scope(&ctx)?;
+        let actor_id = principal(&ctx)?.user_id().to_owned();
         let Path(user_id) = path.map_err(|_| invalid_path())?;
         let axum::Json(request) = payload.map_err(|_| invalid_body())?;
         let service = service.clone();
-        let token =
-            spawn_cloud(move || service.issue_user_token_sync(&scope, &user_id, &request)).await?;
+        let token = spawn_cloud(move || {
+            service.issue_user_token_with_actor_sync(
+                &scope, &user_id, &request, "api-key", &actor_id,
+            )
+        })
+        .await?;
         Ok(token)
     }
     .await;
