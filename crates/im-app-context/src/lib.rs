@@ -723,6 +723,10 @@ where
         .unwrap_or_else(|| "sdkwork-im".to_owned());
 
     let auth_token = encode_local_jwt_claims(json!({
+        // The framework's dual-token admission requires an exact credential
+        // type per channel (`auth` for the Authorization pair member, `access`
+        // for the Access-Token member).
+        "token_type": "auth",
         "tenant_id": context.tenant_id,
         "organization_id": organization_id,
         "login_scope": login_scope,
@@ -733,6 +737,7 @@ where
         "subject_type": context.actor_kind,
     }));
     let access_token = encode_local_jwt_claims(json!({
+        "token_type": "access",
         "tenant_id": context.tenant_id,
         "organization_id": organization_id,
         "login_scope": login_scope,

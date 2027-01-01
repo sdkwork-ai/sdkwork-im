@@ -8,7 +8,11 @@ use im_app_context::DualTokenRequestBuilderExt;
 pub fn ensure_control_plane_test_env() {
     #[allow(unsafe_code)]
     unsafe {
+        // Local dual-token fixtures are unsigned `alg=none` bearer forms:
+        // a dev/test posture plus the explicit opt-in are both required.
+        std::env::set_var("SDKWORK_IM_ENVIRONMENT", "test");
         std::env::set_var("SDKWORK_IM_APP_CONTEXT_REQUIRE_SIGNATURE", "false");
+        std::env::set_var("SDKWORK_IM_ALLOW_UNSIGNED_TOKENS", "true");
     }
 }
 

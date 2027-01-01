@@ -175,3 +175,6 @@ temp/
 !.env.cloud.staging
 !.env.cloud.demo
 !.env.cloud.production
+
+# Generated during SDK validation; keep package-lock.json only.
+sdks/**/generated/server-openapi/pnpm-lock.yaml

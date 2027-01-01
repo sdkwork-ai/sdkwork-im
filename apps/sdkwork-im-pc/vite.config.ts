@@ -191,10 +191,11 @@ const authPcReactEntry = path.resolve(
   repoRoot,
   '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src/index.ts',
 );
-const authRuntimePcReactEntry = path.resolve(
+const authRuntimePcReactSourceRoot = path.resolve(
   repoRoot,
-  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src/index.ts',
+  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src',
 );
+const authRuntimePcReactEntry = path.resolve(authRuntimePcReactSourceRoot, 'index.ts');
 const authPcReactAuthEntry = path.resolve(
   repoRoot,
   '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src/auth.ts',
@@ -375,6 +376,7 @@ export default defineConfig(({mode}) => {
         { find: '@sdkwork/rtc-sdk-provider-volcengine', replacement: generatedRtcVolcengineProviderEntry },
         { find: '@sdkwork/appbase-pc-react', replacement: appbasePcReactEntry },
         { find: '@sdkwork/auth-pc-react/auth', replacement: authPcReactAuthEntry },
+        { find: /^@sdkwork\/auth-runtime-pc-react\/(.+)$/, replacement: `${authRuntimePcReactSourceRoot}/$1` },
         { find: '@sdkwork/auth-runtime-pc-react', replacement: authRuntimePcReactEntry },
         { find: '@sdkwork/auth-pc-react', replacement: authPcReactEntry },
         { find: '@sdkwork/iam-h5-auth', replacement: path.resolve(repoRoot, '../sdkwork-iam/apps/sdkwork-iam-h5/packages/sdkwork-iam-h5-auth/src') },

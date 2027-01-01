@@ -20,9 +20,10 @@ use sdkwork_iam_web_adapter::IamAuthorizationPolicy;
 use sdkwork_web_axum::WebFrameworkLayer;
 use sdkwork_web_bootstrap::SecurityPolicy;
 use sdkwork_web_core::{
-    EnforcePrincipalTenantIsolationPolicy, JwtProductionClaimPolicy, ResolverProductionProfile,
-    WebAuthLevel, WebAuthorizationScope, WebDeploymentMode, WebFrameworkError,
-    WebRequestContextResolver, WebRequestPrincipal, WebSubjectType,
+    DeployCredentialVerifier, DeployVerificationCapability, EnforcePrincipalTenantIsolationPolicy,
+    JwtProductionClaimPolicy, ResolverProductionProfile, WebAuthLevel, WebAuthorizationScope,
+    WebCredentialVerification, WebDeploymentMode, WebFrameworkError, WebRequestContextResolver,
+    WebRequestPrincipal, WebSubjectType,
 };
 
 use crate::{ImAppContextInjector, im_service_context_profile, im_service_http_metrics};
@@ -54,8 +55,15 @@ fn local_principal_from_context(
     WebRequestPrincipal::builder()
         .tenant_id(context.tenant_id.clone())
         .organization_id(Some(context.organization_id.clone()))
-        .user_id(context.actor_id.clone())
-        .session_id(context.session_id.clone())
+        // The framework compares the verified principal against the JWT claims;
+        // the standard subject is the token's `user_id`, not a delegated actor.
+        .user_id(context.user_id.clone())
+        .session_id(
+            context
+                .session_id
+                .clone()
+                .or_else(|| Some("local-service-session".to_owned())),
+        )
         .app_id(
             context
                 .app_id
@@ -68,13 +76,25 @@ fn local_principal_from_context(
         .subject_type(subject_type)
         .data_scope(context.data_scope.iter().cloned().collect())
         .permission_scope(context.permission_scope.iter().cloned().collect())
+        // The fixture resolver is the authority that authenticates both
+        // tokens, so it carries the same verification marker the production
+        // IAM resolver returns for a signed dual-token pair.
+        .verification_marker(Some(WebCredentialVerification::AppJwt))
         .build()
 }
 
 #[async_trait]
 impl WebRequestContextResolver for LocalDualTokenResolver {
     fn resolver_production_profile(&self) -> ResolverProductionProfile {
-        ResolverProductionProfile::Unspecified
+        // Dual-token deploy admission requires a resolver that both claims a
+        // production profile and attests signed credentials. The fixture
+        // verifies every token through `im_app_context`, so it reports the
+        // control-plane bootstrap profile.
+        ResolverProductionProfile::TenantBoundBootstrap
+    }
+
+    fn uses_verified_signatures(&self) -> bool {
+        true
     }
 
     async fn resolve_api_key(
@@ -180,6 +200,10 @@ impl<R: WebRequestContextResolver> WebRequestContextResolver for ScopedPermissio
         self.inner.jwt_production_claim_policy()
     }
 
+    fn uses_verified_signatures(&self) -> bool {
+        self.inner.uses_verified_signatures()
+    }
+
     async fn resolve_api_key(
         &self,
         raw_api_key: &str,
@@ -278,6 +302,10 @@ impl<R: WebRequestContextResolver> WebRequestContextResolver for UserScopedPermi
         self.inner.jwt_production_claim_policy()
     }
 
+    fn uses_verified_signatures(&self) -> bool {
+        self.inner.uses_verified_signatures()
+    }
+
     async fn resolve_api_key(
         &self,
         raw_api_key: &str,
@@ -323,6 +351,78 @@ impl<R: WebRequestContextResolver> WebRequestContextResolver for UserScopedPermi
     }
 }
 
+/// Fixture credential verifier mirroring the IAM deploy pair validator.
+///
+/// The local dual-token resolver is the authority that authenticated both
+/// tokens, so this verifier exposes the resolver as the independent
+/// verification capability the framework's deploy-admission pipeline requires.
+#[derive(Clone)]
+pub struct LocalDualTokenVerifier<R> {
+    resolver: R,
+}
+
+impl<R: WebRequestContextResolver> LocalDualTokenVerifier<R> {
+    pub fn new(resolver: R) -> Self {
+        Self { resolver }
+    }
+
+    async fn resolve_verified(
+        &self,
+        raw_auth: &str,
+        raw_access: &str,
+    ) -> Result<WebRequestPrincipal, WebFrameworkError> {
+        let principal = self
+            .resolver
+            .resolve_dual_token(raw_auth, raw_access)
+            .await?;
+        if principal.verification.is_none() {
+            return Err(WebFrameworkError::invalid_credentials(
+                "Local dual-token fixture produced an unverified principal",
+            ));
+        }
+        Ok(principal)
+    }
+}
+
+#[async_trait]
+impl<R: WebRequestContextResolver> DeployCredentialVerifier for LocalDualTokenVerifier<R> {
+    async fn verify_deploy_pair(
+        &self,
+        principal: &WebRequestPrincipal,
+        raw_auth: &str,
+        raw_access: &str,
+    ) -> Result<(), WebFrameworkError> {
+        let verified = self.resolve_verified(raw_auth, raw_access).await?;
+        if verified.verification != principal.verification
+            || verified.tenancy != principal.tenancy
+            || verified.app != principal.app
+            || verified.subject.user_id != principal.subject.user_id
+            || verified.subject.subject_type != principal.subject.subject_type
+            || verified.auth != principal.auth
+        {
+            return Err(WebFrameworkError::invalid_credentials(
+                "Local dual-token verification disagreement",
+            ));
+        }
+        Ok(())
+    }
+
+    fn verifier_capability(&self) -> Option<Arc<dyn DeployVerificationCapability>> {
+        Some(Arc::new(self.clone()))
+    }
+}
+
+#[async_trait]
+impl<R: WebRequestContextResolver> DeployVerificationCapability for LocalDualTokenVerifier<R> {
+    async fn resolve_authenticated_pair(
+        &self,
+        raw_auth: &str,
+        raw_access: &str,
+    ) -> Result<WebRequestPrincipal, WebFrameworkError> {
+        self.resolve_verified(raw_auth, raw_access).await
+    }
+}
+
 /// The canonical IM service pipeline with per-user fixture permission grants.
 ///
 /// Mirrors [`crate::wrap_im_service_router_with_manifest`] wiring; only the IAM
@@ -332,8 +432,10 @@ pub fn im_service_test_framework_layer_with_user_grants(
     route_manifest: sdkwork_web_core::HttpRouteManifest,
 ) -> WebFrameworkLayer<UserScopedPermissionResolver<LocalDualTokenResolver>> {
     let resolver = UserScopedPermissionResolver::new(LocalDualTokenResolver, grants);
+    let verifier = Arc::new(LocalDualTokenVerifier::new(resolver.clone()));
     let environment = resolve_web_environment_from_process_env();
     WebFrameworkLayer::new(resolver)
+        .with_credential_verifier(verifier)
         .with_profile(im_service_context_profile())
         .with_security_policy(crate::im_service_security_policy(&environment))
         .with_route_manifest(route_manifest.clone())
@@ -359,8 +461,10 @@ pub fn im_service_test_framework_layer(
         data_scope,
         permission_scope,
     );
+    let verifier = Arc::new(LocalDualTokenVerifier::new(resolver.clone()));
     let environment = resolve_web_environment_from_process_env();
     WebFrameworkLayer::new(resolver)
+        .with_credential_verifier(verifier)
         .with_profile(im_service_context_profile())
         .with_security_policy(security_policy_for_environment(&environment))
         .with_route_manifest(route_manifest.clone())

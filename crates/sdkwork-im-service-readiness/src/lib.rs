@@ -62,7 +62,7 @@ impl ReadinessCheck for DatabasePoolReadinessCheck {
 /// The readiness probe compares it with `ops_schema_migration_history`; a
 /// binary that requires a newer schema than the database has stays unready
 /// instead of serving traffic against missing columns or constraints.
-const REQUIRED_IM_SCHEMA_VERSION: &str = "0019";
+const REQUIRED_IM_SCHEMA_VERSION: &str = "0080";
 
 #[derive(Clone)]
 struct ImSchemaReadinessCheck {
@@ -220,8 +220,12 @@ struct ImEnvReadinessCheck;
 
 impl ReadinessCheck for ImEnvReadinessCheck {
     fn check(&self) -> ReadinessFuture<'_> {
+        // `/readyz` runs inside the service's async runtime. The synchronous
+        // probe creates its own blocking PostgreSQL/Redis clients, which
+        // panics ("cannot start a runtime from within a runtime") when called
+        // from an async task, so the probe awaits the async dependency pings.
         Box::pin(async {
-            if evaluate_im_runtime_dependency_health_from_env() {
+            if evaluate_im_runtime_dependency_health_from_env_async().await {
                 Ok(())
             } else {
                 Err("im runtime dependencies are unavailable".into())
@@ -346,6 +350,65 @@ pub fn evaluate_im_runtime_dependency_health_from_env() -> bool {
     }
 
     false
+}
+
+/// Async counterpart of [`evaluate_im_runtime_dependency_health_from_env`] for
+/// readiness handlers running on an async runtime.
+async fn evaluate_im_runtime_dependency_health_from_env_async() -> bool {
+    if validate_im_credential_material_from_env().is_err() {
+        return false;
+    }
+    let environment = resolve_web_environment_from_process_env();
+
+    if let Some(redis_url) = resolve_im_redis_url_from_env() {
+        if ping_redis_url_async(redis_url.as_str()).await.is_err() {
+            return false;
+        }
+    } else if redis_required_in_production(&environment) {
+        return false;
+    }
+
+    if let Some(database_url) = resolve_im_database_url_from_env() {
+        return ping_postgres_url_async(database_url.as_str()).await.is_ok();
+    }
+
+    false
+}
+
+async fn ping_postgres_url_async(database_url: &str) -> Result<(), String> {
+    use sqlx::Connection;
+
+    let options: sqlx::postgres::PgConnectOptions = database_url
+        .parse()
+        .map_err(|error| format!("postgres URL parse failed: {error}"))?;
+    let mut connection = sqlx::postgres::PgConnection::connect_with(&options)
+        .await
+        .map_err(|error| format!("postgres connect failed: {error}"))?;
+    let outcome = sqlx::query("SELECT 1")
+        .execute(&mut connection)
+        .await
+        .map_err(|error| format!("postgres ping failed: {error}"));
+    let _ = connection.close().await;
+    outcome.map(|_| ())
+}
+
+async fn ping_redis_url_async(redis_url: &str) -> Result<(), String> {
+    let client = redis::Client::open(redis_url).map_err(|error| error.to_string())?;
+    let mut connection = client
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(|error| error.to_string())?;
+    let response: String = redis::cmd("PING")
+        .query_async(&mut connection)
+        .await
+        .map_err(|error| error.to_string())?;
+    if response.eq_ignore_ascii_case("PONG") {
+        Ok(())
+    } else {
+        Err(format!(
+            "redis ping returned unexpected payload: {response}"
+        ))
+    }
 }
 
 fn resolve_im_database_url_from_env() -> Option<String> {
@@ -583,6 +646,37 @@ pub async fn shutdown_signal() {
     #[cfg(not(unix))]
     {
         let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+#[cfg(test)]
+mod async_probe_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn postgres_probe_runs_without_a_nested_runtime() {
+        // A closed local port must fail fast as an ordinary readiness error,
+        // not panic with "cannot start a runtime from within a runtime".
+        let outcome = ping_postgres_url_async(
+            "postgres://probe:probe@127.0.0.1:1/probe?sslmode=disable",
+        )
+        .await;
+        assert!(outcome.is_err());
+    }
+
+    #[tokio::test]
+    async fn redis_probe_runs_without_a_nested_runtime() {
+        let outcome = ping_redis_url_async("redis://127.0.0.1:1/").await;
+        assert!(outcome.is_err());
+    }
+
+    #[tokio::test]
+    async fn env_readiness_check_returns_without_panicking_inside_async_runtime() {
+        let result = ImEnvReadinessCheck.check().await;
+        match result {
+            Ok(()) => {}
+            Err(message) => assert!(message.contains("unavailable")),
+        }
     }
 }
 

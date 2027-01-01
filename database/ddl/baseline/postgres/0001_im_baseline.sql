@@ -3009,7 +3009,7 @@ ALTER TABLE im_conversation_knowledge_space_link
     DROP CONSTRAINT IF EXISTS chk_im_conversation_knowledge_space_link_target_reference;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_knowledge_space_link_active_reference') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_knowledge_space_link_active_reference' AND conrelid = 'im_conversation_knowledge_space_link'::regclass) THEN
         ALTER TABLE im_conversation_knowledge_space_link ADD CONSTRAINT chk_im_conversation_knowledge_space_link_active_reference CHECK (
         lifecycle_state <> 'active'
         OR (
@@ -3025,7 +3025,7 @@ BEGIN
 END $$;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_knowledge_space_link_target_reference') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_knowledge_space_link_target_reference' AND conrelid = 'im_conversation_knowledge_space_link'::regclass) THEN
         ALTER TABLE im_conversation_knowledge_space_link ADD CONSTRAINT chk_im_conversation_knowledge_space_link_target_reference CHECK (
         (
             knowledge_space_id IS NULL
@@ -3055,7 +3055,7 @@ ALTER TABLE im_group_knowledge_launch_tickets
     DROP CONSTRAINT IF EXISTS chk_im_group_knowledge_launch_tickets_target_reference;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_group_knowledge_launch_tickets_upstream_link_generation') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_group_knowledge_launch_tickets_upstream_link_generation' AND conrelid = 'im_group_knowledge_launch_tickets'::regclass) THEN
         ALTER TABLE im_group_knowledge_launch_tickets ADD CONSTRAINT chk_im_group_knowledge_launch_tickets_upstream_link_generation CHECK (
         upstream_link_generation > 0
     ) NOT VALID;
@@ -3063,7 +3063,7 @@ BEGIN
 END $$;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_group_knowledge_launch_tickets_target_reference') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_group_knowledge_launch_tickets_target_reference' AND conrelid = 'im_group_knowledge_launch_tickets'::regclass) THEN
         ALTER TABLE im_group_knowledge_launch_tickets ADD CONSTRAINT chk_im_group_knowledge_launch_tickets_target_reference CHECK (
         knowledge_space_id > 0
         AND NULLIF(BTRIM(knowledge_space_uuid), '') IS NOT NULL
@@ -3107,7 +3107,7 @@ ALTER TABLE im_conversation_knowledge_space_link
     DROP CONSTRAINT IF EXISTS chk_im_conversation_knowledge_space_link_tenant_id;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_knowledge_space_link_tenant_id') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_knowledge_space_link_tenant_id' AND conrelid = 'im_conversation_knowledge_space_link'::regclass) THEN
         ALTER TABLE im_conversation_knowledge_space_link ADD CONSTRAINT chk_im_conversation_knowledge_space_link_tenant_id CHECK (
         tenant_id ~ '^[1-9][0-9]*$'
         AND (
@@ -3129,7 +3129,7 @@ ALTER TABLE im_conversation_knowledge_space_link
     DROP CONSTRAINT IF EXISTS chk_im_conversation_knowledge_space_link_organization_id;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_knowledge_space_link_organization_id') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_knowledge_space_link_organization_id' AND conrelid = 'im_conversation_knowledge_space_link'::regclass) THEN
         ALTER TABLE im_conversation_knowledge_space_link ADD CONSTRAINT chk_im_conversation_knowledge_space_link_organization_id CHECK (
         organization_id ~ '^[1-9][0-9]*$'
         AND (
@@ -3149,7 +3149,7 @@ ALTER TABLE im_group_knowledge_launch_tickets
     DROP CONSTRAINT IF EXISTS chk_im_group_knowledge_launch_tickets_tenant_id;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_group_knowledge_launch_tickets_tenant_id') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_group_knowledge_launch_tickets_tenant_id' AND conrelid = 'im_group_knowledge_launch_tickets'::regclass) THEN
         ALTER TABLE im_group_knowledge_launch_tickets ADD CONSTRAINT chk_im_group_knowledge_launch_tickets_tenant_id CHECK (
         tenant_id ~ '^[1-9][0-9]*$'
         AND (
@@ -3171,7 +3171,7 @@ ALTER TABLE im_group_knowledge_launch_tickets
     DROP CONSTRAINT IF EXISTS chk_im_group_knowledge_launch_tickets_organization_id;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_group_knowledge_launch_tickets_organization_id') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_group_knowledge_launch_tickets_organization_id' AND conrelid = 'im_group_knowledge_launch_tickets'::regclass) THEN
         ALTER TABLE im_group_knowledge_launch_tickets ADD CONSTRAINT chk_im_group_knowledge_launch_tickets_organization_id CHECK (
         organization_id ~ '^[1-9][0-9]*$'
         AND (
@@ -3222,7 +3222,7 @@ ALTER TABLE im_stream_sessions
     DROP CONSTRAINT IF EXISTS chk_im_stream_sessions_version;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_stream_sessions_version') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_stream_sessions_version' AND conrelid = 'im_stream_sessions'::regclass) THEN
         ALTER TABLE im_stream_sessions ADD CONSTRAINT chk_im_stream_sessions_version CHECK (version > 0) NOT VALID;
     END IF;
 END $$;
@@ -3501,7 +3501,7 @@ SET LOCAL statement_timeout = '5min';
 
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_agent_assignments_scope') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_agent_assignments_scope' AND conrelid = 'im_conversation_agent_assignments'::regclass) THEN
         ALTER TABLE im_conversation_agent_assignments ADD CONSTRAINT chk_im_conversation_agent_assignments_scope CHECK (
         tenant_id > 0 AND organization_id >= 0 AND assigned_by > 0
     ) NOT VALID;
@@ -3512,7 +3512,7 @@ ALTER TABLE im_conversation_agent_assignments
 
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_agent_binding_scope') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_agent_binding_scope' AND conrelid = 'im_conversation_agent_binding'::regclass) THEN
         ALTER TABLE im_conversation_agent_binding ADD CONSTRAINT chk_im_conversation_agent_binding_scope CHECK (
         tenant_id > 0 AND organization_id >= 0
         AND created_by > 0 AND updated_by > 0
@@ -3524,7 +3524,7 @@ ALTER TABLE im_conversation_agent_binding
 
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_agent_dispatch_scope') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_agent_dispatch_scope' AND conrelid = 'im_agent_dispatch'::regclass) THEN
         ALTER TABLE im_agent_dispatch ADD CONSTRAINT chk_im_agent_dispatch_scope CHECK (
         tenant_id > 0 AND organization_id >= 0 AND requested_by > 0
     ) NOT VALID;
@@ -3532,7 +3532,7 @@ BEGIN
 END $$;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_agent_dispatch_message_ids') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_agent_dispatch_message_ids' AND conrelid = 'im_agent_dispatch'::regclass) THEN
         ALTER TABLE im_agent_dispatch ADD CONSTRAINT chk_im_agent_dispatch_message_ids CHECK (
         source_message_id > 0 AND (reply_message_id IS NULL OR reply_message_id > 0)
     ) NOT VALID;
@@ -3575,7 +3575,7 @@ ALTER TABLE im_conversation_agent_assignments
     DROP CONSTRAINT chk_im_conversation_agent_assignments_scope;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_agent_assignments_scope') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_agent_assignments_scope' AND conrelid = 'im_conversation_agent_assignments'::regclass) THEN
         ALTER TABLE im_conversation_agent_assignments ADD CONSTRAINT chk_im_conversation_agent_assignments_scope CHECK (
         tenant_id > 0 AND organization_id >= 0 AND assigned_by >= 0
     ) NOT VALID;
@@ -3616,7 +3616,7 @@ ALTER TABLE im_conversation_agent_assignments
     DROP CONSTRAINT chk_im_conversation_agent_assignments_generation;
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_agent_assignments_generation') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_im_conversation_agent_assignments_generation' AND conrelid = 'im_conversation_agent_assignments'::regclass) THEN
         ALTER TABLE im_conversation_agent_assignments ADD CONSTRAINT chk_im_conversation_agent_assignments_generation CHECK (
         assignment_generation > 0 AND source_aggregate_version >= 0
     ) NOT VALID;

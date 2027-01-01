@@ -74,8 +74,6 @@ mod tests {
     use super::{CursorScope, ListQuery, resolve_keyset_page};
     use sdkwork_im_keyset_cursor::{KeysetPosition, encode_keyset_cursor};
 
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
     struct TestEnvironment {
         previous: Option<String>,
         _guard: std::sync::MutexGuard<'static, ()>,
@@ -83,10 +81,12 @@ mod tests {
 
     impl TestEnvironment {
         fn new() -> Self {
-            let guard = ENV_LOCK.lock().expect("social list env lock");
+            // Share the crate-wide env lock; a module-local lock races with the
+            // other test modules that also mutate SDKWORK_IM_ENVIRONMENT.
+            let guard = crate::friend_request_rate_limit::social_service_test_env_lock();
             let previous = std::env::var("SDKWORK_IM_ENVIRONMENT").ok();
             #[allow(unsafe_code)]
-            // SAFETY: ENV_LOCK serializes mutations in this module.
+            // SAFETY: the shared social-service env lock serializes mutations.
             unsafe {
                 std::env::set_var("SDKWORK_IM_ENVIRONMENT", "test");
             }
@@ -100,7 +100,7 @@ mod tests {
     impl Drop for TestEnvironment {
         fn drop(&mut self) {
             #[allow(unsafe_code)]
-            // SAFETY: ENV_LOCK is still held.
+            // SAFETY: the shared social-service env lock is still held.
             unsafe {
                 match &self.previous {
                     Some(value) => std::env::set_var("SDKWORK_IM_ENVIRONMENT", value),

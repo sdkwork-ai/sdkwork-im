@@ -547,15 +547,36 @@ async fn test_realtime_websocket_closes_connection_for_oversized_raw_message() {
     let mut socket = connect_ccp_realtime_socket(&address).await;
     let _connected = complete_ccp_realtime_handshake(&mut socket).await;
 
-    socket
+    let send_outcome = socket
         .send(Message::Text("x".repeat(700_000).into()))
-        .await
-        .expect("oversized websocket message should send");
-
-    let next = timeout(Duration::from_secs(5), socket.next())
-        .await
-        .expect("oversized websocket message should trigger a close");
-    assert_connection_closed_after_oversized_message(next);
+        .await;
+    match send_outcome {
+        Ok(()) => {
+            let next = timeout(Duration::from_secs(5), socket.next())
+                .await
+                .expect("oversized websocket message should trigger a close");
+            assert_connection_closed_after_oversized_message(next);
+        }
+        Err(error) => {
+            // The server may close the socket as soon as it reads the oversized
+            // frame header, so the client write observes the closed peer
+            // instead of the close frame. That is the same contract.
+            let closed_by_peer = matches!(
+                &error,
+                tokio_tungstenite::tungstenite::Error::Io(io_error)
+                    if matches!(
+                        io_error.kind(),
+                        std::io::ErrorKind::BrokenPipe
+                            | std::io::ErrorKind::ConnectionReset
+                            | std::io::ErrorKind::ConnectionAborted
+                    )
+            );
+            assert!(
+                closed_by_peer,
+                "oversized websocket message should close the connection: {error}"
+            );
+        }
+    }
 
     handle.abort();
     let _ = handle.await;

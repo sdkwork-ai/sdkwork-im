@@ -14,6 +14,9 @@ fn init_streaming_http_test_env() {
     INIT_STREAMING_HTTP_TEST_ENV.call_once(|| unsafe {
         std::env::set_var("SDKWORK_IM_ENVIRONMENT", "dev");
         std::env::set_var("SDKWORK_IM_APP_CONTEXT_REQUIRE_SIGNATURE", "false");
+        // Local `alg=none` JWT fixtures are unsigned bearer forms: dev/test
+        // alone never authorizes them, the explicit test opt-in does.
+        std::env::set_var("SDKWORK_IM_ALLOW_UNSIGNED_TOKENS", "true");
     });
 }
 

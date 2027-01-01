@@ -18,6 +18,9 @@ fn ensure_test_environment() {
         unsafe {
             std::env::set_var("SDKWORK_IM_ENVIRONMENT", "test");
             std::env::set_var("SDKWORK_IM_APP_CONTEXT_REQUIRE_SIGNATURE", "false");
+            // Local `alg=none` JWT fixtures are unsigned bearer forms: dev/test
+            // alone never authorizes them, the explicit test opt-in does.
+            std::env::set_var("SDKWORK_IM_ALLOW_UNSIGNED_TOKENS", "true");
         }
     });
 }

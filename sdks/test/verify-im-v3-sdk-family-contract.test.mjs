@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,11 +70,18 @@ function collectTextFiles(rootPath) {
   }
   const files = [];
   const visit = (targetPath) => {
+    if (lstatSync(targetPath).isSymbolicLink()) {
+      // Never follow symlinks: workspace package links can point back into the
+      // repository and create cycles, and linked dependency trees are not
+      // authored SDK sources.
+      return;
+    }
     const targetStats = statSync(targetPath);
     if (targetStats.isDirectory()) {
       for (const entry of readdirSync(targetPath)) {
         if (
           entry === 'node_modules'
+          || entry.startsWith('node_modules.')
           || entry === 'dist'
           || entry === 'build'
           || entry === '.dart_tool'
@@ -252,7 +259,6 @@ const appRefreshSource = read('sdkwork-im-app-sdk/bin/refresh-live-openapi-sourc
 const backendRefreshSource = read('sdkwork-im-backend-sdk/bin/refresh-live-openapi-source.mjs');
 const imPrepareSource = read('sdkwork-im-sdk/bin/prepare-openapi-source.mjs');
 const imRefreshSource = read('sdkwork-im-sdk/bin/refresh-live-openapi-source.mjs');
-const imSeedMaterializerSource = read('sdkwork-im-sdk/bin/materialize-local-openapi-seed.mjs');
 const imGeneratePowerShellSource = read('sdkwork-im-sdk/bin/generate-sdk.ps1');
 const imGenerateShellSource = read('sdkwork-im-sdk/bin/generate-sdk.sh');
 const imTypeScriptCompatSource = read('sdkwork-im-sdk/sdkwork-im-sdk-typescript/src/openapi-compat-types.ts');
@@ -384,6 +390,17 @@ function isImStandardRoute(route) {
   );
 }
 
+// The IM Cloud surface lives under the same /im/v3/api prefix as the
+// standardized development API: `cloud/**` is the server-key Open API and
+// `cloud/client/**` is the application-user client API.
+function isImCloudRoute(route) {
+  return route === 'cloud' || route.startsWith('cloud/');
+}
+
+function isImOwnedRoute(route) {
+  return isImStandardRoute(route) || isImCloudRoute(route);
+}
+
 const appOwnedGroupConversationRoutes = new Set([
   'chat/conversations/{}/knowledgebase',
   'chat/conversations/{}/knowledgebase/launch',
@@ -398,8 +415,8 @@ function assertDocumentHasOnlyImStandardRoutes(label, document, prefix) {
   for (const pathKey of pathKeys(document)) {
     const route = routeWithoutPrefix(pathKey, prefix);
     assert.ok(
-      isImStandardRoute(route),
-      `${label} route ${pathKey} is not IM standardized development API and belongs in app-api or backend-api.`,
+      isImOwnedRoute(route),
+      `${label} route ${pathKey} is not IM standardized development API or IM Cloud API and belongs in app-api or backend-api.`,
     );
   }
 }
@@ -408,8 +425,8 @@ function assertDocumentHasNoImStandardRoutes(label, document, prefix) {
   for (const pathKey of pathKeys(document)) {
     const route = routeWithoutPrefix(pathKey, prefix);
     assert.ok(
-      !isImStandardRoute(route) || isAppOwnedGroupConversationRoute(route),
-      `${label} route ${pathKey} duplicates the IM standardized development API and must not be exposed by app-api.`,
+      !isImOwnedRoute(route) || isAppOwnedGroupConversationRoute(route),
+      `${label} route ${pathKey} duplicates the IM standardized development API or IM Cloud API and must not be exposed by app-api.`,
     );
   }
 }
@@ -1611,10 +1628,10 @@ for (const [label, source] of [
   assert.match(source, /sdkFamilyConfig/, `${label} entrypoint must use its local SDK family config.`);
 }
 
-assert.match(
+assert.doesNotMatch(
   imGenerateSource,
   /materialize-local-openapi-seed\.mjs/,
-  'IM generate entrypoint must materialize the local OpenAPI seed before boundary normalization.',
+  'IM generate entrypoint must not run the retired snapshot seed materializer: it rewrites the mirror from an embedded snapshot and discards newly authored operations such as the IM Cloud surface.',
 );
 assert.match(
   imGenerateSource,
@@ -1626,12 +1643,14 @@ assert.match(
   /materialize-im-v3-openapi-boundaries\.mjs/,
   'IM generate entrypoint must normalize OpenAPI SDK boundaries before generator execution.',
 );
-const imSeedStepIndex = imGenerateSource.indexOf('materialize-local-openapi-seed.mjs');
+const imInitialSyncStepIndex = imGenerateSource.indexOf('sync-openapi-authority-mirror.mjs');
 const imBoundaryStepIndex = imGenerateSource.indexOf('materialize-im-v3-openapi-boundaries.mjs');
-const imSyncStepIndex = imGenerateSource.indexOf('sync-openapi-authority-mirror.mjs');
+const imFinalSyncStepIndex = imGenerateSource.lastIndexOf('sync-openapi-authority-mirror.mjs');
 assert.ok(
-  imSeedStepIndex >= 0 && imBoundaryStepIndex > imSeedStepIndex && imSyncStepIndex > imBoundaryStepIndex,
-  'IM generate entrypoint must run seed, then boundary normalization, then sync the normalized authority mirror.',
+  imInitialSyncStepIndex >= 0
+    && imBoundaryStepIndex > imInitialSyncStepIndex
+    && imFinalSyncStepIndex > imBoundaryStepIndex,
+  'IM generate entrypoint must sync the authority mirror, then normalize boundaries, then re-sync the normalized authority mirror.',
 );
 assert.match(
   imGenerateSource,
@@ -1648,15 +1667,16 @@ assert.match(
   /shouldAssembleTypeScriptRoot/,
   'IM generate entrypoint must only run TypeScript root single-package assembly when TypeScript is selected or all languages are generated.',
 );
-assert.match(
-  imSeedMaterializerSource,
-  /PageSizeQuery:\s*parameter\('page_size',\s*'query'/,
-  'IM local OpenAPI seed must generate canonical page_size query wire name for PageSizeQuery.',
+assert.equal(
+  imAuthority.components?.parameters?.PageSizeQuery?.name,
+  'page_size',
+  'IM OpenAPI authority must generate the canonical page_size query wire name for PageSizeQuery.',
 );
-assert.doesNotMatch(
-  imSeedMaterializerSource,
-  /PageSizeQuery:\s*parameter\('pageSize',\s*'query'/,
-  'IM local OpenAPI seed must not generate pageSize as an HTTP query parameter.',
+assert.ok(
+  !Object.values(imAuthority.components?.parameters ?? {}).some(
+    (parameter) => parameter?.in === 'query' && parameter?.name === 'pageSize',
+  ),
+  'IM OpenAPI authority must not generate pageSize as an HTTP query parameter.',
 );
 assert.match(
   pageSizeWireAlignmentSource,

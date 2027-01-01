@@ -29,6 +29,7 @@ fn social_journal_and_normalized_row_roll_back_together_when_write_fails() {
         .batch_execute(CORE_SCHEMA_SQL)
         .expect("IM PostgreSQL baseline should apply idempotently");
 
+    ensure_shared_process_database_pools();
     let journal = PostgresJournalConfig::new(database_url)
         .connect()
         .expect("social journal should connect to live PostgreSQL");
@@ -78,8 +79,8 @@ fn social_journal_and_normalized_row_roll_back_together_when_write_fails() {
             &[&event_id, &tenant_id, &request_db_id, &organization_id],
         )
         .expect("rolled-back rows should be countable");
-    let rolled_back = (rolled_back_row.get(0), rolled_back_row.get(1));
-    assert_eq!(rolled_back, (0, 0));
+    let rolled_back: (i64, i64) = (rolled_back_row.get(0), rolled_back_row.get(1));
+    assert_eq!(rolled_back, (0_i64, 0_i64));
 
     journal
         .append_batch_with_allocated_sequences_in_transaction(vec![commit], |txn, inserted| {
@@ -94,8 +95,8 @@ fn social_journal_and_normalized_row_roll_back_together_when_write_fails() {
             &[&event_id, &tenant_id, &request_db_id, &organization_id],
         )
         .expect("committed rows should be countable");
-    let committed = (committed_row.get(0), committed_row.get(1));
-    assert_eq!(committed, (1, 1));
+    let committed: (i64, i64) = (committed_row.get(0), committed_row.get(1));
+    assert_eq!(committed, (1_i64, 1_i64));
 
     verification
         .execute(
@@ -142,4 +143,27 @@ fn unique_suffix() -> u128 {
         .duration_since(UNIX_EPOCH)
         .expect("system clock should be after unix epoch")
         .as_nanos()
+}
+
+/// The journal adapter builds on the shared process r2d2 pool, so the process
+/// database pools must be bootstrapped before `connect()`.
+fn ensure_shared_process_database_pools() {
+    if sdkwork_im_database_pool::is_im_process_database_pools_installed() {
+        return;
+    }
+    // The workspace profile reserves the temporary r2d2 capacity explicitly;
+    // a bare live test run may not carry it.
+    #[allow(unsafe_code)]
+    unsafe {
+        if std::env::var("SDKWORK_DATABASE_TEMPORARY_DRIVER_POOL_COUNT").is_err() {
+            std::env::set_var("SDKWORK_DATABASE_TEMPORARY_DRIVER_POOL_COUNT", "2");
+        }
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("social live test bootstrap runtime");
+    runtime
+        .block_on(sdkwork_im_database_pool::bootstrap_im_process_database_pools_from_env())
+        .expect("social live test should bootstrap shared IM process database pools");
 }

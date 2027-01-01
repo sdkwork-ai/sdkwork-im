@@ -12,7 +12,12 @@ pub struct DevTestEnvironment {
 }
 
 pub fn dev_test_environment() -> DevTestEnvironment {
-    let guard = TEST_ENV_LOCK.lock().expect("session-gateway test env lock");
+    // Recover a poisoned lock: one failing test must not cascade into every
+    // other test in the binary reporting a lock error instead of its own
+    // assertion.
+    let guard = TEST_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     // SAFETY: integration tests run serially under the mutex guard.
     // The workspace lints deny `unsafe_code`; this reviewed process-identity
     // env-bootstrap site opts back in locally (deny is allow-overrideable).

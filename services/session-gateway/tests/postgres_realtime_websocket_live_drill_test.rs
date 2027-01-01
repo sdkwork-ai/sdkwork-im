@@ -16,6 +16,8 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
 const POSTGRES_TEST_DATABASE_URL_ENV: &str = "SDKWORK_DATABASE_URL";
+mod test_env;
+
 const CORE_SCHEMA_SQL: &str =
     include_str!("../../../database/ddl/baseline/postgres/0001_im_baseline.sql");
 const TENANT_ID_PREFIX: &str = "t_ws_pg_drill";
@@ -23,6 +25,9 @@ const PRINCIPAL_ID_PREFIX: &str = "1132";
 const SESSION_ID: &str = "s_ws_pg_drill";
 const DEVICE_ID_PREFIX: &str = "d_ws_pg_drill";
 const CONVERSATION_ID_PREFIX: &str = "c_ws_pg_drill";
+// The websocket auth context normalizes tenant-level logins to the sentinel
+// organization scope `"0"`; the persisted checkpoint and event window are
+// keyed by that scope, so published events must use the same scope.
 
 #[tokio::test]
 async fn test_postgres_realtime_websocket_recovers_and_trims_across_runtime_restart() {
@@ -35,6 +40,17 @@ async fn test_postgres_realtime_websocket_recovers_and_trims_across_runtime_rest
         );
         return;
     };
+    // The websocket auth gate resolves dual-token fixtures through the dev/test
+    // environment profile; without it every handshake fails 401.
+    let _environment = test_env::dev_test_environment();
+    // This drill drives the deprecated plain-JSON websocket wire; the gateway
+    // upgrades such clients only behind the explicit legacy opt-in.
+    #[allow(unsafe_code)]
+    // SAFETY: the dev-test environment guard serializes env mutations for this
+    // integration test binary and this process has no other readers.
+    unsafe {
+        std::env::set_var("SDKWORK_IM_REALTIME_ACCEPT_LEGACY_WEBSOCKET_JSON", "true");
+    }
     ensure_shared_process_database_pools().await;
 
     let config = PostgresRealtimeConfig::new(database_url)
@@ -83,7 +99,7 @@ async fn test_postgres_realtime_websocket_recovers_and_trims_across_runtime_rest
     let first_delivery = initial_runtime
         .publish_scope_event_for_principal_kind(
             tenant_id.as_str(),
-            "default",
+            "0",
             principal_id.as_str(),
             "user",
             "conversation",
@@ -117,7 +133,7 @@ async fn test_postgres_realtime_websocket_recovers_and_trims_across_runtime_rest
     let offline_delivery = initial_runtime
         .publish_scope_event_for_principal_kind(
             tenant_id.as_str(),
-            "default",
+            "0",
             principal_id.as_str(),
             "user",
             "conversation",

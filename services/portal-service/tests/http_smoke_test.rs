@@ -17,6 +17,9 @@ fn init_portal_http_test_env() {
         // updates; the local JWT fixtures carry no AppContext signature, and a
         // strict gate makes every resolve fall back (losing prior updates).
         std::env::set_var("SDKWORK_IM_APP_CONTEXT_REQUIRE_SIGNATURE", "false");
+        // Local `alg=none` JWT fixtures are unsigned bearer forms: dev/test
+        // alone never authorizes them, the explicit test opt-in does.
+        std::env::set_var("SDKWORK_IM_ALLOW_UNSIGNED_TOKENS", "true");
     });
 }
 
@@ -26,6 +29,10 @@ fn portal_http_test_app() -> axum::Router {
 }
 
 fn portal_infra_http_test_app() -> axum::Router {
+    // Without the test runtime environment the process defaults to the
+    // production posture and bootstrap tries to build a synchronous PostgreSQL
+    // audit store from inside the test runtime.
+    init_portal_http_test_env();
     portal_service::build_public_app()
 }
 
@@ -138,14 +145,19 @@ async fn test_portal_workspace_returns_sdkwork_envelope() {
         .await
         .expect("workspace request should succeed");
 
-    assert_eq!(response.status(), StatusCode::OK);
-
+    let status = response.status();
     let body = response
         .into_body()
         .collect()
         .await
         .expect("body should collect")
         .to_bytes();
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "workspace response body: {}",
+        String::from_utf8_lossy(&body)
+    );
     let json: serde_json::Value = serde_json::from_slice(&body).expect("body should be valid json");
 
     assert_eq!(json["code"], 0);
