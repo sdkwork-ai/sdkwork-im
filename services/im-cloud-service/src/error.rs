@@ -86,12 +86,12 @@ impl From<postgres::Error> for CloudError {
                 return CloudError::bad_request("request violates a storage constraint");
             }
         }
-        CloudError::internal(format!("storage operation failed: {error}"))
+        CloudError::internal("storage operation failed")
     }
 }
 
 impl From<r2d2::Error> for CloudError {
-    fn from(error: r2d2::Error) -> Self {
-        CloudError::unavailable(format!("database pool is unavailable: {error}"))
+    fn from(_error: r2d2::Error) -> Self {
+        CloudError::unavailable("database pool is unavailable")
     }
 }

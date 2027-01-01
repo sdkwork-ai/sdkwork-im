@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { KeyRound, Layers, Plus, RefreshCw, RotateCw, Trash2, Users } from 'lucide-react';
+import { KeyRound, Layers, Plus, RefreshCw, Rocket, RotateCw, Trash2, Users } from 'lucide-react';
 import { getImBackendSdkClientWithSession } from '@sdkwork/im-pc-core';
 
 type CloudClient = ReturnType<typeof getImBackendSdkClientWithSession>['cloud']['cloudBackend'];
@@ -22,6 +22,48 @@ function describeError(cause: unknown): string {
 function currentPeriod(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * End-to-end onboarding snippet for the selected application environment.
+ * The API base stays a placeholder: the console works on the admin origin,
+ * while the Cloud Open API is served from the application's own origin.
+ */
+export function buildQuickStartSnippet(input: {
+  appKey: string;
+  environment: string;
+  serverKeyPrefix?: string;
+}): string {
+  const base = 'https://<your-im-host>';
+  const serverKey = input.serverKeyPrefix
+    ? `${input.serverKeyPrefix}...`
+    : '<server-key>';
+  return [
+    `# Application: ${input.appKey} · environment: ${input.environment}`,
+    '# 1. Provision an application user (server API, X-API-Key)',
+    `curl -X POST ${base}/im/v3/api/cloud/users \\`,
+    `  -H "X-API-Key: ${serverKey}" -H "Content-Type: application/json" \\`,
+    '  -d \'{"userId":"user-10001","nickname":"Alice"}\'',
+    '',
+    '# 2. Issue a client session token for that user',
+    `curl -X POST ${base}/im/v3/api/cloud/users/user-10001/tokens \\`,
+    `  -H "X-API-Key: ${serverKey}" -H "Content-Type: application/json" -d '{}'`,
+    '',
+    '# 3. Create a group conversation and send a server-side message',
+    `curl -X POST ${base}/im/v3/api/cloud/conversations/groups \\`,
+    `  -H "X-API-Key: ${serverKey}" -H "Content-Type: application/json" \\`,
+    '  -d \'{"name":"Support","memberUserIds":["user-10001"],"ownerUserId":"user-10001"}\'',
+    '',
+    `curl -X POST ${base}/im/v3/api/cloud/conversations/<conversationId>/messages \\`,
+    `  -H "X-API-Key: ${serverKey}" -H "Content-Type: application/json" \\`,
+    '  -d \'{"messageType":"text","payload":{"text":"Hello"},"clientMsgId":"welcome-1"}\'',
+    '',
+    '# 4. Client SDK (Bearer user token): sync then send',
+    `curl ${base}/im/v3/api/cloud/client/sync -H "Authorization: Bearer <user-token>"`,
+    `curl -X POST ${base}/im/v3/api/cloud/client/conversations/<conversationId>/messages \\`,
+    '  -H "Authorization: Bearer <user-token>" -H "Content-Type: application/json" \\',
+    '  -d \'{"messageType":"text","payload":{"text":"Hi"},"clientMsgId":"c-1"}\'',
+  ].join('\n');
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -57,6 +99,7 @@ export const ConsoleCloud: React.FC = () => {
   const [credentialName, setCredentialName] = useState('');
   const [newUserId, setNewUserId] = useState('');
   const [newUserNickname, setNewUserNickname] = useState('');
+  const [quickStartCopied, setQuickStartCopied] = useState(false);
 
   const loadApplications = useCallback(async (preferredId?: string) => {
     setLoading(true);
@@ -133,6 +176,27 @@ export const ConsoleCloud: React.FC = () => {
   }, [loadEnvironmentData]);
 
   const selectedApplication = applications.find((item) => item.applicationId === selectedAppId);
+
+  const activeServerKeyPrefix = credentials.find(
+    (credential) => credential.kind === 'server' && credential.status === 'active',
+  )?.secretPrefix;
+
+  const quickStartSnippet = selectedApplication
+    ? buildQuickStartSnippet({
+        appKey: selectedApplication.appKey,
+        environment,
+        serverKeyPrefix: activeServerKeyPrefix,
+      })
+    : '';
+
+  const copyQuickStart = async () => {
+    try {
+      await navigator.clipboard.writeText(quickStartSnippet);
+      setQuickStartCopied(true);
+    } catch {
+      setQuickStartCopied(false);
+    }
+  };
 
   const createApplication = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -503,6 +567,30 @@ export const ConsoleCloud: React.FC = () => {
                 </p>
               </form>
             </div>
+          </section>
+
+          <section className="rounded-xl border border-console-border bg-console-bg-panel p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-console-text-main">
+                <Rocket size={16} /> Quick start ({environment})
+              </div>
+              <button
+                type="button"
+                onClick={() => void copyQuickStart()}
+                className="rounded-lg border border-console-border px-3 py-1.5 text-xs text-console-text-main hover:bg-console-bg-hover"
+              >
+                {quickStartCopied ? 'Copied' : 'Copy commands'}
+              </button>
+            </div>
+            <p className="mb-3 text-xs leading-5 text-console-text-muted">
+              Provision an application user, issue a client session token, then send and sync
+              messages through the generated IM Cloud SDK or the HTTP API below. Replace
+              {' '}<code>&lt;your-im-host&gt;</code> with the application origin and keep the server
+              key in your backend secret manager.
+            </p>
+            <pre className="max-h-80 overflow-auto rounded-lg border border-console-border bg-black/20 p-3 text-[11px] leading-5 text-console-text-main">
+              <code>{quickStartSnippet}</code>
+            </pre>
           </section>
 
           <section className="rounded-xl border border-console-border bg-console-bg-panel p-5">

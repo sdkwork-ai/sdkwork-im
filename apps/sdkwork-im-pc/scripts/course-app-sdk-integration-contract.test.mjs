@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { readWorkspaceOverrides } from './lib/workspace-overrides.mjs';
+
 const appRoot = path.resolve(import.meta.dirname, '..');
 const repoRoot = path.resolve(appRoot, '..', '..');
 
@@ -138,7 +140,7 @@ assert.equal(
 );
 
 assert.equal(
-  readRepoJson('package.json').pnpm?.overrides?.['@sdkwork/course-app-sdk'],
+  readWorkspaceOverrides(repoRoot)['@sdkwork/course-app-sdk'],
   'workspace:*',
   'Repository root pnpm overrides must keep sdkwork-course app SDK on workspace:*.',
 );

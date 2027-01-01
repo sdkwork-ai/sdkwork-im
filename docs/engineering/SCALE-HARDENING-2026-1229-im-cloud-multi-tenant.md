@@ -405,7 +405,7 @@ Executed on 2026-12-31:
     passed. The no-app/module-prefixed database alias assertion now excludes the
     canonical OEM binding field `SDKWORK_OEM_DATABASE_PROFILE_REF` (rendered
     from `oem.json.databaseProfileRef`) while still forbidding non-canonical
-    `SDKWORK_<APP>_DATABASE_*` aliases.
+    application- and module-prefixed database aliases.
   - `pnpm install --lockfile-only --ignore-scripts` and
     `pnpm install --frozen-lockfile --lockfile-only --ignore-scripts`: passed
     after `pnpm-workspace.yaml` was synchronized with the workspace registry,

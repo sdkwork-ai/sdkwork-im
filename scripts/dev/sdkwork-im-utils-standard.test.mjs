@@ -10,6 +10,23 @@ function read(relativePath) {
   return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 }
 
+// A module root such as `src/lib.rs` only re-exports its sibling modules, so the
+// sdkwork-utils consumption is asserted over the crate's whole source tree.
+function crateSources(relativePath) {
+  const absolute = path.join(repoRoot, relativePath);
+  if (!relativePath.endsWith('/lib.rs')) return [read(relativePath)];
+  const sources = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(target);
+      else if (entry.name.endsWith('.rs')) sources.push(fs.readFileSync(target, 'utf8'));
+    }
+  };
+  walk(path.dirname(absolute));
+  return sources;
+}
+
 const rootCargo = read('Cargo.toml');
 assert.match(
   rootCargo,
@@ -69,10 +86,9 @@ for (const relativePath of [
   'services/social-service/src/postgres/direct_chat.rs',
   'services/social-service/src/friendship.rs',
 ]) {
-  const source = read(relativePath);
-  assert.match(
-    source,
-    /sdkwork_utils_rust/u,
+  const consumesUtils = crateSources(relativePath).some((source) => /sdkwork_utils_rust/u.test(source));
+  assert(
+    consumesUtils,
     `${relativePath} must consume sdkwork-utils-rust instead of local crypto helpers`,
   );
 }
@@ -109,7 +125,11 @@ for (const relativePath of [
 }
 
 const packageWorkflow = read('.github/workflows/package.yml');
-assert.match(packageWorkflow, /sdkwork_utils_ref/u, 'package workflow must expose sdkwork_utils_ref');
+assert.match(
+  packageWorkflow,
+  /vars\.SDKWORK_UTILS_REF/u,
+  'package workflow must resolve sdkwork_utils_ref from the repository variable when dispatch inputs are over budget',
+);
 assert.match(
   packageWorkflow,
   /SDKWORK_UTILS_REF/u,

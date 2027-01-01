@@ -58,7 +58,7 @@ const generatedAiotBackendSdkEntry = path.resolve(
 );
 const generatedDriveAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-drive'),
-  'sdks/sdkwork-drive-app-sdk/sdkwork-drive-app-sdk-typescript/src',
+  'sdks/sdkwork-drive-app-sdk/sdkwork-drive-app-sdk-typescript/src/index.ts',
 );
 const generatedModelsAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-models'),
@@ -66,11 +66,11 @@ const generatedModelsAppSdkEntry = path.resolve(
 );
 const catalogAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-catalog'),
-  'sdks/sdkwork-catalog-app-sdk/sdkwork-catalog-app-sdk-typescript/src',
+  'sdks/sdkwork-catalog-app-sdk/sdkwork-catalog-app-sdk-typescript/src/index.ts',
 );
 const shopAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-shop'),
-  'sdks/sdkwork-shop-app-sdk/sdkwork-shop-app-sdk-typescript/src',
+  'sdks/sdkwork-shop-app-sdk/sdkwork-shop-app-sdk-typescript/src/index.ts',
 );
 const promotionPcPackageRoot = path.resolve(
   dependencyRoot('sdkwork-promotion'),
@@ -101,7 +101,7 @@ const generatedCourseBackendSdkEntry = path.resolve(
 
 const generatedNotaryAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-notary'),
-  'sdks/sdkwork-notary-app-sdk/sdkwork-notary-app-sdk-typescript/src',
+  'sdks/sdkwork-notary-app-sdk/sdkwork-notary-app-sdk-typescript/src/index.ts',
 );
 const notaryPcPackageRoot = path.resolve(
   dependencyRoot('sdkwork-notary'),
@@ -169,7 +169,7 @@ const agentsAppSdkEntry = path.resolve(
 );
 const generatedKnowledgebaseAppSdkEntry = path.resolve(
   dependencyRoot('sdkwork-knowledgebase'),
-  'sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript/src',
+  'sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript/src/index.ts',
 );
 const generatedImSdkEntry = path.resolve(
   __dirname,
@@ -177,7 +177,7 @@ const generatedImSdkEntry = path.resolve(
 );
 const generatedRtcSdkEntry = path.resolve(
   dependencyRoot('sdkwork-rtc'),
-  'sdks/sdkwork-rtc-sdk/sdkwork-rtc-sdk-typescript/src',
+  'sdks/sdkwork-rtc-sdk/sdkwork-rtc-sdk-typescript/src/index.ts',
 );
 const generatedRtcVolcengineProviderEntry = path.resolve(
   dependencyRoot('sdkwork-rtc'),
@@ -189,11 +189,11 @@ const appbasePcReactEntry = path.resolve(
 );
 const authPcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src',
+  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src/index.ts',
 );
 const authRuntimePcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src',
+  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src/index.ts',
 );
 const authPcReactAuthEntry = path.resolve(
   repoRoot,
@@ -205,11 +205,11 @@ const iamContractsEntry = path.resolve(
 );
 const iamSdkPortsEntry = path.resolve(
   repoRoot,
-  '../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-sdk-ports/src',
+  '../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-sdk-ports/src/index.ts',
 );
 const i18nPcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-appbase/packages/pc-react/foundation/sdkwork-i18n-pc-react/src',
+  '../sdkwork-appbase/packages/pc-react/foundation/sdkwork-i18n-pc-react/src/index.ts',
 );
 const corePcReactEntry = path.resolve(
   dependencyRoot('sdkwork-core'),
@@ -221,7 +221,7 @@ const uiPcReactSourceRoot = path.resolve(
 );
 const uiPcReactEntry = path.resolve(
   repoRoot,
-  '../sdkwork-ui/sdkwork-ui-pc-react/src',
+  '../sdkwork-ui/sdkwork-ui-pc-react/src/index.ts',
 );
 const uiPcReactStylesEntry = path.resolve(
   repoRoot,

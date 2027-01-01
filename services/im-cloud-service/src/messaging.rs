@@ -762,7 +762,7 @@ impl CloudService {
         // Locking the conversation row serializes membership-limit checks so
         // concurrent join requests cannot both pass the maxMembers check.
         let (conversation_type, max_members): (String, i32) = tx
-            .query_one(
+            .query_opt(
                 "SELECT conversation_type, max_members FROM im_cloud_conversations \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
                    AND environment = $4 AND conversation_id = $5 FOR UPDATE",
@@ -773,8 +773,9 @@ impl CloudService {
                     &actor.app.environment,
                     &conversation_id,
                 ],
-            )
-            .map(|row| (row.get(0), row.get(1)))?;
+            )?
+            .map(|row| (row.get(0), row.get(1)))
+            .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         if conversation_type != "group" {
             return Err(CloudError::bad_request(
@@ -1008,7 +1009,7 @@ impl CloudService {
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
         let (conversation_type, member_count): (String, i32) = tx
-            .query_one(
+            .query_opt(
                 "SELECT conversation_type, member_count FROM im_cloud_conversations \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
                    AND environment = $4 AND conversation_id = $5 \
@@ -1020,8 +1021,9 @@ impl CloudService {
                     &actor.app.environment,
                     &conversation_id,
                 ],
-            )
-            .map(|row| (row.get(0), row.get(1)))?;
+            )?
+            .map(|row| (row.get(0), row.get(1)))
+            .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         if conversation_type == "group"
             && actor_member.role == "owner"
@@ -1081,7 +1083,7 @@ impl CloudService {
         let mut client = self.connection()?;
         let mut tx = client.transaction()?;
         let conversation_type: String = tx
-            .query_one(
+            .query_opt(
                 "SELECT conversation_type FROM im_cloud_conversations \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
                    AND environment = $4 AND conversation_id = $5 FOR UPDATE",
@@ -1093,7 +1095,8 @@ impl CloudService {
                     &conversation_id,
                 ],
             )?
-            .get(0);
+            .map(|row| row.get::<_, String>(0))
+            .ok_or_else(|| CloudError::not_found("conversation not found"))?;
         let actor_member = joined_member(&mut tx, &actor.app, &conversation_id, &actor.user_id)?;
         if conversation_type != "group" {
             return Err(CloudError::bad_request(

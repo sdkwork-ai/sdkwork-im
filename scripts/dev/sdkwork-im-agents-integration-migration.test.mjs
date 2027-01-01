@@ -43,13 +43,44 @@ test('IM Agents integration schema is baseline-owned and IM-owned', () => {
   );
 });
 
-test('new IM migrations are paired', () => {
+test('new IM migration rollback metadata matches paired files', () => {
+  // DATABASE_FRAMEWORK_SPEC 7.1: a .down.sql is optional and allowed only
+  // for a tested, bounded, data-preserving reversal that declares
+  // `reversible: true` + `rollback: down-migration`. Irreversible or lossy
+  // migrations declare `reversible: false` with a forward-fix / restore
+  // strategy and must not ship a misleading down migration.
   const files = readdirSync(migrationRoot);
   for (const upName of files.filter(
     (fileName) => /^(?:000[5-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})_.*\.up\.sql$/u.test(fileName),
   )) {
     const downName = upName.replace(/\.up\.sql$/u, '.down.sql');
-    assert.ok(files.includes(downName), `${upName} must have ${downName}`);
+    const upSource = readFileSync(path.join(migrationRoot, upName), 'utf8');
+    const reversible = /^-- reversible:\s*(\S+)\s*$/mu.exec(upSource)?.[1];
+    const rollback = /^-- rollback:\s*(.+?)\s*$/mu.exec(upSource)?.[1] ?? '';
+    const hasDown = files.includes(downName);
+    if (hasDown) {
+      assert.equal(
+        reversible,
+        'true',
+        `${upName} ships ${downName} so it must declare reversible: true`,
+      );
+      assert.match(
+        rollback,
+        /^down-migration\b/u,
+        `${upName} ships ${downName} so rollback must be down-migration`,
+      );
+    } else {
+      assert.equal(
+        reversible,
+        'false',
+        `${upName} has no ${downName} so it must declare reversible: false (or add a bounded down migration)`,
+      );
+      assert.match(
+        rollback,
+        /^(?:forward-fix|restore-cutover)\b/u,
+        `${upName} without ${downName} must declare forward-fix or restore-cutover rollback`,
+      );
+    }
   }
 });
 

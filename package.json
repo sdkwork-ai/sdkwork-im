@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@12.29.0",
   "scripts": {
+    "prod": "node ../sdkwork-specs/tools/oem-browser-online-dev.mjs --root . --deployment-profile cloud --environment production",
     "workflow:materialize-client-env": "node ../sdkwork-specs/tools/materialize-client-env.mjs --root .",
     "check:client-env": "node ../sdkwork-specs/tools/materialize-client-env.mjs --root . --check",
     "topology:materialize": "node ../sdkwork-specs/tools/materialize-topology-env.mjs --root .",
@@ -83,7 +84,7 @@
     "check:agent-workflow-standard": "node ../sdkwork-specs/tools/check-agent-workflow-standard.mjs --root .",
     "check:app-performance-standard": "node ../sdkwork-specs/tools/check-app-performance-standard.mjs --root .",
     "check:agent-performance-standard": "node ../sdkwork-specs/tools/sync-agent-app-performance-standard.mjs --root . --recursive --check",
-    "check:unified-postgres-profile": "node ../sdkwork-specs/tools/check-unified-postgres-profile.mjs",
+    "check:unified-postgres-profile": "node ../sdkwork-specs/tools/check-unified-postgres-profile.mjs --root .",
     "db:pool:validate": "node ../sdkwork-specs/tools/check-process-shared-database-pool.mjs --root .",
     "db:plan": "node scripts/dev/sdkwork-im-database-cli.mjs -- plan",
     "db:init": "node scripts/dev/sdkwork-im-database-cli.mjs -- init",

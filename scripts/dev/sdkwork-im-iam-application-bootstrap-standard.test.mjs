@@ -177,8 +177,8 @@ assert.match(
 
 assert.match(
   iamAdapterSource,
-  /reconcile_postgres_tenant_application_org_template_rows/u,
-  'IAM adapter must reconcile duplicate tenant-application org-template rows before enforcing uniqueness.',
+  /clear_postgres_tenant_application_competing_rows/u,
+  'IAM adapter must clear competing tenant-application (organization template) rows before upsert.',
 );
 
 assert.match(

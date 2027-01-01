@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 fn database_url() -> String {
-    if let Ok(url) = std::env::var("SDKWORK_IM_CLOUD_TEST_DATABASE_URL")
+    if let Ok(url) = std::env::var("SDKWORK_DATABASE_URL")
         && !url.trim().is_empty()
     {
         return url;

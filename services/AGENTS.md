@@ -47,7 +47,7 @@ Read `../../sdkwork-specs/CODE_STYLE_SPEC.md` and `../../sdkwork-specs/NAMING_SP
 Run the narrowest command that proves the touched surface, then record exact commands and outputs:
 
 - `cargo check -p <package>` / `cargo test -p <package>`
-- `cargo test -p im-cloud-service --test cloud_core_test` when cloud service integration behavior changes (requires PostgreSQL `SDKWORK_IM_CLOUD_TEST_DATABASE_URL` in a properly migrated schema).
+- `cargo test -p im-cloud-service --test cloud_core_test` when cloud service integration behavior changes (requires PostgreSQL `SDKWORK_DATABASE_URL` in a properly migrated schema).
 - API/SDK contract changes also run the repository API validators in root `AGENTS.md`.
 - Deletion follows `DESTRUCTIVE_OPERATION_SPEC.md`; defects are fixed forward per `ROLLBACK_RESTRICTION_SPEC.md`.
 

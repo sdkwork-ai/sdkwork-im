@@ -237,8 +237,13 @@ assert.match(
 );
 assert.match(
   standaloneGatewayMain,
-  /service_router/u,
-  'standalone gateway must apply the standard process-level web bootstrap',
+  /WebFrameworkBuilder::new\(iam_resolver\)[\s\S]*?\.profile\(im_service_context_profile\(\)\)[\s\S]*?\.security_policy\(security_policy\)/u,
+  'standalone gateway must apply the standard WebFrameworkBuilder process-level web bootstrap',
+);
+assert.match(
+  standaloneGatewayMain,
+  /composed\.into_hosted\(/u,
+  'standalone gateway must host the composed API module registry through the web framework',
 );
 assert.doesNotMatch(
   standaloneGatewayMain,
@@ -298,7 +303,7 @@ const chatCliCargo = read('tools/chat-cli/Cargo.toml');
 
 assert.match(
   chatCliCargo,
-  /sdkwork-im-realtime-api-paths/u,
+  /sdkwork_im_realtime_api_paths/u,
   'chat-cli must depend on canonical realtime api paths crate',
 );
 assert.match(

@@ -35,6 +35,7 @@ async fn test_postgres_realtime_websocket_recovers_and_trims_across_runtime_rest
         );
         return;
     };
+    ensure_shared_process_database_pools().await;
 
     let config = PostgresRealtimeConfig::new(database_url)
         .with_pool_max_size(4)
@@ -220,6 +221,25 @@ async fn test_postgres_realtime_websocket_recovers_and_trims_across_runtime_rest
         .expect("post-trim websocket should close cleanly");
     after_ack_handle.abort();
     let _ = after_ack_handle.await;
+}
+
+/// The live runtime path builds adapters on the shared process r2d2 pool, so
+/// the process database pools must be bootstrapped before `connect_pool()`.
+async fn ensure_shared_process_database_pools() {
+    if sdkwork_im_database_pool::is_im_process_database_pools_installed() {
+        return;
+    }
+    // The workspace profile reserves the temporary r2d2 capacity explicitly;
+    // a bare live test run may not carry it.
+    #[allow(unsafe_code)]
+    unsafe {
+        if std::env::var("SDKWORK_DATABASE_TEMPORARY_DRIVER_POOL_COUNT").is_err() {
+            std::env::set_var("SDKWORK_DATABASE_TEMPORARY_DRIVER_POOL_COUNT", "2");
+        }
+    }
+    sdkwork_im_database_pool::bootstrap_im_process_database_pools_from_env()
+        .await
+        .expect("session-gateway websocket live drill should bootstrap shared IM process database pools");
 }
 
 fn realtime_app(runtime: Arc<RealtimeDeliveryRuntime>) -> Router {

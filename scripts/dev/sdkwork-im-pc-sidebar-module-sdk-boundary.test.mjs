@@ -140,7 +140,7 @@ const reportServiceSource = read(
   'apps/sdkwork-im-pc/packages/sdkwork-im-pc-reports/src/services/ReportService.ts',
 );
 const enterpriseMarketplaceServiceSource = read(
-  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-enterprise/src/services/EnterpriseMarketplaceService.ts',
+  '../sdkwork-company/apps/sdkwork-company-pc/packages/sdkwork-company-pc-company/src/services/EnterpriseMarketplaceService.ts',
 );
 const sessionSource = read(
   'apps/sdkwork-im-pc/packages/sdkwork-im-pc-core/src/sdk/session.ts',
@@ -348,8 +348,8 @@ assert.match(
 );
 assert.match(
   enterpriseMarketplaceServiceSource,
-  /pc enterprise marketplace contract is not available/u,
-  'pc enterprise marketplace mutations must fail closed until the enterprise marketplace SDK contract exists.',
+  /getCompanyMarketplacePort\(\)/u,
+  'pc enterprise marketplace service must read the host-injected company marketplace port instead of local mock data.',
 );
 
 assert.match(

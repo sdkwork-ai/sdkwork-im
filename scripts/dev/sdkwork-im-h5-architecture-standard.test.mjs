@@ -167,7 +167,7 @@ const aiWritingSource = read('packages/sdkwork-im-h5-ai-writing/src/services/AIW
 const aiImagePageSource = read('../../../sdkwork-image/apps/sdkwork-image-common/packages/sdkwork-image-mobile-react-generation/src/pages/AIImagePage.tsx');
 const aiVideoPageSource = read('../../../sdkwork-video/apps/sdkwork-video-common/packages/sdkwork-video-mobile-react-generation/src/pages/AIVideoPage.tsx');
 const aiWritingPageSource = read('packages/sdkwork-im-h5-ai-writing/src/pages/AIWritingPage.tsx');
-const aiMusicPageSource = read('../../../sdkwork-music/apps/sdkwork-music-common/packages/sdkwork-music-mobile-react-generation/src/pages/AIMusicPage.tsx');
+const aiMusicPageSource = read('packages/sdkwork-im-h5-ai-music/src/index.ts');
 const aiVoiceSynthPageSource = read('../../../sdkwork-voice/apps/sdkwork-voice-common/packages/sdkwork-voice-mobile-react-generation/src/pages/AIVoiceSynthPage.tsx');
 const voiceSummaryPageSource = read('../../../sdkwork-voice/apps/sdkwork-voice-common/packages/sdkwork-voice-mobile-react-generation/src/pages/VoiceSummaryApp.tsx');
 const voiceSummarySource = read('../../../sdkwork-voice/apps/sdkwork-voice-common/packages/sdkwork-voice-mobile-react-generation/src/services/VoiceSummaryService.ts');
@@ -214,12 +214,12 @@ const deferredCapabilityPages = [
   '../../../sdkwork-knowledgebase/apps/sdkwork-knowledgebase-common/packages/sdkwork-knowledgebase-mobile-react-knowledge/src/pages/CreateKnowledgeBase.tsx',
   '../../../sdkwork-knowledgebase/apps/sdkwork-knowledgebase-common/packages/sdkwork-knowledgebase-mobile-react-knowledge/src/pages/KnowledgeBaseDocumentList.tsx',
   '../../../sdkwork-knowledgebase/apps/sdkwork-knowledgebase-common/packages/sdkwork-knowledgebase-mobile-react-knowledge/src/pages/CreateDocument.tsx',
-  '../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/ShoppingCart.tsx',
+  // ShoppingCart and CheckoutPage migrated to host-injected runtime ports in the
+  // owning sdkwork-shop repository; they are verified as real implementations below.
   '../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/Shopping.tsx',
   '../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/ShopDetails.tsx',
   '../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/ProductDetails.tsx',
   '../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/CustomerServiceChat.tsx',
-  '../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/CheckoutPage.tsx',
   '../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/CategoryPage.tsx',
   '../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/CashierPage.tsx',
   // Order pages migrated to a real OrderService-backed implementation in the
@@ -348,6 +348,20 @@ for (const source of [
 for (const source of deferredCapabilityPages) {
   assert.match(source, /CapabilityUnavailablePage/u);
 }
+// Cart and checkout migrated in sdkwork-shop to host-injected runtime ports;
+// they must stop rendering placeholders and must fail closed without a port.
+const shopCartPageSource = read('../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/ShoppingCart.tsx');
+const shopCheckoutPageSource = read('../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/pages/CheckoutPage.tsx');
+assert.doesNotMatch(shopCartPageSource, /CapabilityUnavailablePage/u, 'shopping cart must render the real runtime-backed implementation');
+assert.doesNotMatch(shopCheckoutPageSource, /CapabilityUnavailablePage/u, 'checkout must render the real runtime-backed implementation');
+const shopCartServiceSource = read('../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/services/CartService.ts');
+const shopCheckoutServiceSource = read('../../../sdkwork-shop/apps/sdkwork-shop-common/packages/sdkwork-shop-mobile-react-shopping/src/services/CheckoutService.ts');
+assert.match(shopCartServiceSource, /getShopMobileCartRuntime/u, 'cart service must consume the injected host runtime port');
+assert.match(shopCheckoutServiceSource, /getShopMobileCheckoutRuntime/u, 'checkout service must consume the injected host runtime port');
+assert.match(shopCartServiceSource, /ShoppingCapabilityUnavailableError/u, 'cart service must fail closed without a runtime port');
+assert.match(shopCheckoutServiceSource, /getShopMobileCheckoutRuntime/u, 'checkout service must expose the injected host runtime port');
+assert.match(shopCheckoutPageSource, /getShopMobileCheckoutRuntime/u, 'checkout page must read the injected host runtime port');
+assert.match(shopCheckoutPageSource, /unavailable/u, 'checkout page must fail closed when the host runtime port is absent');
 // Community (圈子) migrated to sdkwork-community: pages are real implementations
 // backed by the injected Community App SDK port, not fail-closed placeholders.
 const communityListSource = read('../../../sdkwork-community/apps/sdkwork-community-common/packages/sdkwork-community-mobile-react-community/src/pages/CommunityList.tsx');

@@ -42,8 +42,22 @@ assert.ok(
   'pnpm-workspace.yaml must include the Prompts generated transport required by its composed facade',
 );
 
-const rootPackage = readJsonExists('package.json');
-const overrides = rootPackage.pnpm?.overrides ?? {};
+// pnpm 12 relocates workspace overrides into pnpm-workspace.yaml; the
+// manifest-level `pnpm.overrides` field is no longer the source of truth.
+function readWorkspaceOverrides(yamlText) {
+  const lines = yamlText.split(/\r?\n/u);
+  const start = lines.findIndex((line) => /^overrides:\s*$/u.test(line));
+  const overrides = {};
+  if (start < 0) return overrides;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\S/u.test(line)) break;
+    const match = /^\s+["']?([^"':]+)["']?:\s*(.+?)\s*$/u.exec(line);
+    if (match) overrides[match[1]] = match[2];
+  }
+  return overrides;
+}
+const overrides = readWorkspaceOverrides(workspaceYaml);
 for (const overrideKey of [
   '@sdkwork/agents-app-sdk',
   '@sdkwork/voice-app-sdk',
@@ -121,19 +135,18 @@ assert.ok(
 
 const installArgs = ['install', '--frozen-lockfile', '--lockfile-only', '--ignore-scripts'];
 const pnpmExecPath = process.env.npm_execpath;
-const pnpmCommand = pnpmExecPath
-  ? process.execPath
+// pnpm may be exposed as a JS entrypoint (pnpm.cjs) or a native executable
+// (pnpm.exe); only the JS entrypoint must be routed through node.
+const pnpmInvocation = pnpmExecPath
+  ? /\.(?:cjs|mjs|js)$/iu.test(pnpmExecPath)
+    ? { command: process.execPath, args: [pnpmExecPath, ...installArgs] }
+    : { command: pnpmExecPath, args: installArgs }
   : process.platform === 'win32'
-    ? 'cmd.exe'
-    : 'pnpm';
-const pnpmArgs = pnpmExecPath
-  ? [pnpmExecPath, ...installArgs]
-  : process.platform === 'win32'
-    ? ['/d', '/s', '/c', 'pnpm', ...installArgs]
-    : installArgs;
+    ? { command: 'cmd.exe', args: ['/d', '/s', '/c', 'pnpm', ...installArgs] }
+    : { command: 'pnpm', args: installArgs };
 const frozenInstall = spawnSync(
-  pnpmCommand,
-  pnpmArgs,
+  pnpmInvocation.command,
+  pnpmInvocation.args,
   {
     cwd: repoRoot,
     encoding: 'utf8',

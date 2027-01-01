@@ -15,6 +15,10 @@ use common::{control_plane_json_body, control_plane_write_request};
 fn scoped_control_app_with_cluster(
     realtime_cluster: Arc<session_gateway::RealtimeClusterBridge>,
 ) -> axum::Router {
+    // The framework layer resolves its security policy from the process
+    // environment, so the test environment must be pinned before the layer is
+    // built; sibling tests in this binary run concurrently.
+    ensure_test_environment();
     sdkwork_web_axum::with_web_request_context(
         governance_service::build_domain_app_with_cluster(realtime_cluster),
         sdkwork_im_web_bootstrap::test_support::im_service_test_framework_layer(
@@ -30,6 +34,9 @@ fn scoped_control_app(
     ops_runtime: Arc<ops_service::OpsRuntime>,
     audit_runtime: Arc<audit_service::AuditRuntime>,
 ) -> axum::Router {
+    // See `scoped_control_app_with_cluster`: the security policy is resolved
+    // from the process environment when the layer is built.
+    ensure_test_environment();
     sdkwork_web_axum::with_web_request_context(
         sdkwork_routes_im_governance_backend_api::build_domain_router_with_governance_sinks(
             automation_service::default_automation_runtime(),

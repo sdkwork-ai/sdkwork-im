@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { readWorkspaceOverrides } from './lib/workspace-overrides.mjs';
+
 const appRoot = path.resolve(import.meta.dirname, '..');
 const repoRoot = path.resolve(appRoot, '..', '..');
 
@@ -123,7 +125,7 @@ assert.equal(
 );
 
 assert.equal(
-  readRepoJson('package.json').pnpm?.overrides?.['@sdkwork/notary-app-sdk'],
+  readWorkspaceOverrides(repoRoot)['@sdkwork/notary-app-sdk'],
   'workspace:*',
   'Repository root pnpm overrides must keep sdkwork-notary app SDK on workspace:*.',
 );
@@ -256,14 +258,14 @@ assert.ok(
 
 assert.match(
   packageWorkflowSource,
-  /sdkwork_notary_ref[\s\S]*SDKWORK_NOTARY_REF/u,
-  '.github/workflows/package.yml must expose sdkwork-notary release ref input and forward SDKWORK_NOTARY_REF.',
+  /dependency_refs_json:[\s\S]*"SDKWORK_NOTARY_REF":\s*"\$\{\{\s*vars\.SDKWORK_NOTARY_REF\s*\}\}"/u,
+  '.github/workflows/package.yml must forward SDKWORK_NOTARY_REF through dependency_refs_json to the reusable package workflow.',
 );
 
 assert.match(
   packageWorkflowSource,
-  /sdkwork_drive_ref[\s\S]*SDKWORK_DRIVE_REF/u,
-  '.github/workflows/package.yml must expose sdkwork-drive release ref input and forward SDKWORK_DRIVE_REF.',
+  /dependency_refs_json:[\s\S]*"SDKWORK_DRIVE_REF":\s*"\$\{\{\s*vars\.SDKWORK_DRIVE_REF\s*\}\}"/u,
+  '.github/workflows/package.yml must forward SDKWORK_DRIVE_REF through dependency_refs_json to the reusable package workflow.',
 );
 
 assert.deepEqual(

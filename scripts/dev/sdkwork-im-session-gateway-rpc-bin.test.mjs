@@ -62,7 +62,7 @@ assert.match(
 );
 assert.match(
   rpcBinCargo,
-  /sdkwork-im-rpc-service-rust/u,
+  /sdkwork_im_rpc_service_rust/u,
   'session-gateway rpc host must depend on sdkwork-im-rpc-service-rust',
 );
 

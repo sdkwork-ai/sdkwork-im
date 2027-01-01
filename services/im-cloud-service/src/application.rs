@@ -893,7 +893,9 @@ impl CloudService {
             .map(|last_used| Utc::now() - last_used >= Duration::seconds(60))
             .unwrap_or(true);
         if touch_due {
-            client.execute(
+            // Telemetry write is best-effort: a failed touch must not fail an
+            // otherwise valid credential resolution.
+            let _ = client.execute(
                 "UPDATE im_cloud_credentials SET last_used_at = NOW() \
                  WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
                    AND environment = $4 AND credential_id = $5",
@@ -904,7 +906,7 @@ impl CloudService {
                     &row.get::<_, String>("environment"),
                     &credential_id,
                 ],
-            )?;
+            );
         }
         Ok(crate::model::VerifiedServerCredential {
             scope: crate::model::AppScope {

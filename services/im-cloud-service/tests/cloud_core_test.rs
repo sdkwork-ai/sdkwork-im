@@ -19,11 +19,6 @@ use im_cloud_service::{
 use serde_json::json;
 
 fn database_url() -> String {
-    if let Ok(url) = std::env::var("SDKWORK_IM_CLOUD_TEST_DATABASE_URL")
-        && !url.trim().is_empty()
-    {
-        return url;
-    }
     if let Ok(url) = std::env::var("SDKWORK_DATABASE_URL")
         && !url.trim().is_empty()
     {

@@ -121,10 +121,36 @@ assert.equal(
   'topology/cloud.development.env',
   'cloud development must resolve from the source etc deployment index',
 );
+// The cloud development profile is branded per OEM deployment (etc/oem/<oem>),
+// so the assertion checks that both a server and a VITE build value consume
+// the deployed platform gateway host (never a loopback fallback) and that the
+// two stay aligned with each other.
+const gatewayUrlMatch = /^SDKWORK_IM_PLATFORM_API_GATEWAY_HTTP_URL=(https:\/\/api-dev\.[a-z0-9.-]+)$/mu.exec(
+  cloudDevelopmentProfileText,
+);
+assert.ok(
+  gatewayUrlMatch,
+  'cloud development must consume the deployed platform gateway without a loopback fallback',
+);
 assert.match(
   cloudDevelopmentProfileText,
-  /^SDKWORK_IM_PLATFORM_API_GATEWAY_HTTP_URL=https:\/\/api-dev\.sdkwork\.com$/mu,
-  'cloud development must consume the deployed platform gateway without a loopback fallback',
+  new RegExp(
+    `^VITE_SDKWORK_IM_PLATFORM_API_GATEWAY_HTTP_URL=${gatewayUrlMatch[1].replaceAll('.', '\\.')}$`,
+    'mu',
+  ),
+  'cloud development VITE gateway URL must match the server gateway URL',
+);
+const applicationBaseUrlMatch = /^SDKWORK_OEM_APPLICATION_BASE_URL=(https:\/\/[a-z0-9.-]+)$/mu.exec(
+  cloudDevelopmentProfileText,
+);
+assert.ok(applicationBaseUrlMatch, 'cloud development must declare the OEM application base URL');
+assert.match(
+  cloudDevelopmentProfileText,
+  new RegExp(
+    `^SDKWORK_IM_APPLICATION_PUBLIC_HTTP_URL=${applicationBaseUrlMatch[1].replaceAll('.', '\\.')}$`,
+    'mu',
+  ),
+  'cloud development application public URL must match the OEM application base URL',
 );
 const activeCloudDevelopmentProfileText = cloudDevelopmentProfileText
   .split(/\r?\n/u)

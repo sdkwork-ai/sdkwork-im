@@ -110,13 +110,18 @@ for (const route of capabilitySpec.openapiSelfServiceRoutes) {
 const standaloneGatewayMain = read('crates/sdkwork-api-im-standalone-gateway/src/main.rs');
 assert.match(
   standaloneGatewayMain,
-  /sdkwork_api_iam_assembly::bootstrap_iam_for_application\(\)/u,
+  /sdkwork_api_iam_assembly::bootstrap_iam_(?:app_)?for_application\(\)/u,
   'standalone gateway must bootstrap and consume IAM through the canonical API assembly',
 );
 assert.match(
   standaloneGatewayMain,
-  /let business_router = product_runtime_router[\s\S]*?\.merge\(api_assembly\.router\)[\s\S]*?\.merge\(dependencies\.router\)[\s\S]*?\.merge\(iam_router\)/u,
-  'standalone gateway must merge IAM after application and dependency assemblies so IAM wins over product-runtime catch-alls',
+  /let mut contributions = vec!\[im_contribution, iam_contribution\];[\s\S]*?contributions\.append\(&mut dependencies\.contributions\);[\s\S]*?module_registry\s*\n?\s*\.add_modules\(contributions\)/u,
+  'standalone gateway must compose the IM, IAM, and dependency contributions through the module registry',
+);
+assert.match(
+  standaloneGatewayMain,
+  /product_runtime_router\s*\n?\s*\.merge\(hosted\.router\)/u,
+  'standalone gateway must merge the composed hosted router over the product-runtime catch-all so IAM routes win',
 );
 
 for (const relativePath of [
@@ -161,10 +166,24 @@ for (const embeddedModule of capabilitySpec.embeddedModuleManifests ?? []) {
 const knowledgeRouteManifest = read(
   '../sdkwork-knowledgebase/crates/sdkwork-routes-knowledgebase-app-api/src/http_route_manifest.rs',
 );
+// PERMISSION_STANDARD_SPEC surface authorization tiers: the knowledgebase
+// app-api is a first-party consumer surface. Its routes carry dual-token
+// authentication only and enforce access through space ownership/ACL in the
+// service layer, never through OAuth-style per-route permission codes.
 assert.match(
   knowledgeRouteManifest,
-  /"spaces\.create"[\s\S]*?"knowledge\.spaces\.write"/u,
-  'knowledge spaces.create must require knowledge.spaces.write',
+  /HttpRoute::dual_token\([^)]*"knowledge",\s*operation_id\)/u,
+  'knowledge app-api routes must authenticate with dual tokens on the first-party consumer surface',
+);
+assert.match(
+  knowledgeRouteManifest,
+  /"spaces\.create"/u,
+  'knowledge app-api route manifest must declare spaces.create',
+);
+assert.doesNotMatch(
+  knowledgeRouteManifest,
+  /with_required_permission|knowledge\.spaces\.write/u,
+  'knowledge app-api routes must not attach domain permission codes; access is enforced by space ownership/ACL',
 );
 
 const mailAppBuild = read('../sdkwork-mail/crates/sdkwork-routes-mail-app-api/build.rs');

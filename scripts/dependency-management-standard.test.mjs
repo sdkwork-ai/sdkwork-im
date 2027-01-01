@@ -20,6 +20,8 @@ const expectedDependencyIds = [
   'sdkwork-agents',
   'sdkwork-mail',
   'sdkwork-community',
+  'sdkwork-comments',
+  'sdkwork-mcp',
   'sdkwork-company',
   'sdkwork-course',
   'sdkwork-ui',
@@ -238,7 +240,13 @@ function assertWorkflowRefs() {
   for (const dependencyId of expectedDependencyIds) {
     const inputName = `${dependencyId.replaceAll('-', '_')}_ref`;
     const envName = dependencyId.replaceAll('-', '_').toUpperCase();
-    assert(workflowYaml.includes(inputName), `.github/workflows/package.yml must expose ${inputName}`);
+    // The rendered entrypoint keeps workflow_dispatch under GitHub's 25-input
+    // budget: repositories with more refs than fit resolve each dependency from
+    // its repository variable (vars.<REF>) instead of a per-ref dispatch input.
+    assert(
+      workflowYaml.includes(inputName) || workflowYaml.includes(`vars.${envName}`),
+      `.github/workflows/package.yml must expose ${inputName} or resolve ${envName} from vars`,
+    );
     assert(workflowYaml.includes(envName), `.github/workflows/package.yml dependency_refs_json must include ${envName}`);
   }
 }

@@ -4,7 +4,13 @@ import {
   type SdkworkAppClient,
   type SdkworkAppConfig,
 } from '@sdkwork/course-app-sdk';
+import { configureCourseConsolePcHost } from '@sdkwork/course-pc-console';
 import type { Interceptors } from '@sdkwork/sdk-common';
+
+import {
+  ensureCourseBackendPcSessionBridge,
+  getCourseBackendSdkClientWithSession,
+} from './courseBackendPcIntegration';
 
 import { resolveAppSdkBaseUrl } from './appSdkClient';
 import {
@@ -161,4 +167,16 @@ export function resetCoursePcIntegration(): void {
   courseSessionListenerRegistered = false;
   imCoursePcPorts = null;
   resetCourseAppSdkClient();
+}
+
+/**
+ * Wires the sdkwork-course console host to this app's course backend session
+ * bridge. Kept in the IM core package so the app root does not hoist the
+ * domain facade package.
+ */
+export function bootstrapCourseConsolePcForIm(): void {
+  ensureCourseBackendPcSessionBridge();
+  configureCourseConsolePcHost({
+    getBackendClientWithSession: () => getCourseBackendSdkClientWithSession(),
+  });
 }

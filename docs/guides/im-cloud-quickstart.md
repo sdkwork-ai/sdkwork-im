@@ -128,5 +128,5 @@ node ../sdkwork-specs/tools/check-tenant-isolation-sql.mjs --root .
 pnpm test:apis-authority-standard
 ```
 
-The PostgreSQL integration tests read `SDKWORK_IM_CLOUD_TEST_DATABASE_URL` or the
-standard `SDKWORK_DATABASE_*` environment variables.
+The PostgreSQL integration tests read `SDKWORK_DATABASE_URL` (the canonical
+workspace key) or the other standard `SDKWORK_DATABASE_*` environment variables.

@@ -353,9 +353,23 @@ for (const dependencyName of sharedDependencyNames) {
 assert.equal(
   chatPcPackageJson.pnpm?.overrides,
   undefined,
-  'apps/sdkwork-im-pc must not declare pnpm.overrides; repository root package.json owns workspace overrides',
+  'apps/sdkwork-im-pc must not declare pnpm.overrides; the workspace pnpm-workspace.yaml owns workspace overrides',
 );
-const sharedSdkOverrides = readJson('package.json').pnpm?.overrides ?? {};
+function readWorkspaceOverrides() {
+  const yamlText = fs.readFileSync(path.join(repoRoot, 'pnpm-workspace.yaml'), 'utf8');
+  const lines = yamlText.split(/\r?\n/u);
+  const start = lines.findIndex((line) => /^overrides:\s*$/u.test(line));
+  const overrides = {};
+  if (start < 0) return overrides;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\S/u.test(line)) break;
+    const match = /^\s+["']?([^"':]+)["']?:\s*(.+?)\s*$/u.exec(line);
+    if (match) overrides[match[1]] = match[2];
+  }
+  return overrides;
+}
+const sharedSdkOverrides = readWorkspaceOverrides();
 for (const [dependencyName, expectedVersion] of Object.entries({
   '@sdkwork/im-app-sdk': 'workspace:*',
   '@sdkwork/im-backend-sdk': 'workspace:*',
@@ -399,8 +413,8 @@ assert.match(
 );
 assert.equal(
   packageJson.scripts['release:build'],
-  'pnpm exec sdkwork-app release:build',
-  'root release:build must delegate to the shared lifecycle facade',
+  'pnpm run check:release-access-token:require-anchor && pnpm exec sdkwork-app release:build',
+  'root release:build must gate on the release access-token anchor check before delegating to the shared lifecycle facade',
 );
 assert.match(
   releaseBuildSource,

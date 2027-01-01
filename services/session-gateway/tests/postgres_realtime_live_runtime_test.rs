@@ -23,6 +23,7 @@ fn test_session_gateway_realtime_runtime_uses_postgres_stores_for_rebuild_ack_an
         );
         return;
     };
+    ensure_shared_process_database_pools();
 
     let config = PostgresRealtimeConfig::new(database_url)
         .with_pool_max_size(4)
@@ -173,6 +174,29 @@ fn test_session_gateway_realtime_runtime_uses_postgres_stores_for_rebuild_ack_an
     assert_eq!(target_window.items.len(), 1);
     assert_eq!(target_window.items[0].device_id, target_device_id);
     assert_eq!(target_window.items[0].realtime_seq, 2);
+}
+
+/// The live runtime path builds adapters on the shared process r2d2 pool, so
+/// the process database pools must be bootstrapped before `connect_pool()`.
+fn ensure_shared_process_database_pools() {
+    if sdkwork_im_database_pool::is_im_process_database_pools_installed() {
+        return;
+    }
+    // The workspace profile reserves the temporary r2d2 capacity explicitly;
+    // a bare live test run may not carry it.
+    #[allow(unsafe_code)]
+    unsafe {
+        if std::env::var("SDKWORK_DATABASE_TEMPORARY_DRIVER_POOL_COUNT").is_err() {
+            std::env::set_var("SDKWORK_DATABASE_TEMPORARY_DRIVER_POOL_COUNT", "2");
+        }
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("session-gateway live test bootstrap runtime");
+    runtime
+        .block_on(sdkwork_im_database_pool::bootstrap_im_process_database_pools_from_env())
+        .expect("session-gateway live test should bootstrap shared IM process database pools");
 }
 
 fn runtime_for_pool(pool: PostgresRealtimePool) -> RealtimeDeliveryRuntime {

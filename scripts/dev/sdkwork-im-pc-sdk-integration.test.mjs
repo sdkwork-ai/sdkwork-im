@@ -952,7 +952,10 @@ assert.match(
 );
 assert.match(shopServiceSource, /\.catalog\.categories\.list\s*\(/u, 'Canonical shop service must list categories through catalog app SDK');
 assert.match(shopServiceSource, /\.catalog\.products\.list\s*\(/u, 'Canonical shop service must list products through catalog app SDK');
-assert.match(shopServiceSource, /\.cart\.items\.list\s*\(/u, 'Canonical shop service must read the cart through catalog app SDK');
+// Cart operations are federated to sdkwork-catalog and have no app SDK surface
+// yet; the canonical service fails closed instead of calling a retired cart route.
+assert.match(shopServiceSource, /cartUnavailable\s*\(/u, 'Canonical shop service must fail closed for cart operations without an SDK surface');
+assert.doesNotMatch(shopServiceSource, /\.cart\.items\.list\s*\(/u, 'Canonical shop service must not call the retired cart app SDK surface');
 assert.match(shopServiceSource, /\.checkout\.sessions\.create\s*\(/u, 'Canonical shop service must create checkout sessions through order app SDK');
 assert.match(
   ordersServiceSource,
@@ -965,8 +968,11 @@ assert.match(
   'Canonical orders service must list merchant orders through shop app SDK',
 );
 assert.doesNotMatch(commercePackageSource, /\bfetch\s*\(/u, 'Canonical commerce PC packages must not bypass generated SDKs with raw fetch');
+const commerceRuntimeSource = commercePackageSource
+  .replace(/\/\*[\s\S]*?\*\//gu, '')
+  .replace(/^\s*\/\/.*$/gmu, '');
 assert.doesNotMatch(
-  commercePackageSource,
+  commerceRuntimeSource,
   /\/(?:im|app|backend)\/v3/u,
   'Canonical commerce PC packages must not hand-code SDKWork API paths',
 );
@@ -1074,7 +1080,7 @@ assert.match(
 );
 assert.match(
   authRuntimePcReactSource,
-  /wrapCredentialEntryClient/u,
+  /(wrapCredentialEntryClient|readBootstrapAccessTokenFromProcessEnv[\s\S]*initializeCredentialEntryTokenManager)/u,
   'appbase PC auth runtime factory must wrap credential-entry IAM app SDK methods with bootstrap Access-Token preparation',
 );
 for (const method of ['logout', 'getCurrentSession']) {
@@ -4042,7 +4048,7 @@ assert.match(
 );
 const commonsApiSource = read('apps/sdkwork-im-pc/packages/sdkwork-im-pc-commons/src/api.ts');
 const consoleRolesSource = read('apps/sdkwork-im-pc/packages/sdkwork-im-console-roles/src/ConsoleRoles.tsx');
-const consoleCourseSource = read('../sdkwork-course/apps/sdkwork-course-pc/packages/sdkwork-course-pc-console/src/ConsoleCourse.tsx');
+const consoleCourseSource = read('../sdkwork-course/apps/sdkwork-course-pc/packages/sdkwork-course-pc-console/src/CourseAdminConsole.tsx');
 const consoleProductsSource = read('apps/sdkwork-im-pc/packages/sdkwork-im-console-product/src/ConsoleProducts.tsx');
 const consoleStoresSource = read('apps/sdkwork-im-pc/packages/sdkwork-im-console-shop/src/ConsoleStores.tsx');
 const integrationServiceSource = read('apps/sdkwork-im-pc/packages/sdkwork-im-console-integrations/src/services/IntegrationService.ts');
@@ -4073,13 +4079,13 @@ assert.match(
 );
 assert.match(
   consoleCourseSource,
-  /courseConsoleService\.(listCourses|createCourse|publishCourse|listCategories|createCategory)/u,
+  /courseConsoleService\.(listCourses|createCategory|reviewCourse|offlineCourse)/u,
   'console course surface must load and mutate courses through the backend SDK service',
 );
 assert.match(
   consoleCourseSource,
-  /ConsoleContractEmptyState/u,
-  'console course surface must render contract-empty state when no courses exist',
+  /ConsoleEmpty/u,
+  'console course surface must render an explicit empty state when no courses exist',
 );
 const consoleLayoutSource = read('apps/sdkwork-im-pc/packages/sdkwork-im-console-core/src/ConsoleLayout.tsx');
 assert.match(

@@ -986,7 +986,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1603,7 +1603,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1667,7 +1667,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-i18next:
         specifier: ^17.0.0
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
 
   ../sdkwork-course/sdks/_shared/course-contracts: {}
 
@@ -1711,7 +1711,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1829,7 +1829,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-i18next:
         specifier: ^17.0.0
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       sdkwork-drive-pc-commons:
         specifier: workspace:*
         version: link:../sdkwork-drive-pc-commons
@@ -2386,7 +2386,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2420,7 +2420,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2641,7 +2641,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-i18next:
         specifier: ^17.0.0
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-pdf:
         specifier: ^10.5.0
         version: 10.5.0(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2756,7 +2756,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2985,7 +2985,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3071,7 +3071,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-qr-code:
         specifier: '>=2.0.0'
         version: 2.2.0(react@19.3.1)
@@ -3150,7 +3150,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: ^17.0.0
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-qr-code:
         specifier: ^2.0.0
         version: 2.2.0(react@19.3.1)
@@ -3205,7 +3205,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3488,6 +3488,25 @@ importers:
         specifier: workspace:*
         version: link:../../../../sdkwork-utils/packages/sdkwork-utils-typescript
 
+  ../sdkwork-prompts/sdks/sdkwork-prompts-app-sdk/generated/server-openapi:
+    dependencies:
+      '@sdkwork/sdk-common':
+        specifier: workspace:*
+        version: link:../../../../../sdkwork-sdk-commons/sdkwork-sdk-common-typescript
+      '@sdkwork/utils':
+        specifier: workspace:*
+        version: link:../../../../../sdkwork-utils/packages/sdkwork-utils-typescript
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.39
+      rollup:
+        specifier: ^4.0.0
+        version: 4.62.4
+      typescript:
+        specifier: ^5.3.0
+        version: 5.9.3
+
   ../sdkwork-prompts/sdks/sdkwork-prompts-app-sdk/sdkwork-prompts-app-sdk-typescript:
     dependencies:
       '@sdkwork/sdk-common':
@@ -3615,7 +3634,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3844,9 +3863,6 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.4.1
         version: 1.4.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@sdkwork/iam-credential-entry':
-        specifier: workspace:*
-        version: link:../../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-credential-entry
       '@sdkwork/utils':
         specifier: workspace:*
         version: link:../../sdkwork-utils/packages/sdkwork-utils-typescript
@@ -3878,6 +3894,9 @@ importers:
         specifier: ^3.7.0
         version: 3.7.0
     devDependencies:
+      '@sdkwork/iam-credential-entry':
+        specifier: workspace:*
+        version: link:../../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-credential-entry
       '@tailwindcss/vite':
         specifier: 4.2.2
         version: 4.2.2(vite@8.1.5(@types/node@25.9.9)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.0))
@@ -3964,7 +3983,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3995,7 +4014,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4029,7 +4048,7 @@ importers:
         version: 19.3.1
       react-i18next:
         specifier: '>=17.0.0'
-        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-router:
         specifier: '>=7.0.0'
         version: 7.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -5128,9 +5147,6 @@ importers:
       '@sdkwork/core-pc-react':
         specifier: workspace:*
         version: link:../../../sdkwork-core/sdkwork-core-pc-react
-      '@sdkwork/course-pc-console':
-        specifier: workspace:*
-        version: link:../../../sdkwork-course/apps/sdkwork-course-pc/packages/sdkwork-course-pc-console
       '@sdkwork/drive-app-sdk':
         specifier: workspace:*
         version: link:../../../sdkwork-drive/sdks/sdkwork-drive-app-sdk/sdkwork-drive-app-sdk-typescript
@@ -5952,6 +5968,9 @@ importers:
       '@sdkwork/course-backend-sdk':
         specifier: workspace:*
         version: link:../../../../../sdkwork-course/sdks/sdkwork-course-backend-sdk/sdkwork-course-backend-sdk-typescript
+      '@sdkwork/course-pc-console':
+        specifier: workspace:*
+        version: link:../../../../../sdkwork-course/apps/sdkwork-course-pc/packages/sdkwork-course-pc-console
       '@sdkwork/course-pc-course':
         specifier: workspace:*
         version: link:../../../../../sdkwork-course/apps/sdkwork-course-pc/packages/sdkwork-course-pc-course
@@ -6376,28 +6395,12 @@ importers:
       '@sdkwork/sdk-common':
         specifier: workspace:*
         version: link:../../../../sdkwork-sdk-commons/sdkwork-sdk-common-typescript
+      '@sdkwork/utils':
+        specifier: workspace:*
+        version: link:../../../../sdkwork-utils/packages/sdkwork-utils-typescript
       ws:
         specifier: ^8.18.1
         version: 8.21.0
-
-  sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/generated/server-openapi:
-    dependencies:
-      '@sdkwork/sdk-common':
-        specifier: workspace:*
-        version: link:../../../../../../sdkwork-sdk-commons/sdkwork-sdk-common-typescript
-      '@sdkwork/utils':
-        specifier: workspace:*
-        version: link:../../../../../../sdkwork-utils/packages/sdkwork-utils-typescript
-    devDependencies:
-      '@types/node':
-        specifier: ^20.0.0
-        version: 20.19.39
-      rollup:
-        specifier: ^4.0.0
-        version: 4.62.4
-      typescript:
-        specifier: ^5.3.0
-        version: 5.9.3
 
 packages:
 
@@ -11457,6 +11460,22 @@ packages:
 
   react-i18next@17.1.0:
     resolution: {integrity: sha512-4VouOnTDyvhvqXx6WZ+s3/cgSiaLutILdYkO3P1Ms+4qcKR7At+JP4Vi7IeHkVLyVV+DmN1l23Pn73UcwSGGPA==}
+    peerDependencies:
+      i18next: 26.5.3
+      react: 19.3.1
+      react-dom: '*'
+      react-native: '*'
+      typescript: ^5 || ^6 || ^7
+    peerDependenciesMeta:
+      react-dom:
+        optional: true
+      react-native:
+        optional: true
+      typescript:
+        optional: true
+
+  react-i18next@17.1.13:
+    resolution: {integrity: sha512-ZxhOSlyKSKPtbUNPLwYMmE3w3bhoc0jaZJZ6bc7wGOT6cLbrbs//6m01HxCLtFdSjHvFpwFwoPhxxzIlHSs9cw==}
     peerDependencies:
       i18next: 26.5.3
       react: 19.3.1
@@ -17607,6 +17626,17 @@ snapshots:
       typescript: 6.0.2
 
   react-i18next@17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3):
+    dependencies:
+      '@babel/runtime': 7.29.7
+      html-parse-stringify: 4.0.1
+      i18next: 26.5.3(typescript@6.0.3)
+      react: 19.3.1
+      use-sync-external-store: 1.6.0(react@19.3.1)
+    optionalDependencies:
+      react-dom: 19.3.1(react@19.3.1)
+      typescript: 6.0.3
+
+  react-i18next@17.1.13(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3):
     dependencies:
       '@babel/runtime': 7.29.7
       html-parse-stringify: 4.0.1

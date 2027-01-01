@@ -16,10 +16,22 @@ for (const symbol of [
   'materialize_commits_on_transaction',
   'materialize_commit_on',
   'FRIEND_REQUEST_UPDATE_STATUS_SQL',
-  'FRIENDSHIP_UPSERT_ACTIVE_PAIR_SQL',
+  'FRIENDSHIP_GET_BY_PAIR_SQL',
+  'FRIENDSHIP_REACTIVATE_PAIR_SQL',
+  'ensure_normalized_row_matches',
 ]) {
   assert.ok(materializeWrites.includes(symbol), `materialize_writes must implement ${symbol}`);
 }
+assert.match(
+  materializeWrites,
+  /if current_friendship_id != friendship_id && current_status != "removed"/u,
+  'social materialization must forbid silent overwrite of an active friendship with a different friendship_id',
+);
+assert.match(
+  materializeWrites,
+  /ensure_normalized_row_matches\(/u,
+  'ON CONFLICT DO NOTHING inserts must verify the surviving normalized row against the payload',
+);
 assert.match(
   materializeWrites,
   /pub fn materialize_commits_on_transaction\(\s*\n\s*txn: &mut postgres::Transaction/,

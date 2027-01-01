@@ -246,7 +246,10 @@ for (const packageJsonPath of listPackageJsonFiles()) {
   const relativePath = path.relative(repoRoot, packageJsonPath);
   const workspacePackage = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
   const packageName = workspacePackage.name;
-  const declared = new Set(Object.keys(workspacePackage.dependencies ?? {}));
+  const declared = new Set([
+    ...Object.keys(workspacePackage.dependencies ?? {}),
+    ...Object.keys(workspacePackage.peerDependencies ?? {}),
+  ]);
 
   assert.notEqual(
     JSON.stringify(workspacePackage.dependencies ?? {}),
