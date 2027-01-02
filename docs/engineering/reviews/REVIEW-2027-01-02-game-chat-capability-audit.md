@@ -117,6 +117,12 @@ Recorded results on the remote host (Ubuntu 26.04, Rust 1.99.1, Node 24.22.0):
 - IM SDK family regenerated (all 9 language transports) for optional
   `conversationId` and optional `maxMembers`; generator family verification
   passed.
+- Full `scripts/run-sdkwork-im-standards-verification.mjs` passed on the remote
+  host after syncing: all repository standard checks, the 83-test
+  workflow-commercial-gates suite, SDK family contract, `verify-repo`, and the
+  embedded IAM workspace audit passed.
+- `node docs/sites/scripts/generate-contract-inventories.mjs --check` passed
+  after syncing the generated API schema and database inventory docs.
 - Remote verification used local OpenSSL development headers extracted without
   sudo (`OPENSSL_DIR` under the build user's home) because the host had runtime
   `libssl3t64` but not `libssl-dev`; no repository change depends on that host
