@@ -311,6 +311,20 @@ public class ChatApi {
         return try await client.post(ApiPaths.imPath("/chat/rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))/leave"), body: nil, responseType: RoomsLeaveResponse.self)
     }
 
+    /// List room message history
+    public func roomsMessagesList(roomId: String, cursor: String? = nil, pageSize: Int? = nil) async throws -> ConversationMessageListResponse? {
+        let query = buildQueryString([
+            QueryParameterSpec(name: "cursor", value: cursor, style: "form", explode: true, allowReserved: false, contentType: nil),
+            QueryParameterSpec(name: "page_size", value: pageSize, style: "form", explode: true, allowReserved: false, contentType: nil)
+        ])
+        return try await client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/chat/rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))/messages"), query), responseType: ConversationMessageListResponse.self)
+    }
+
+    /// Post a room message
+    public func roomsMessagesCreate(roomId: String, body: PostMessageRequest) async throws -> RoomsMessagesCreateResponse201? {
+        return try await client.post(ApiPaths.imPath("/chat/rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))/messages"), body: body, params: nil, headers: nil, contentType: "application/json", responseType: RoomsMessagesCreateResponse201.self)
+    }
+
     private struct PathParameterSpec {
         let name: String
         let style: String

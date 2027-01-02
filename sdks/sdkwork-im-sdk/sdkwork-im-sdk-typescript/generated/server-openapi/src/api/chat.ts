@@ -4,11 +4,41 @@ import type { ApiRequestOptions, HttpClient } from '../http/client';
 import type { AckResponse, AddConversationMemberRequest, BindDirectChatRequest, ChangeConversationMemberRoleRequest, ConversationAgentAssignments, ConversationBindingView, ConversationInboxEntry, ConversationMember, ConversationMessageEntry, ConversationPreferencesView, ConversationProfileView, ConversationSummaryView, CreateAgentDialogRequest, CreateAgentHandoffRequest, CreateConversationRequest, CreateConversationResult, CreateRoomRequest, CreateSystemChannelRequest, CreateThreadConversationRequest, EditMessageRequest, EnterRoomResponse, FavoriteMessageRequest, MessageFavoriteType, MessageFavoriteView, MessageInteractionSummaryView, MessageMutationResult, MessagePinMutationResult, MessageReactionMutationResult, MessageReactionRequest, MessageSearchHit, PageInfo, PostMessageRequest, PostMessageResult, ReadCursorView, RecallMessageRequest, RemoveConversationMemberRequest, RoomView, SharedChannelLinkSyncRequest, SharedChannelLinkSyncResponse, SignalTypingResult, TransferConversationOwnerRequest, TypingIndicatorListItem, UpdateConversationAgentsRequest, UpdateConversationPreferencesRequest, UpdateConversationProfileRequest, UpdateReadCursorRequest, WelcomeEnsureView } from '../types';
 
 
-export class ChatRoomsApi {
+export interface ChatRoomsMessagesListParams {
+  cursor?: string;
+  pageSize?: number;
+}
+
+export class ChatRoomsMessagesApi {
   private client: HttpClient;
 
   constructor(client: HttpClient) {
     this.client = client;
+  }
+
+
+/** List room message history */
+  async list(roomId: string, params?: ChatRoomsMessagesListParams, requestOptions?: ApiRequestOptions): Promise<{ items: ConversationMessageEntry[]; pageInfo: PageInfo; highWatermark: string; }> {
+    const query = buildQueryString([
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: ConversationMessageEntry[]; pageInfo: PageInfo; highWatermark: string; }>(appendQueryString(imApiPath(`/chat/rooms/${serializePathParameter(roomId, { name: 'roomId', style: 'simple', explode: false })}/messages`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+
+/** Post a room message */
+  async create(roomId: string, body: PostMessageRequest, requestOptions?: ApiRequestOptions): Promise<PostMessageResult> {
+    return this.client.request<PostMessageResult>(imApiPath(`/chat/rooms/${serializePathParameter(roomId, { name: 'roomId', style: 'simple', explode: false })}/messages`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export class ChatRoomsApi {
+  private client: HttpClient;
+  public readonly messages: ChatRoomsMessagesApi;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+    this.messages = new ChatRoomsMessagesApi(client);
   }
 
 

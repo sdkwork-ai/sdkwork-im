@@ -373,6 +373,22 @@ impl ChatApi {
         self.client.post(&path, Option::<&serde_json::Value>::None, None, None, None).await
     }
 
+    /// List room message history
+    pub async fn rooms_messages_list(&self, room_id: &str, cursor: Option<&str>, page_size: Option<i64>) -> Result<serde_json::Value, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+        ]);
+        let path = append_query_string(im_path(&format!("/chat/rooms/{}/messages", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false)))), &query);
+        self.client.get(&path, None, None).await
+    }
+
+    /// Post a room message
+    pub async fn rooms_messages_create(&self, room_id: &str, body: &PostMessageRequest) -> Result<PostMessageResult, SdkworkError> {
+        let path = im_path(&format!("/chat/rooms/{}/messages", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
+        self.client.post(&path, Some(body), None, None, Some("application/json")).await
+    }
+
 }
 
 struct PathParameterSpec<'a> {

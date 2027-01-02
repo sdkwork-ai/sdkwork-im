@@ -371,6 +371,22 @@ public class ChatApi {
         return client.convertValue(raw, new TypeReference<RoomsLeaveResponse>() {});
     }
 
+    /** List room message history */
+    public ConversationMessageListResponse roomsMessagesList(String roomId, String cursor, Integer pageSize) throws Exception {
+        String query = buildQueryString(List.of(
+            new QueryParameterSpec("cursor", cursor, "form", true, false, null),
+            new QueryParameterSpec("page_size", pageSize, "form", true, false, null)
+        ));
+        Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/chat/rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + "/messages"), query));
+        return client.convertValue(raw, new TypeReference<ConversationMessageListResponse>() {});
+    }
+
+    /** Post a room message */
+    public RoomsMessagesCreateResponse201 roomsMessagesCreate(String roomId, PostMessageRequest body) throws Exception {
+        Object raw = client.post(ApiPaths.imPath("/chat/rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + "/messages"), body, null, null, "application/json");
+        return client.convertValue(raw, new TypeReference<RoomsMessagesCreateResponse201>() {});
+    }
+
     private record PathParameterSpec(String name, String style, boolean explode) {}
 
     private static String serializePathParameter(Object value, PathParameterSpec spec) {

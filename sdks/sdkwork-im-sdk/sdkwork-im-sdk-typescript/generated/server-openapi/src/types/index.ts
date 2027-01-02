@@ -279,6 +279,7 @@ export type { RoomsCreateResponse201 } from './rooms-create-response201';
 export type { RoomsRetrieveResponse } from './rooms-retrieve-response';
 export type { RoomsEnterResponse } from './rooms-enter-response';
 export type { RoomsLeaveResponse } from './rooms-leave-response';
+export type { RoomsMessagesCreateResponse201 } from './rooms-messages-create-response201';
 export type { SpacesCreateResponse201 } from './spaces-create-response201';
 export type { SpacesListResponse } from './spaces-list-response';
 export type { SpacesRetrieveResponse } from './spaces-retrieve-response';

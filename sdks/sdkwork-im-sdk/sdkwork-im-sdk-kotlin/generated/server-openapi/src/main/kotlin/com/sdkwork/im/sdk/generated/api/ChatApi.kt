@@ -364,6 +364,22 @@ class ChatApi(private val client: HttpClient) {
         return client.convertValue(raw, object : TypeReference<RoomsLeaveResponse>() {})
     }
 
+    /** List room message history */
+    suspend fun roomsMessagesList(roomId: String, cursor: String? = null, pageSize: Int? = null): ConversationMessageListResponse? {
+        val query = buildQueryString(listOf(
+            QueryParameterSpec("cursor", cursor, "form", true, false, null),
+            QueryParameterSpec("page_size", pageSize, "form", true, false, null)
+        ))
+        val raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/chat/rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}/messages"), query))
+        return client.convertValue(raw, object : TypeReference<ConversationMessageListResponse>() {})
+    }
+
+    /** Post a room message */
+    suspend fun roomsMessagesCreate(roomId: String, body: PostMessageRequest): RoomsMessagesCreateResponse201? {
+        val raw = client.post(ApiPaths.imPath("/chat/rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}/messages"), body, null, null, "application/json")
+        return client.convertValue(raw, object : TypeReference<RoomsMessagesCreateResponse201>() {})
+    }
+
     private data class PathParameterSpec(val name: String, val style: String, val explode: Boolean)
 
     private fun serializePathParameter(value: Any?, spec: PathParameterSpec): String {

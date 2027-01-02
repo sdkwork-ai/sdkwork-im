@@ -545,6 +545,29 @@ class ChatApi {
       return map == null ? null : RoomsLeaveResponse.fromJson(map);
     })();
   }
+
+  /// List room message history
+  Future<ConversationMessageListResponse?> roomsMessagesList(String roomId, [String? cursor, int? pageSize]) async {
+    final query = buildQueryString([
+      QueryParameterSpec('cursor', cursor, 'form', true, false, null),
+      QueryParameterSpec('page_size', pageSize, 'form', true, false, null)
+    ]);
+    final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.imPath('/chat/rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}/messages'), query));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : ConversationMessageListResponse.fromJson(map);
+    })();
+  }
+
+  /// Post a room message
+  Future<RoomsMessagesCreateResponse201?> roomsMessagesCreate(String roomId, PostMessageRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.post(ApiPaths.imPath('/chat/rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}/messages'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : RoomsMessagesCreateResponse201.fromJson(map);
+    })();
+  }
 }
 
 class PathParameterSpec {

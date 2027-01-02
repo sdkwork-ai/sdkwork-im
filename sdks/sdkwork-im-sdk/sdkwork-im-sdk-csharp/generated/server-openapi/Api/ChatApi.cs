@@ -488,6 +488,27 @@ namespace Sdkwork.Im.Sdk.Generated.Api
             return await _client.PostAsync<Sdkwork.Im.Sdk.Generated.Models.RoomsLeaveResponse>(ApiPaths.ImPath($"/chat/rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}/leave"), null);
         }
 
+        /// <summary>
+        /// List room message history
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.ConversationMessageListResponse?> RoomsMessagesListAsync(string roomId, string? cursor = null, int? pageSize = null)
+        {
+            var queryString = BuildQueryString(new[]
+            {
+                new QueryParameterSpec("cursor", cursor, "form", true, false, null),
+                new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            });
+            return await _client.GetAsync<Sdkwork.Im.Sdk.Generated.Models.ConversationMessageListResponse>(ApiPaths.AppendQueryString(ApiPaths.ImPath($"/chat/rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}/messages"), queryString));
+        }
+
+        /// <summary>
+        /// Post a room message
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.RoomsMessagesCreateResponse201?> RoomsMessagesCreateAsync(string roomId, Sdkwork.Im.Sdk.Generated.Models.PostMessageRequest body)
+        {
+            return await _client.PostAsync<Sdkwork.Im.Sdk.Generated.Models.RoomsMessagesCreateResponse201>(ApiPaths.ImPath($"/chat/rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}/messages"), body, null, null, "application/json");
+        }
+
         private sealed record PathParameterSpec(string Name, string Style, bool Explode);
 
         private static string SerializePathParameter(object? value, PathParameterSpec spec)
