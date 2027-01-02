@@ -125,8 +125,13 @@ Console.WriteLine(result);
 ### chat
 
 ```csharp
-// Ensure the current user received the system-agent Welcome message
-var result = await client.Chat.MeWelcomeEnsureAsync();
+// List active rooms for the caller tenant and organization
+var query = new Dictionary<string, object>
+{
+    ["cursor"] = "cursor",
+    ["page_size"] = 2,
+};
+var result = await client.Chat.RoomsListAsync(query);
 Console.WriteLine(result);
 ```
 

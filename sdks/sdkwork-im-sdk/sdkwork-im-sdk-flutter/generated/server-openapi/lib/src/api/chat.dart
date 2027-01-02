@@ -509,6 +509,19 @@ class ChatApi {
     })();
   }
 
+  /// List active rooms for the caller tenant and organization
+  Future<RoomsListResponse?> roomsList([String? cursor, int? pageSize]) async {
+    final query = buildQueryString([
+      QueryParameterSpec('cursor', cursor, 'form', true, false, null),
+      QueryParameterSpec('page_size', pageSize, 'form', true, false, null)
+    ]);
+    final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.imPath('/chat/rooms'), query));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : RoomsListResponse.fromJson(map);
+    })();
+  }
+
   /// Create a live, chat, or game room bound to a group conversation
   Future<RoomsCreateResponse201?> roomsCreate(CreateRoomRequest body) async {
     final payload = body.toJson();
@@ -528,6 +541,16 @@ class ChatApi {
     })();
   }
 
+  /// Update mutable room capacity policy for an owner or administrator
+  Future<RoomsUpdateResponse?> roomsUpdate(String roomId, UpdateRoomRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.patch(ApiPaths.imPath('/chat/rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : RoomsUpdateResponse.fromJson(map);
+    })();
+  }
+
   /// Enter a room as the authenticated principal
   Future<RoomsEnterResponse?> roomsEnter(String roomId) async {
     final response = await _client.post(ApiPaths.imPath('/chat/rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}/enter'));
@@ -543,6 +566,15 @@ class ChatApi {
     return (() {
       final map = sdkworkResponseAsMap(response);
       return map == null ? null : RoomsLeaveResponse.fromJson(map);
+    })();
+  }
+
+  /// Dissolve a room as its owner and archive the bound conversation
+  Future<RoomsDissolveResponse?> roomsDissolve(String roomId) async {
+    final response = await _client.post(ApiPaths.imPath('/chat/rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}/dissolve'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : RoomsDissolveResponse.fromJson(map);
     })();
   }
 

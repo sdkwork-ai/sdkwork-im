@@ -121,8 +121,12 @@ print(result)
 ### chat
 
 ```python
-# Ensure the current user received the system-agent Welcome message
-result = client.chat.me.welcome.create_ensure()
+# List active rooms for the caller tenant and organization
+params = {
+    'cursor': 'cursor',
+    'page_size': 2,
+}
+result = client.chat.rooms.list(params)
 print(result)
 ```
 

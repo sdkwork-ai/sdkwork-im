@@ -132,8 +132,11 @@ System.out.println(result);
 ### chat
 
 ```java
-// Ensure the current user received the system-agent Welcome message
-ChatMeWelcomeEnsureResponse result = client.getChat().meWelcomeEnsure();
+// List active rooms for the caller tenant and organization
+Map<String, Object> params = new LinkedHashMap<>();
+params.put("cursor", "cursor");
+params.put("page_size", 2);
+RoomsListResponse result = client.getChat().roomsList(params);
 System.out.println(result);
 ```
 

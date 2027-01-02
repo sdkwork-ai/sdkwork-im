@@ -126,8 +126,12 @@ println(result)
 ### chat
 
 ```kotlin
-// Ensure the current user received the system-agent Welcome message
-val result = client.chat.meWelcomeEnsure()
+// List active rooms for the caller tenant and organization
+val params = linkedMapOf<String, Any>(
+    "cursor" to "cursor",
+    "page_size" to 2
+)
+val result = client.chat.roomsList(params)
 println(result)
 ```
 

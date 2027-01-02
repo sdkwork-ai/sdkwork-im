@@ -291,6 +291,15 @@ public class ChatApi {
         return try await client.post(ApiPaths.imPath("/chat/messages/\(serializePathParameter(messageId, PathParameterSpec(name: "messageId", style: "simple", explode: false)))/unpin"), body: nil, responseType: MessagesUnpinResponse.self)
     }
 
+    /// List active rooms for the caller tenant and organization
+    public func roomsList(cursor: String? = nil, pageSize: Int? = nil) async throws -> RoomsListResponse? {
+        let query = buildQueryString([
+            QueryParameterSpec(name: "cursor", value: cursor, style: "form", explode: true, allowReserved: false, contentType: nil),
+            QueryParameterSpec(name: "page_size", value: pageSize, style: "form", explode: true, allowReserved: false, contentType: nil)
+        ])
+        return try await client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/chat/rooms"), query), responseType: RoomsListResponse.self)
+    }
+
     /// Create a live, chat, or game room bound to a group conversation
     public func roomsCreate(body: CreateRoomRequest) async throws -> RoomsCreateResponse201? {
         return try await client.post(ApiPaths.imPath("/chat/rooms"), body: body, params: nil, headers: nil, contentType: "application/json", responseType: RoomsCreateResponse201.self)
@@ -301,6 +310,11 @@ public class ChatApi {
         return try await client.get(ApiPaths.imPath("/chat/rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))"), responseType: RoomsRetrieveResponse.self)
     }
 
+    /// Update mutable room capacity policy for an owner or administrator
+    public func roomsUpdate(roomId: String, body: UpdateRoomRequest) async throws -> RoomsUpdateResponse? {
+        return try await client.patch(ApiPaths.imPath("/chat/rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))"), body: body, params: nil, headers: nil, contentType: "application/json", responseType: RoomsUpdateResponse.self)
+    }
+
     /// Enter a room as the authenticated principal
     public func roomsEnter(roomId: String) async throws -> RoomsEnterResponse? {
         return try await client.post(ApiPaths.imPath("/chat/rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))/enter"), body: nil, responseType: RoomsEnterResponse.self)
@@ -309,6 +323,11 @@ public class ChatApi {
     /// Leave a room as the authenticated principal
     public func roomsLeave(roomId: String) async throws -> RoomsLeaveResponse? {
         return try await client.post(ApiPaths.imPath("/chat/rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))/leave"), body: nil, responseType: RoomsLeaveResponse.self)
+    }
+
+    /// Dissolve a room as its owner and archive the bound conversation
+    public func roomsDissolve(roomId: String) async throws -> RoomsDissolveResponse? {
+        return try await client.post(ApiPaths.imPath("/chat/rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))/dissolve"), body: nil, responseType: RoomsDissolveResponse.self)
     }
 
     /// List room message history

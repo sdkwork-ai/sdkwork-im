@@ -5726,6 +5726,108 @@ class CreateConversationResult {
   }
 }
 
+class UpdateRoomRequest {
+  final int maxMembers;
+
+  UpdateRoomRequest({
+    required this.maxMembers
+  });
+
+  factory UpdateRoomRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateRoomRequest(
+      maxMembers: (() {
+        final value = json['maxMembers'];
+        if (value is! int) {
+          throw FormatException('UpdateRoomRequest.maxMembers is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'maxMembers': maxMembers,
+    };
+  }
+}
+
+class RoomDissolveResult {
+  final String roomId;
+  final String conversationId;
+  final bool accepted;
+  final String status;
+  final String eventId;
+  final String archivedAt;
+
+  RoomDissolveResult({
+    required this.roomId,
+    required this.conversationId,
+    required this.accepted,
+    required this.status,
+    required this.eventId,
+    required this.archivedAt
+  });
+
+  factory RoomDissolveResult.fromJson(Map<String, dynamic> json) {
+    return RoomDissolveResult(
+      roomId: (() {
+        final value = json['roomId']?.toString();
+        if (value == null) {
+          throw FormatException('RoomDissolveResult.roomId is required');
+        }
+        return value;
+      })(),
+      conversationId: (() {
+        final value = json['conversationId']?.toString();
+        if (value == null) {
+          throw FormatException('RoomDissolveResult.conversationId is required');
+        }
+        return value;
+      })(),
+      accepted: (() {
+        final value = json['accepted'];
+        if (value is! bool) {
+          throw FormatException('RoomDissolveResult.accepted is required');
+        }
+        return value;
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('RoomDissolveResult.status is required');
+        }
+        return value;
+      })(),
+      eventId: (() {
+        final value = json['eventId']?.toString();
+        if (value == null) {
+          throw FormatException('RoomDissolveResult.eventId is required');
+        }
+        return value;
+      })(),
+      archivedAt: (() {
+        final value = json['archivedAt']?.toString();
+        if (value == null) {
+          throw FormatException('RoomDissolveResult.archivedAt is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'roomId': roomId,
+      'conversationId': conversationId,
+      'accepted': accepted,
+      'status': status,
+      'eventId': eventId,
+      'archivedAt': archivedAt,
+    };
+  }
+}
+
 class CreateRoomRequest {
   final String? conversationId;
   final String roomId;
@@ -14120,6 +14222,52 @@ class MessagesUnpinResponse {
   }
 }
 
+class RoomsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  RoomsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory RoomsListResponse.fromJson(Map<String, dynamic> json) {
+    return RoomsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('RoomsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('RoomsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('RoomsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
 class RoomsCreateResponse201 {
   final int code;
   final dynamic data;
@@ -14212,6 +14360,52 @@ class RoomsRetrieveResponse {
   }
 }
 
+class RoomsUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  RoomsUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory RoomsUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return RoomsUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('RoomsUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('RoomsUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('RoomsUpdateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
 class RoomsEnterResponse {
   final int code;
   final dynamic data;
@@ -14289,6 +14483,52 @@ class RoomsLeaveResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('RoomsLeaveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class RoomsDissolveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  RoomsDissolveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory RoomsDissolveResponse.fromJson(Map<String, dynamic> json) {
+    return RoomsDissolveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('RoomsDissolveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('RoomsDissolveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('RoomsDissolveResponse.traceId is required');
         }
         return value;
       })()

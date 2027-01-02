@@ -121,8 +121,12 @@ const result = await client.social.friendRequests.pending.count.retrieve();
 ### chat
 
 ```typescript
-// Ensure the current user received the system-agent Welcome message
-const result = await client.chat.me.welcome.ensure();
+// List active rooms for the caller tenant and organization
+const params = {
+  cursor: 'cursor',
+  page_size: 2,
+};
+const result = await client.chat.rooms.list(params);
 ```
 
 ### spaces

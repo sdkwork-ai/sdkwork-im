@@ -457,6 +457,19 @@ namespace Sdkwork.Im.Sdk.Generated.Api
         }
 
         /// <summary>
+        /// List active rooms for the caller tenant and organization
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.RoomsListResponse?> RoomsListAsync(string? cursor = null, int? pageSize = null)
+        {
+            var queryString = BuildQueryString(new[]
+            {
+                new QueryParameterSpec("cursor", cursor, "form", true, false, null),
+                new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            });
+            return await _client.GetAsync<Sdkwork.Im.Sdk.Generated.Models.RoomsListResponse>(ApiPaths.AppendQueryString(ApiPaths.ImPath("/chat/rooms"), queryString));
+        }
+
+        /// <summary>
         /// Create a live, chat, or game room bound to a group conversation
         /// </summary>
         public async Task<Sdkwork.Im.Sdk.Generated.Models.RoomsCreateResponse201?> RoomsCreateAsync(Sdkwork.Im.Sdk.Generated.Models.CreateRoomRequest body)
@@ -473,6 +486,14 @@ namespace Sdkwork.Im.Sdk.Generated.Api
         }
 
         /// <summary>
+        /// Update mutable room capacity policy for an owner or administrator
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.RoomsUpdateResponse?> RoomsUpdateAsync(string roomId, Sdkwork.Im.Sdk.Generated.Models.UpdateRoomRequest body)
+        {
+            return await _client.PatchAsync<Sdkwork.Im.Sdk.Generated.Models.RoomsUpdateResponse>(ApiPaths.ImPath($"/chat/rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}"), body, null, null, "application/json");
+        }
+
+        /// <summary>
         /// Enter a room as the authenticated principal
         /// </summary>
         public async Task<Sdkwork.Im.Sdk.Generated.Models.RoomsEnterResponse?> RoomsEnterAsync(string roomId)
@@ -486,6 +507,14 @@ namespace Sdkwork.Im.Sdk.Generated.Api
         public async Task<Sdkwork.Im.Sdk.Generated.Models.RoomsLeaveResponse?> RoomsLeaveAsync(string roomId)
         {
             return await _client.PostAsync<Sdkwork.Im.Sdk.Generated.Models.RoomsLeaveResponse>(ApiPaths.ImPath($"/chat/rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}/leave"), null);
+        }
+
+        /// <summary>
+        /// Dissolve a room as its owner and archive the bound conversation
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.RoomsDissolveResponse?> RoomsDissolveAsync(string roomId)
+        {
+            return await _client.PostAsync<Sdkwork.Im.Sdk.Generated.Models.RoomsDissolveResponse>(ApiPaths.ImPath($"/chat/rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}/dissolve"), null);
         }
 
         /// <summary>

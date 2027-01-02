@@ -110,8 +110,12 @@ print(result);
 
 ### chat
 ```dart
-// Ensure the current user received the system-agent Welcome message
-final result = await client.chat.meWelcomeEnsure();
+// List active rooms for the caller tenant and organization
+final params = <String, dynamic>{
+  'cursor': 'cursor',
+  'page_size': 2,
+};
+final result = await client.chat.roomsList(params);
 print(result);
 ```
 
