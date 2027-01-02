@@ -12,20 +12,19 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use im_platform_contracts::{
     ProviderHealthSnapshot, PushDeliveryResult, PushMessage, PushProvider,
 };
 use im_time::utc_now_rfc3339_millis;
-use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use sdkwork_im_contract_core::ContractError;
-use serde::Serialize;
+use sdkwork_open_apple::apns::{
+    apns_jwt_expiry, apns_payload, fresh_apns_jwt_assertion, parse_apns_response as parse_apns_outcome,
+    ApnsEnvironment, ApnsMessage, ApnsSendOutcome, APNS_JWT_TTL_SECONDS,
+};
 
-const APNS_DEVELOPMENT_HOST: &str = "api.sandbox.push.apple.com";
-const APNS_PRODUCTION_HOST: &str = "api.push.apple.com";
 const APNS_REQUEST_TIMEOUT_SECONDS: u64 = 30;
-const APNS_JWT_TTL_SECONDS: u64 = 3_500;
 
 /// APNs adapter configuration.
 #[derive(Clone, Debug)]
@@ -56,20 +55,13 @@ impl ApnsConfig {
         })
     }
 
-    fn host(&self) -> &str {
-        if self.sandbox {
-            APNS_DEVELOPMENT_HOST
-        } else {
-            APNS_PRODUCTION_HOST
-        }
+    fn environment(&self) -> ApnsEnvironment {
+        ApnsEnvironment::from_sandbox(self.sandbox)
     }
-}
 
-#[derive(Debug, Serialize)]
-struct ApnsJwtClaims {
-    iss: String,
-    iat: u64,
-    exp: u64,
+    fn host(&self) -> &str {
+        self.environment().host()
+    }
 }
 
 /// APNs push notification adapter.
@@ -93,23 +85,9 @@ impl ApnsPushProvider {
                 self.config.key_path.display()
             ))
         })?;
-        let encoding_key = EncodingKey::from_ec_pem(key_pem.as_bytes()).map_err(|error| {
-            ContractError::Unavailable(format!("invalid APNs P8 private key: {error}"))
-        })?;
-        let issued_at = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|error| ContractError::Unavailable(format!("system clock error: {error}")))?
-            .as_secs();
-        let claims = ApnsJwtClaims {
-            iss: self.config.team_id.clone(),
-            iat: issued_at,
-            exp: issued_at.saturating_add(APNS_JWT_TTL_SECONDS),
-        };
-        let mut header = Header::new(Algorithm::ES256);
-        header.kid = Some(self.config.key_id.clone());
-        encode(&header, &claims, &encoding_key).map_err(|error| {
-            ContractError::Unavailable(format!("APNs JWT signing failed: {error}"))
-        })
+        fresh_apns_jwt_assertion(&self.config.team_id, &self.config.key_id, &key_pem).map_err(
+            |error| ContractError::Unavailable(format!("APNs JWT signing failed: {error}")),
+        )
     }
 
     fn make_request(
@@ -128,7 +106,7 @@ impl ApnsPushProvider {
         }
 
         let jwt = self.sign_jwt()?;
-        let url = format!("https://{}/3/device/{}", self.config.host(), device_token);
+        let url = self.config.environment().push_url(device_token);
         let client = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(APNS_REQUEST_TIMEOUT_SECONDS))
             .build()
@@ -162,58 +140,28 @@ fn parse_apns_response(
     headers: &reqwest::header::HeaderMap,
     body: Option<String>,
 ) -> Result<PushDeliveryResult, ContractError> {
-    let provider_message_id = headers
-        .get("apns-id")
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
+    let apns_id = headers.get("apns-id").and_then(|value| value.to_str().ok());
+    let outcome = parse_apns_outcome(status_code, apns_id, body.as_deref());
+    Ok(push_delivery_result(outcome))
+}
 
-    if (200..300).contains(&status_code) {
-        return Ok(PushDeliveryResult {
-            accepted: true,
-            provider_message_id,
-            error: None,
-            token_invalid: false,
-        });
+fn push_delivery_result(outcome: ApnsSendOutcome) -> PushDeliveryResult {
+    PushDeliveryResult {
+        accepted: outcome.accepted,
+        provider_message_id: outcome.provider_message_id,
+        error: outcome.error,
+        token_invalid: outcome.token_invalid,
     }
-
-    let reason = body
-        .as_deref()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
-        .and_then(|payload| {
-            payload
-                .get("reason")
-                .and_then(serde_json::Value::as_str)
-                .map(str::to_owned)
-        })
-        .unwrap_or_else(|| format!("HTTP {status_code}"));
-
-    let token_invalid = matches!(
-        reason.as_str(),
-        "BadDeviceToken" | "DeviceTokenNotForTopic" | "Unregistered" | "ExpiredToken"
-    ) || status_code == 410;
-
-    Ok(PushDeliveryResult {
-        accepted: false,
-        provider_message_id,
-        error: Some(format!("apns delivery failed: {reason}")),
-        token_invalid,
-    })
 }
 
 impl PushProvider for ApnsPushProvider {
     fn send(&self, message: &PushMessage) -> Result<PushDeliveryResult, ContractError> {
-        let aps = serde_json::json!({
-            "aps": {
-                "alert": {
-                    "title": message.title,
-                    "body": message.body,
-                },
-                "badge": 1,
-                "sound": "default",
-                "content-available": if message.content_available { 1 } else { 0 },
-            },
-            "category": message.category,
-            "payload": message.payload,
+        let aps = apns_payload(&ApnsMessage {
+            title: message.title.clone(),
+            body: message.body.clone(),
+            category: message.category.clone(),
+            payload: message.payload.clone(),
+            content_available: message.content_available,
         });
         let message_id = format!("apns_{}", utc_now_rfc3339_millis());
         self.make_request(&message.device_token, &aps, &message_id)
@@ -315,21 +263,10 @@ mod tests {
     }
 
     #[test]
-    fn test_sign_jwt_claims_carry_required_iat_and_exp() {
-        let provider = ApnsPushProvider::new(sample_config());
-        // Signing requires a real P8 key file; assert the claim struct itself
-        // carries both required APNs claims with the configured TTL so the
-        // constant can never silently become dead code again.
+    fn test_apns_jwt_ttl_stays_below_one_hour_limit() {
         let issued_at = 1_700_000_000u64;
-        let claims = ApnsJwtClaims {
-            iss: provider.config.team_id.clone(),
-            iat: issued_at,
-            exp: issued_at.saturating_add(APNS_JWT_TTL_SECONDS),
-        };
-        assert_eq!(claims.exp.saturating_sub(claims.iat), APNS_JWT_TTL_SECONDS);
-        assert!(
-            claims.exp.saturating_sub(claims.iat) <= 3_600,
-            "APNs provider tokens must not exceed the one-hour expiry limit"
-        );
+        let expires_at = apns_jwt_expiry(issued_at);
+        assert_eq!(expires_at.saturating_sub(issued_at), APNS_JWT_TTL_SECONDS);
+        assert!(expires_at.saturating_sub(issued_at) <= 3_600);
     }
 }

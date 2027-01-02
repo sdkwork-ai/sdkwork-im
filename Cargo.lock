@@ -3066,10 +3066,9 @@ version = "0.1.0"
 dependencies = [
  "im-platform-contracts",
  "im-time",
- "jsonwebtoken",
  "reqwest 0.12.28",
  "sdkwork-im-contract-core",
- "serde",
+ "sdkwork-open-apple",
  "serde_json",
  "tracing",
 ]
