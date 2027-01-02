@@ -984,7 +984,7 @@ fn encode_udp_data_error(error: &DataTransferError) -> Vec<u8> {
 #[allow(clippy::too_many_arguments)]
 async fn run_udp_data_peer_task(
     socket: Arc<UdpSocket>,
-    mut receiver: tokio::sync::mpsc::Receiver<sdkwork_im_data_transfer::DataDelivery>,
+    mut receiver: sdkwork_im_data_transfer::DataLinkReceiver,
     peer_addr: Arc<Mutex<SocketAddr>>,
     expires_at: Arc<Mutex<Instant>>,
     data_transfer: Arc<DataTransferRuntime>,

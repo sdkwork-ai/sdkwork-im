@@ -504,6 +504,179 @@ fn realtime_backpressure_drops_without_blocking_publish() {
 }
 
 #[test]
+fn realtime_link_queue_drops_oldest_to_keep_fresh_frames() {
+    let mut config = test_config();
+    config.link_queue_capacity = 16;
+    let runtime = DataTransferRuntime::new(config);
+    let owner = caller("owner");
+    let channel_id = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Realtime),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("channel")
+        .channel
+        .channel_id;
+    let (link, mut receiver) = runtime.register_link(&owner, "dev_a").expect("link");
+    runtime
+        .refresh_link_subscriptions(&link, std::slice::from_ref(&channel_id))
+        .expect("subscribe");
+    for index in 0..20u8 {
+        runtime
+            .publish(
+                &owner,
+                channel_id.as_str(),
+                PublishRequest {
+                    payload: vec![index; 8],
+                    ..base_publish()
+                },
+            )
+            .expect("publish");
+    }
+    let first = receiver.try_recv().expect("first retained frame");
+    assert_eq!(first.message.seq, 5, "oldest four realtime frames must be evicted");
+    let mut retained = vec![first.message.seq];
+    while let Ok(delivery) = receiver.try_recv() {
+        retained.push(delivery.message.seq);
+    }
+    assert_eq!(retained, (5..=20).collect::<Vec<_>>());
+    assert_eq!(runtime.stats().total_realtime_dropped, 4);
+}
+
+#[test]
+fn bulk_flood_does_not_starve_or_drop_realtime_frames() {
+    let mut config = test_config();
+    config.link_queue_capacity = 16;
+    config.default_retained_messages_standard = 256;
+    let runtime = DataTransferRuntime::new(config);
+    let owner = caller("owner");
+    let channel_id = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Standard),
+                allowed_protocols: Some(vec![
+                    DataTransportProtocol::Udp,
+                    DataTransportProtocol::Tcp,
+                ]),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("channel")
+        .channel
+        .channel_id;
+    let (link, mut receiver) = runtime.register_link(&owner, "dev_a").expect("link");
+    runtime
+        .refresh_link_subscriptions(&link, std::slice::from_ref(&channel_id))
+        .expect("subscribe");
+
+    let mut bulk_dropped = 0usize;
+    for index in 0..100u32 {
+        let outcome = runtime
+            .publish(
+                &owner,
+                channel_id.as_str(),
+                PublishRequest {
+                    delivery_class: Some(DataDeliveryTier::Bulk),
+                    protocol: Some(DataTransportProtocol::Tcp),
+                    client_message_id: Some(format!("bulk-{index}")),
+                    payload: vec![1; 16],
+                    ..base_publish()
+                },
+            )
+            .expect("bulk publish");
+        bulk_dropped += outcome.dropped_links;
+    }
+    assert!(bulk_dropped > 0, "bulk lane must shed overflow");
+    let after_bulk = runtime.stats();
+    assert_eq!(after_bulk.total_realtime_dropped, 0);
+    assert!(after_bulk.total_backpressure_dropped > 0);
+
+    for index in 0..8u8 {
+        let outcome = runtime
+            .publish(
+                &owner,
+                channel_id.as_str(),
+                PublishRequest {
+                    delivery_class: Some(DataDeliveryTier::Realtime),
+                    protocol: Some(DataTransportProtocol::Udp),
+                    client_message_id: Some(format!("rt-{index}")),
+                    payload: vec![2; 16],
+                    ..base_publish()
+                },
+            )
+            .expect("realtime publish");
+        assert_eq!(outcome.dropped_links, 0);
+        assert_eq!(outcome.delivered_links, 1);
+    }
+    assert_eq!(runtime.stats().total_realtime_dropped, 0);
+    for index in 0..8usize {
+        let delivery = receiver.try_recv().expect("realtime prioritized");
+        assert_eq!(delivery.message.delivery_class, DataDeliveryTier::Realtime);
+        assert_eq!(delivery.message.client_message_id.as_deref(), Some(format!("rt-{index}").as_str()));
+    }
+    let mut remaining_bulk = 0usize;
+    while let Ok(delivery) = receiver.try_recv() {
+        assert_eq!(delivery.message.delivery_class, DataDeliveryTier::Bulk);
+        remaining_bulk += 1;
+    }
+    assert!(remaining_bulk <= 8);
+}
+
+#[tokio::test]
+async fn data_link_receiver_completes_async_recv_and_closes_after_drop() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let channel_id = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Realtime),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("channel")
+        .channel
+        .channel_id;
+    let (link, mut receiver) = runtime.register_link(&owner, "dev_async").expect("link");
+    runtime
+        .refresh_link_subscriptions(&link, std::slice::from_ref(&channel_id))
+        .expect("subscribe");
+    let runtime_for_publish = runtime.clone();
+    let channel_for_publish = channel_id.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        runtime_for_publish
+            .publish(
+                &owner,
+                channel_for_publish.as_str(),
+                PublishRequest {
+                    payload: b"async-frame".to_vec(),
+                    ..base_publish()
+                },
+            )
+            .expect("publish");
+    });
+    let delivery = tokio::time::timeout(Duration::from_secs(2), receiver.recv())
+        .await
+        .expect("receiver timeout")
+        .expect("delivery");
+    assert_eq!(delivery.message.payload, b"async-frame");
+    drop(link);
+    assert!(receiver.try_recv().is_err());
+    let closed = tokio::time::timeout(Duration::from_secs(1), receiver.recv())
+        .await
+        .expect("close timeout");
+    assert!(closed.is_none());
+}
+
+#[test]
 fn fragmentation_reassembles_out_of_order_and_rejects_corruption() {
     let payload: Vec<u8> = (0..5000u32).map(|value| (value % 251) as u8).collect();
     let fragments = sdkwork_im_data_transfer::fragment_payload("msg-1", &payload, 1024, 16)

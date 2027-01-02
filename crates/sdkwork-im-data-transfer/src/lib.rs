@@ -24,4 +24,6 @@ pub use model::{
     DataMemberRole, DataMessage, DataTransferStats, DataTransportProtocol, ListChannelsOutcome,
     PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
 };
-pub use runtime::{DataLinkRegistration, DataTransferRuntime, LinkKey};
+pub use runtime::{
+    DataLinkReceiver, DataLinkRegistration, DataLinkTryRecvError, DataTransferRuntime, LinkKey,
+};

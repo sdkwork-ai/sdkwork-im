@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::fmt;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use dashmap::DashMap;
 use sdkwork_utils_rust::{base64url_decode, base64url_encode};
-use tokio::sync::mpsc;
+use tokio::sync::Notify;
 
 use crate::config::DataTransferConfig;
 use crate::error::{DataTransferError, DataTransferResult};
@@ -51,8 +52,187 @@ impl LinkKey {
 
 struct LinkEntry {
     generation: u64,
-    sender: mpsc::Sender<DataDelivery>,
+    sender: LinkSender,
     channels: HashSet<String>,
+}
+
+#[derive(Default)]
+struct LinkQueueState {
+    realtime: VecDeque<DataDelivery>,
+    standard: VecDeque<DataDelivery>,
+    bulk: VecDeque<DataDelivery>,
+    closed: bool,
+}
+
+struct LinkQueueShared {
+    state: Mutex<LinkQueueState>,
+    notify: Notify,
+    realtime_capacity: usize,
+    standard_capacity: usize,
+    bulk_capacity: usize,
+}
+
+enum LinkEnqueueOutcome {
+    Accepted,
+    AcceptedWithDrop,
+    Dropped,
+    Closed,
+}
+
+struct LinkSender {
+    shared: Arc<LinkQueueShared>,
+}
+
+impl LinkSender {
+    fn enqueue(
+        &self,
+        tier: DataDeliveryTier,
+        delivery: DataDelivery,
+    ) -> LinkEnqueueOutcome {
+        let mut state = match self.shared.state.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if state.closed {
+            return LinkEnqueueOutcome::Closed;
+        }
+        let outcome = match tier {
+            DataDeliveryTier::Realtime => {
+                if state.realtime.len() >= self.shared.realtime_capacity {
+                    state.realtime.pop_front();
+                    state.realtime.push_back(delivery);
+                    LinkEnqueueOutcome::AcceptedWithDrop
+                } else {
+                    state.realtime.push_back(delivery);
+                    LinkEnqueueOutcome::Accepted
+                }
+            }
+            DataDeliveryTier::Standard => {
+                if state.standard.len() >= self.shared.standard_capacity {
+                    LinkEnqueueOutcome::Dropped
+                } else {
+                    state.standard.push_back(delivery);
+                    LinkEnqueueOutcome::Accepted
+                }
+            }
+            DataDeliveryTier::Bulk => {
+                if state.bulk.len() >= self.shared.bulk_capacity {
+                    LinkEnqueueOutcome::Dropped
+                } else {
+                    state.bulk.push_back(delivery);
+                    LinkEnqueueOutcome::Accepted
+                }
+            }
+        };
+        let wake = !matches!(outcome, LinkEnqueueOutcome::Dropped);
+        drop(state);
+        if wake {
+            self.shared.notify.notify_one();
+        }
+        outcome
+    }
+}
+
+impl Drop for LinkSender {
+    fn drop(&mut self) {
+        let mut state = match self.shared.state.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        state.closed = true;
+        drop(state);
+        self.shared.notify.notify_one();
+    }
+}
+
+fn pop_next_delivery(state: &mut LinkQueueState) -> Option<DataDelivery> {
+    state
+        .realtime
+        .pop_front()
+        .or_else(|| state.standard.pop_front())
+        .or_else(|| state.bulk.pop_front())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DataLinkTryRecvError {
+    Empty,
+    Disconnected,
+}
+
+impl fmt::Display for DataLinkTryRecvError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Empty => formatter.write_str("data link queue is empty"),
+            Self::Disconnected => formatter.write_str("data link queue is disconnected"),
+        }
+    }
+}
+
+impl std::error::Error for DataLinkTryRecvError {}
+
+/// Priority-ordered receiver for one connected transport link.
+///
+/// Realtime frames are drained first and use a drop-oldest bounded ring so
+/// position/state updates stay fresh. Standard and bulk frames use separate
+/// bounded lanes and drop-newest on overflow, so a bulk burst can never evict
+/// realtime frames or exhaust the realtime lane.
+pub struct DataLinkReceiver {
+    shared: Arc<LinkQueueShared>,
+}
+
+impl DataLinkReceiver {
+    pub async fn recv(&mut self) -> Option<DataDelivery> {
+        loop {
+            let notified = self.shared.notify.notified();
+            {
+                let mut state = match self.shared.state.lock() {
+                    Ok(guard) => guard,
+                    Err(poisoned) => poisoned.into_inner(),
+                };
+                if let Some(delivery) = pop_next_delivery(&mut state) {
+                    return Some(delivery);
+                }
+                if state.closed {
+                    return None;
+                }
+            }
+            notified.await;
+        }
+    }
+
+    pub fn try_recv(&mut self) -> Result<DataDelivery, DataLinkTryRecvError> {
+        let mut state = match self.shared.state.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if let Some(delivery) = pop_next_delivery(&mut state) {
+            return Ok(delivery);
+        }
+        if state.closed {
+            Err(DataLinkTryRecvError::Disconnected)
+        } else {
+            Err(DataLinkTryRecvError::Empty)
+        }
+    }
+}
+
+fn create_link_queue(base_capacity: usize) -> (LinkSender, DataLinkReceiver) {
+    let realtime_capacity = base_capacity.max(1);
+    let standard_capacity = base_capacity.max(16);
+    let bulk_capacity = (base_capacity / 2).max(8);
+    let shared = Arc::new(LinkQueueShared {
+        state: Mutex::new(LinkQueueState::default()),
+        notify: Notify::new(),
+        realtime_capacity,
+        standard_capacity,
+        bulk_capacity,
+    });
+    (
+        LinkSender {
+            shared: Arc::clone(&shared),
+        },
+        DataLinkReceiver { shared },
+    )
 }
 
 struct LinkRegistrationInner {
@@ -986,15 +1166,27 @@ impl DataTransferRuntime {
                 message: Arc::clone(&shared_message),
                 channel_mode: channel_snapshot.mode,
             };
-            match entry.value().sender.try_send(delivery) {
-                Ok(()) => {
+            match entry.value().sender.enqueue(tier, delivery) {
+                LinkEnqueueOutcome::Accepted => {
                     delivered_links += 1;
                     self.inner
                         .metrics
                         .total_deliveries
                         .fetch_add(1, Ordering::Relaxed);
                 }
-                Err(mpsc::error::TrySendError::Full(_)) => {
+                LinkEnqueueOutcome::AcceptedWithDrop => {
+                    delivered_links += 1;
+                    dropped_links += 1;
+                    self.inner
+                        .metrics
+                        .total_deliveries
+                        .fetch_add(1, Ordering::Relaxed);
+                    self.inner
+                        .metrics
+                        .total_realtime_dropped
+                        .fetch_add(1, Ordering::Relaxed);
+                }
+                LinkEnqueueOutcome::Dropped => {
                     dropped_links += 1;
                     if tier == DataDeliveryTier::Realtime {
                         self.inner
@@ -1008,7 +1200,7 @@ impl DataTransferRuntime {
                             .fetch_add(1, Ordering::Relaxed);
                     }
                 }
-                Err(mpsc::error::TrySendError::Closed(_)) => {}
+                LinkEnqueueOutcome::Closed => {}
             }
         }
         self.inner
@@ -1113,11 +1305,11 @@ impl DataTransferRuntime {
         &self,
         caller: &DataCaller,
         device_id: &str,
-    ) -> DataTransferResult<(DataLinkRegistration, mpsc::Receiver<DataDelivery>)> {
+    ) -> DataTransferResult<(DataLinkRegistration, DataLinkReceiver)> {
         validate_caller(caller)?;
         validate_identifier("deviceId", device_id)?;
         let key = LinkKey::new(caller, device_id);
-        let (sender, receiver) = mpsc::channel(self.inner.config.link_queue_capacity.max(16));
+        let (sender, receiver) = create_link_queue(self.inner.config.link_queue_capacity);
         let generation = self
             .inner
             .next_link_generation
