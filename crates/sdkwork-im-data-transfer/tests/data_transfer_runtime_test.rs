@@ -721,15 +721,14 @@ fn multi_channel_concurrent_fanout_regression() {
     let runtime = DataTransferRuntime::new(DataTransferConfig {
         publish_rate_per_second: 100_000.0,
         publish_burst: 100_000.0,
-        link_queue_capacity: 1_024,
+        link_queue_capacity: 2_048,
         default_retained_messages_realtime: 512,
         max_queued_messages_per_channel: 512,
         ..test_config()
     });
     let owner = caller("owner");
     let mut channels = Vec::new();
-    let mut links = Vec::new();
-    for channel_index in 0..8u32 {
+    for _ in 0..8u32 {
         let channel_id = runtime
             .create_channel(
                 &owner,
@@ -743,16 +742,17 @@ fn multi_channel_concurrent_fanout_regression() {
             .expect("channel")
             .channel
             .channel_id;
-        for device_index in 0..4u32 {
-            let (link, receiver) = runtime
-                .register_link(&owner, &format!("dev_{device_index}"))
-                .expect("register link");
-            runtime
-                .refresh_link_subscriptions(&link, std::slice::from_ref(&channel_id))
-                .expect("subscribe");
-            links.push((link, receiver));
-        }
         channels.push(channel_id);
+    }
+    let mut links = Vec::new();
+    for device_index in 0..4u32 {
+        let (link, receiver) = runtime
+            .register_link(&owner, &format!("dev_{device_index}"))
+            .expect("register link");
+        runtime
+            .refresh_link_subscriptions(&link, channels.as_slice())
+            .expect("subscribe all channels");
+        links.push((link, receiver));
     }
     let started = std::time::Instant::now();
     let mut handles = Vec::new();
