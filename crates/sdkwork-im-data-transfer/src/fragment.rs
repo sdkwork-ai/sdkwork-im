@@ -95,6 +95,7 @@ pub struct FragmentReassembler {
     max_pending_messages: usize,
     max_pending_bytes: usize,
     max_pending_byte_budget: usize,
+    message_timeout: Duration,
     current_bytes: usize,
 }
 

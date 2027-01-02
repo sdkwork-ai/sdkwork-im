@@ -529,11 +529,8 @@ impl DataTransferRuntime {
             }
             state.channel.max_retained_messages =
                 max_retained.min(self.inner.config.max_queued_messages_per_channel);
-            trim_log(
-                &mut state,
-                &self.inner.metrics,
-                state.channel.max_retained_messages,
-            );
+            let retained_limit = state.channel.max_retained_messages;
+            trim_log(&mut state, &self.inner.metrics, retained_limit);
         }
         state.channel.delivery_class = next_tier;
         state.channel.allowed_protocols = next_protocols;

@@ -725,7 +725,7 @@ pub struct DataMessageListData {
 }
 
 impl DataMessageListData {
-    pub fn new(outcome: crate::model::PullOutcome) -> Self {
+    pub fn new(outcome: PullOutcome) -> Self {
         let next_cursor = if outcome.has_more || !outcome.items.is_empty() {
             Some(encode_message_cursor(outcome.next_after_seq))
         } else {
