@@ -6,6 +6,13 @@ import {
   decodeDataPayload,
   encodeDataPayload,
 } from '../dist/data-module.js';
+import {
+  IM_DATA_PROFILE_METADATA_KEYS,
+  createImGameDataChannelBody,
+  createImGameDataEnvelope,
+  parseImGameDataEnvelope,
+  resolveImDataGameProfile,
+} from '../dist/data-scenarios.js';
 import { ImSdkClient } from '../dist/sdk.js';
 import { createImDataStream } from '../dist/data-stream.js';
 import {
@@ -350,5 +357,164 @@ describe('data stream client', () => {
       payload: encodeDataPayload(Uint8Array.from([1, 2, 3])),
     });
     assert.equal(errors.at(-1).code, 'data_fragment_invalid');
+  });
+});
+
+describe('game data transfer profiles', () => {
+  it('resolves uniform scenario defaults and reserved metadata for game profiles', () => {
+    const realtime = resolveImDataGameProfile({
+      gameKey: 'moba-arena',
+      scenario: 'realtime-state',
+      schema: 'game.moba.position.v1',
+      maxMembers: 10,
+      maxPayloadBytes: 4096,
+      metadata: { 'moba.region': 'cn-east' },
+    });
+    assert.equal(realtime.mode, 'group');
+    assert.equal(realtime.deliveryClass, 'realtime');
+    assert.deepEqual(realtime.allowedProtocols, ['udp', 'tcp', 'quic', 'websocket']);
+    assert.equal(realtime.metadata[IM_DATA_PROFILE_METADATA_KEYS.gameKey], 'moba-arena');
+    assert.equal(realtime.metadata[IM_DATA_PROFILE_METADATA_KEYS.scenario], 'realtime-state');
+    assert.equal(realtime.metadata[IM_DATA_PROFILE_METADATA_KEYS.schema], 'game.moba.position.v1');
+    assert.equal(realtime.metadata[IM_DATA_PROFILE_METADATA_KEYS.schemaVersion], '1');
+    assert.equal(realtime.metadata['moba.region'], 'cn-east');
+    assert.equal(realtime.maxPayloadBytes, '4096');
+
+    const announcement = createImGameDataChannelBody({
+      gameKey: 'world',
+      scenario: 'broadcast-announcement',
+      schema: 'game.world.notice.v1',
+      schemaVersion: 2,
+    });
+    assert.equal(announcement.mode, 'broadcast');
+    assert.equal(announcement.deliveryClass, 'standard');
+    assert.deepEqual(announcement.allowedProtocols, ['tcp', 'websocket']);
+    assert.equal(announcement.metadata[IM_DATA_PROFILE_METADATA_KEYS.schemaVersion], '2');
+
+    const snapshot = resolveImDataGameProfile({
+      gameKey: 'replay',
+      scenario: 'bulk-snapshot',
+      schema: 'game.replay.snapshot.v1',
+    });
+    assert.equal(snapshot.deliveryClass, 'bulk');
+
+    const reliable = resolveImDataGameProfile({
+      gameKey: 'chess',
+      scenario: 'reliable-event',
+      schema: 'game.chess.move.v1',
+      mode: 'direct',
+      directPeerPrincipalId: 'player-2',
+    });
+    assert.equal(reliable.mode, 'direct');
+    assert.equal(reliable.directPeerPrincipalId, 'player-2');
+    assert.equal(reliable.deliveryClass, 'standard');
+  });
+
+  it('rejects invalid scenario, schema, and reserved metadata overrides', () => {
+    assert.throws(
+      () => resolveImDataGameProfile({ gameKey: 'chess', scenario: 'realtime-state', schema: 'game.chess.move.v1', deliveryClass: 'standard' }),
+      /requires deliveryClass/u,
+    );
+    assert.throws(
+      () => resolveImDataGameProfile({ gameKey: 'world', scenario: 'broadcast-announcement', schema: 'game.world.notice.v1', mode: 'group' }),
+      /requires mode/u,
+    );
+    assert.throws(
+      () => resolveImDataGameProfile({ gameKey: 'chess', scenario: 'reliable-event', schema: 'Game.Chess.Move' }),
+      /must match/u,
+    );
+    assert.throws(
+      () => resolveImDataGameProfile({ gameKey: 'chess', scenario: 'reliable-event', schema: 'game.chess.move.v1', schemaVersion: 0 }),
+      /positive integer/u,
+    );
+    assert.throws(
+      () => resolveImDataGameProfile({
+        gameKey: 'chess',
+        scenario: 'reliable-event',
+        schema: 'game.chess.move.v1',
+        metadata: { 'sdkwork.game.key': 'override' },
+      }),
+      /managed by the game data profile helper/u,
+    );
+    assert.throws(
+      () => resolveImDataGameProfile({
+        gameKey: 'chess',
+        scenario: 'reliable-event',
+        schema: 'game.chess.move.v1',
+        mode: 'direct',
+      }),
+      /directPeerPrincipalId/u,
+    );
+  });
+
+  it('creates game channels and publishes uniform envelopes through ImDataModule', async () => {
+    const calls = [];
+    const port = {
+      channels: {
+        list: async () => ({ items: [], pageInfo: { mode: 'cursor', hasMore: false } }),
+        create: async (body) => { calls.push(['create', body]); return { channelId: 'dch_game', ...body }; },
+        retrieve: async () => ({ channelId: 'dch_game' }),
+        update: async () => ({ channelId: 'dch_game' }),
+        delete: async () => {},
+        ack: async () => ({ channelId: 'dch_game', ackedSeq: '0', trimmedThroughSeq: '0' }),
+        members: { list: async () => ({ items: [], pageInfo: { mode: 'cursor', hasMore: false } }), create: async () => ({}), delete: async () => {} },
+        messages: {
+          list: async () => ({ channelId: 'dch_game', items: [], pageInfo: { mode: 'cursor', hasMore: false }, trimmedThroughSeq: '0', ackedSeq: '0' }),
+          create: async (channelId, body) => { calls.push(['publish', channelId, body]); return { duplicate: false, deliveredLinks: '0', droppedLinks: '0', message: {} }; },
+        },
+      },
+      stats: { retrieve: async () => ({ channelCount: '1' }) },
+    };
+    const module = new ImDataModule(port);
+    const profile = {
+      gameKey: 'chess',
+      scenario: 'reliable-event',
+      schema: 'game.chess.move.v1',
+      schemaVersion: 1,
+      maxMembers: 2,
+      maxPayloadBytes: 32768,
+      maxRetainedMessages: 128,
+      ttlMs: 60000,
+    };
+    const channel = await module.createGameChannel(profile);
+    assert.equal(channel.channelId, 'dch_game');
+    const createBody = calls[0][1];
+    assert.equal(createBody.mode, 'group');
+    assert.equal(createBody.deliveryClass, 'standard');
+    assert.equal(createBody.maxMembers, 2);
+    assert.equal(createBody.maxPayloadBytes, '32768');
+    assert.equal(createBody.maxRetainedMessages, 128);
+    assert.equal(createBody.ttlMs, '60000');
+    assert.equal(createBody.metadata['sdkwork.game.key'], 'chess');
+
+    await module.publishGameJson('dch_game', profile, { from: 'e2', to: 'e4' }, { clientMessageId: 'move-1' });
+    const publishCall = calls[1];
+    assert.equal(publishCall[0], 'publish');
+    assert.equal(publishCall[1], 'dch_game');
+    assert.equal(publishCall[2].contentType, 'application/json');
+    assert.equal(publishCall[2].clientMessageId, 'move-1');
+    const envelope = JSON.parse(decodeDataPayload(publishCall[2].payload) instanceof Uint8Array
+      ? new TextDecoder().decode(decodeDataPayload(publishCall[2].payload))
+      : String(decodeDataPayload(publishCall[2].payload)));
+    assert.equal(envelope.schema, 'game.chess.move.v1');
+    assert.equal(envelope.schemaVersion, 1);
+    assert.equal(envelope.gameKey, 'chess');
+    assert.deepEqual(envelope.payload, { from: 'e2', to: 'e4' });
+    assert.match(envelope.sentAtMs, /^[0-9]+$/u);
+
+    const directEnvelope = createImGameDataEnvelope(profile, { tick: 1 }, { sentAtMs: 42n });
+    assert.equal(directEnvelope.sentAtMs, '42');
+
+    const parsed = parseImGameDataEnvelope(JSON.stringify(directEnvelope));
+    assert.equal(parsed.schema, 'game.chess.move.v1');
+    assert.equal(parsed.schemaVersion, 1);
+    assert.equal(parsed.gameKey, 'chess');
+    assert.equal(parsed.sentAtMs, '42');
+    assert.deepEqual(parsed.payload, { tick: 1 });
+    assert.throws(() => parseImGameDataEnvelope('{}'), /must match/u);
+    assert.throws(
+      () => parseImGameDataEnvelope({ schema: 'game.x', schemaVersion: 1, gameKey: 'chess', sentAtMs: '1' }),
+      /requires payload/u,
+    );
   });
 });

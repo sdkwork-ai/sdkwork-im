@@ -11,7 +11,9 @@ Specs:
 This guide is the third-party integration entrypoint for the Sdkwork IM tiered data
 transfer capability. It explains how to pick an SDK, authenticate, manage channels,
 publish and recover data, and wire the live network path for games and realtime
-applications.
+applications. Game application scenarios, custom game transfer profiles, and the
+uniform game data envelope are documented in the
+[game scenarios guide](im-data-transfer-game-scenarios.md).
 
 Capability behavior and wire semantics remain authoritative in
 [`specs/IM_DATA_TRANSFER_SPEC.md`](../../../specs/IM_DATA_TRANSFER_SPEC.md) and the
@@ -27,6 +29,8 @@ This guide links to those authorities instead of redefining them.
 | Reliable application events | `standard` | `direct`, `group`, `broadcast` | TCP, QUIC, WebSocket, HTTP |
 | Large payload / store-and-forward | `bulk` | `direct`, `group`, `broadcast` | TCP, QUIC, WebSocket, HTTP |
 | Channel management | all | all | HTTP `/im/v3/api/data/*` |
+| Game-defined transfer profiles | scenario-selected | direct/group/broadcast | Reserved channel `metadata` + SDK profile helpers |
+| Uniform game data envelope | all | all | Shared JSON envelope on any HTTP/CCP data path |
 | Catch-up recovery | `standard`, `bulk` | all | HTTP pull/ACK or CCP pull/ACK |
 | Runtime observability | all | all | HTTP `/im/v3/api/data/stats` (caller-scoped) |
 
@@ -70,6 +74,12 @@ publish support. Other languages can use the generated HTTP data API for managem
 publish, pull/ACK, and stats, and follow the CCP frame contract in
 [`specs/IM_DATA_TRANSFER_SPEC.md`](../../../specs/IM_DATA_TRANSFER_SPEC.md) when their
 host application needs a long-lived live transport.
+
+Every language workspace also includes a complete game data-transfer demo under
+`sdkwork-im-sdk-<language>/demo/` (Flutter: `composed/im_sdk_composed/example/`).
+Each demo defines the same game profile helper and uniform envelope over the
+language's generated or composed SDK; see section 10 and the
+[game scenarios guide](im-data-transfer-game-scenarios.md).
 
 Generated response wrappers follow each generator's language convention:
 
@@ -251,7 +261,7 @@ created = client.data.channels.create(
         ttl_ms="60000",
     )
 )
-channel_id = created.data["item"]["channelId"]
+channel_id = created["data"]["item"]["channelId"]
 
 client.data.channels.members.create(
     channel_id,
@@ -688,6 +698,47 @@ Use a `broadcast` channel with `deliveryClass: "realtime"`:
 - Bulk messages are stored with a longer default TTL (24 hours) and isolated in a
   lower-priority per-link queue; they never evict realtime frames.
 
+### 5.5 Game-Defined Transfer Profiles And Unified Envelope
+
+A game customizes its data transfer capability without changing the server by
+declaring a profile: `gameKey`, `scenario`, `schema`, `schemaVersion`, optional
+limits/protocols, and game-owned `metadata`. The profile maps onto the generic
+channel create request and four reserved channel metadata keys:
+
+- `sdkwork.game.key`
+- `sdkwork.data.scenario` (`realtime-state`, `reliable-event`,
+  `bulk-snapshot`, `broadcast-announcement`)
+- `sdkwork.data.schema`
+- `sdkwork.data.schemaVersion`
+
+The server validates token formats and scenario/tier/mode/protocol consistency on
+create and update (for example `realtime-state` requires `deliveryClass:
+"realtime"` and rejects `http`; `broadcast-announcement` requires mode `broadcast`
+and `deliveryClass: "standard"`), persists the metadata, and remains completely
+game-agnostic. Game payloads use one shared JSON envelope on every language and
+transport:
+
+```json
+{
+  "schema": "game.chess.move.v1",
+  "schemaVersion": 1,
+  "gameKey": "chess",
+  "sentAtMs": "1735800000000",
+  "payload": { "from": "e2", "to": "e4" }
+}
+```
+
+TypeScript exposes `createGameChannel`, `publishGameJson`,
+`resolveImDataGameProfile`, `createImGameDataEnvelope`,
+`parseImGameDataEnvelope`, and `IM_DATA_PROFILE_METADATA_KEYS`. Flutter exposes
+`ImDataGameProfile`, `resolveImDataGameProfile`,
+`createImDataGameChannelRequest`, `createImGameDataEnvelope`, and
+`parseImGameDataEnvelope`. Other SDK workspaces include equivalent profile and
+envelope helpers in their complete demo sources. See the
+[game scenarios guide](im-data-transfer-game-scenarios.md) for all scenario
+recipes, profile rules, high-cohesion/low-coupling boundaries, and copy-ready
+examples.
+
 ## 6. Error Handling And Retry Policy
 
 | Error code | Typical HTTP status | Client action |
@@ -722,7 +773,7 @@ Rules:
 - Each link may subscribe to at most 1,024 channels per `data.subscribe`.
 - IDs are 1..128 bytes without control characters; principal kinds are 1..64 bytes.
 - Server-side tuning environment variables are defined in
-  [`specs/IM_DATA_TRANSFER_SPEC.md`](../../../specs/IM_DATA_TRANSFER_SPEC.md) section 8,
+  [`specs/IM_DATA_TRANSFER_SPEC.md`](../../../specs/IM_DATA_TRANSFER_SPEC.md) section 9,
   including rate-limit buckets and metric scope caps.
 
 ## 8. Live CCP Wire Reference For Remaining SDKs
@@ -770,9 +821,34 @@ node ../sdkwork-specs/tools/check-api-response-envelope.mjs --workspace .
 node ../sdkwork-specs/tools/check-pagination.mjs --workspace .
 ```
 
-## 10. Related Documents
+## 10. Complete Per-Language Game Demos
+
+Each SDK language workspace ships a complete demo that resolves the four game
+scenarios, maps them to the generic channel policy, publishes the uniform game
+envelope, pulls and validates retained envelopes, ACKs delivery, and deletes its
+demo channels. TypeScript and Flutter also demonstrate the live CCP stream path
+(`IM_ENABLE_LIVE=1`).
+
+| Language | Demo source |
+| --- | --- |
+| TypeScript | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/demo/data_transfer_game_demo.ts` |
+| Flutter / Dart | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-flutter/composed/im_sdk_composed/example/data_transfer_game_demo.dart` |
+| Python | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-python/demo/data_transfer_game_demo.py` |
+| Java | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-java/demo/DataTransferGameDemo.java` |
+| Kotlin | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-kotlin/demo/DataTransferGameDemo.kt` |
+| Rust | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-rust/demo/src/main.rs` (standalone Cargo crate) |
+| Go | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-go/demo/main.go` |
+| C# | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-csharp/demo/DataTransferGameDemo.cs` |
+| Swift | `sdks/sdkwork-im-sdk/sdkwork-im-sdk-swift/demo/DataTransferGameDemo.swift` |
+
+Each demo directory contains a `README.md` with run commands and environment
+variables (`IM_BASE_URL`, `IM_AUTH_TOKEN`, `IM_ACCESS_TOKEN`,
+`IM_DEMO_PEER_ID`, optional `IM_GAME_KEY`).
+
+## 11. Related Documents
 
 - [IM data transfer developer guide](../im-data-transfer.md)
+- [IM data transfer game scenarios and custom profiles](im-data-transfer-game-scenarios.md)
 - [Data transfer specification](../../../specs/IM_DATA_TRANSFER_SPEC.md)
 - [Data transfer architecture decision](../../architecture/decisions/ADR-20270102-im-data-transfer-engine.md)
 - [IM API reference](../../api-reference.md)

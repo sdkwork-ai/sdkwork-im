@@ -8,6 +8,9 @@ For third-party application onboarding across all nine SDK languages, published
 package names, language-specific quickstarts, scenario recipes, and error/retry
 guidance, see the
 [IM Data Transfer SDK Integration Guide](integrator/im-data-transfer-sdk-integration.md).
+For game application scenarios, game-defined transfer profiles, the uniform game
+data envelope, and complete per-language demos, see the
+[IM Data Transfer Game Scenarios Guide](integrator/im-data-transfer-game-scenarios.md).
 
 ## Delivery Tiers
 
@@ -152,6 +155,41 @@ Flutter's generated `SdkworkImClient` exposes the HTTP `data` API
 `data.fragment` reassembly with checksum validation. The Flutter IM mobile application
 demo tab (`ImFlutterDataTransferDemoService`) exercises all eight capabilities end to
 end against the injected core SDK bundle in non-production environments.
+
+## Game-Defined Transfer Profiles
+
+Games customize data transfer by declaring a profile (`gameKey`, `scenario`,
+`schema`, `schemaVersion`, optional limits/protocols, and game-owned `metadata`)
+instead of adding server branches. The profile maps onto reserved channel
+metadata keys (`sdkwork.game.key`, `sdkwork.data.scenario`,
+`sdkwork.data.schema`, `sdkwork.data.schemaVersion`) enforced generically by the
+server on create and update:
+
+- `realtime-state`: `realtime` tier, `http` disallowed (positions, input ticks).
+- `reliable-event`: `standard` tier (moves, match actions, durable events).
+- `bulk-snapshot`: `bulk` tier (replays, world snapshots, large manifests).
+- `broadcast-announcement`: `broadcast` mode + `standard` tier (arena/season
+  notices to self-joined subscribers).
+
+Game payloads share one JSON envelope across every SDK language and transport:
+
+```json
+{
+  "schema": "game.chess.move.v1",
+  "schemaVersion": 1,
+  "gameKey": "chess",
+  "sentAtMs": "1735800000000",
+  "payload": { "from": "e2", "to": "e4" }
+}
+```
+
+The TypeScript composed SDK exposes `client.data.createGameChannel`,
+`publishGameJson`, and profile/envelope helpers; Flutter exposes the equivalent
+helpers on `im_sdk_composed`. Every language workspace ships a complete demo
+under `sdkwork-im-sdk-<language>/demo/` implementing the same profile and
+envelope contract over its generated data API. See the
+[Game Scenarios Guide](integrator/im-data-transfer-game-scenarios.md) for the
+full scenario catalog, server/client flow, and per-language demo commands.
 
 ## Error Codes
 

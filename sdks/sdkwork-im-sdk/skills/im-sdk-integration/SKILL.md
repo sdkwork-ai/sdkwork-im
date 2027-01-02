@@ -40,6 +40,39 @@ Do not use this skill for dependency-owned capabilities, for regenerating OpenAP
 5. Map failures through `ProblemDetail` (`code`, `traceId`); never parse legacy string result codes or synthesize `traceId`/`X-Request-Id`.
 6. If a capability is missing, extend the owning OpenAPI contract and regenerate; never patch `generated/`.
 
+## Data Transfer Application Scenarios
+
+Use generated data APIs (`client.data` / `client.Data` / `client.data_`) for
+channel management, publish, pull, ACK, and stats. TypeScript/Flutter composed
+clients also expose the live CCP data stream.
+
+When a game adds its own data capability, declare a profile instead of adding
+server branches or a second transport:
+
+1. Pick a scenario from the unified catalog: `realtime-state` (realtime tier,
+   `http` disallowed), `reliable-event` (standard tier), `bulk-snapshot` (bulk
+   tier), or `broadcast-announcement` (broadcast mode, standard tier).
+2. Validate `gameKey`/`schema` (`[a-z0-9][a-z0-9._-]*`), positive
+   `schemaVersion`, and scenario/mode/tier/protocol consistency client-side.
+3. Map the profile to the generic channel create request and write the reserved
+   metadata keys `sdkwork.game.key`, `sdkwork.data.scenario`,
+   `sdkwork.data.schema`, `sdkwork.data.schemaVersion`; keep game-specific
+   policy in other metadata keys.
+4. Wrap JSON game payloads in the shared envelope
+   `{schema, schemaVersion, gameKey, sentAtMs, payload}`; keep int64 fields as
+   decimal strings; put binary payloads on a profile-identified channel with an
+   explicit `contentType`.
+5. Use stable `clientMessageId` for retries, pull with saved sequence after
+   reconnect, ACK the last applied sequence, and honor `Retry-After` /
+   `retryAfterMs`.
+6. Reuse the profile/envelope helpers in `@sdkwork/im-sdk` or
+   `im_sdk_composed`; for other languages follow the complete demo under
+   `sdkwork-im-sdk-<language>/demo/`.
+
+Authoritative scenario guide:
+`docs/guides/integrator/im-data-transfer-game-scenarios.md`. Contract:
+`specs/IM_DATA_TRANSFER_SPEC.md` section 8.
+
 ## Rules
 
 - Follow `SDK_DOCUMENTATION_SPEC.md`, `SDK_SPEC.md`, and `AGENT_SKILLS_SPEC.md`.

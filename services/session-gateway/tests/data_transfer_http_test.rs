@@ -619,3 +619,180 @@ async fn data_channel_http_publish_accepts_bulk_payload_above_default_body_limit
         sdkwork_utils_rust::base64_encode(payload.as_slice())
     );
 }
+
+#[tokio::test]
+async fn data_channel_http_supports_game_defined_transfer_profiles() {
+    let _env = test_env::dev_test_environment();
+    let app = session_gateway::build_app();
+
+    let (status, created) = send(
+        &app,
+        request(
+            "POST",
+            "/im/v3/api/data/channels",
+            "1",
+            "d_one",
+            Some(json!({
+                "name": "chess-match",
+                "mode": "group",
+                "deliveryClass": "standard",
+                "allowedProtocols": ["tcp", "websocket"],
+                "maxMembers": 8,
+                "maxPayloadBytes": "65536",
+                "ttlMs": "60000",
+                "maxRetainedMessages": 128,
+                "metadata": {
+                    "sdkwork.game.key": "chess",
+                    "sdkwork.data.scenario": "reliable-event",
+                    "sdkwork.data.schema": "game.chess.move.v1",
+                    "sdkwork.data.schemaVersion": "1",
+                    "chess.variant": "standard"
+                }
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "create game profile: {created}");
+    let item = &created["data"]["item"];
+    let channel_id = item["channelId"].as_str().expect("game channel id").to_owned();
+    assert_eq!(item["metadata"]["sdkwork.game.key"], "chess");
+    assert_eq!(item["metadata"]["sdkwork.data.scenario"], "reliable-event");
+    assert_eq!(item["metadata"]["sdkwork.data.schema"], "game.chess.move.v1");
+    assert_eq!(item["metadata"]["sdkwork.data.schemaVersion"], "1");
+    assert_eq!(item["metadata"]["chess.variant"], "standard");
+    assert_eq!(item["maxMembers"], 8);
+    assert_eq!(item["maxPayloadBytes"], "65536");
+    assert_eq!(item["maxRetainedMessages"], 128);
+    assert_eq!(item["ttlMs"], "60000");
+
+    let (status, member) = send(
+        &app,
+        request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/members"),
+            "1",
+            "d_one",
+            Some(json!({ "principalId": "2", "role": "member" })),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "add game member: {member}");
+
+    let envelope = serde_json::to_string(&json!({
+        "schema": "game.chess.move.v1",
+        "schemaVersion": 1,
+        "gameKey": "chess",
+        "sentAtMs": "42",
+        "payload": { "from": "e2", "to": "e4" }
+    }))
+    .expect("game envelope");
+    let (status, published) = send(
+        &app,
+        request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/messages"),
+            "2",
+            "d_two",
+            Some(json!({
+                "clientMessageId": "move-1",
+                "protocol": "websocket",
+                "deliveryClass": "standard",
+                "contentType": "application/json",
+                "payload": base64_payload(&envelope)
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "game publish: {published}");
+    assert_eq!(published["data"]["item"]["message"]["contentType"], "application/json");
+
+    let (status, pulled) = send(
+        &app,
+        request(
+            "GET",
+            &format!("/im/v3/api/data/channels/{channel_id}/messages?page_size=10"),
+            "1",
+            "d_one",
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "game pull: {pulled}");
+    assert_eq!(
+        pulled["data"]["items"][0]["payload"],
+        base64_payload(&envelope)
+    );
+
+    let (status, invalid_update) = send(
+        &app,
+        request(
+            "PATCH",
+            &format!("/im/v3/api/data/channels/{channel_id}"),
+            "1",
+            "d_one",
+            Some(json!({
+                "metadata": {
+                    "sdkwork.game.key": "chess",
+                    "sdkwork.data.scenario": "bulk-snapshot"
+                }
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "scenario/tier mismatch must reject: {invalid_update}"
+    );
+
+    let (status, updated) = send(
+        &app,
+        request(
+            "PATCH",
+            &format!("/im/v3/api/data/channels/{channel_id}"),
+            "1",
+            "d_one",
+            Some(json!({
+                "metadata": {
+                    "sdkwork.game.key": "chess",
+                    "sdkwork.data.scenario": "reliable-event",
+                    "sdkwork.data.schema": "game.chess.event.v2",
+                    "sdkwork.data.schemaVersion": "2",
+                    "chess.variant": "blitz"
+                }
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "valid profile update: {updated}");
+    assert_eq!(
+        updated["data"]["item"]["metadata"]["sdkwork.data.schema"],
+        "game.chess.event.v2"
+    );
+    assert_eq!(updated["data"]["item"]["metadata"]["chess.variant"], "blitz");
+
+    let (status, invalid_create) = send(
+        &app,
+        request(
+            "POST",
+            "/im/v3/api/data/channels",
+            "1",
+            "d_one",
+            Some(json!({
+                "name": "invalid-game-profile",
+                "mode": "group",
+                "deliveryClass": "standard",
+                "metadata": {
+                    "sdkwork.game.key": "Chess",
+                    "sdkwork.data.scenario": "reliable-event"
+                }
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "invalid profile token must reject: {invalid_create}"
+    );
+}

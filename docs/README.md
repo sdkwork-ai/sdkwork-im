@@ -78,6 +78,7 @@ or `changelogs/`.
 - [IM Cloud multi-tenant SDK integration](guides/im-cloud-sdk-integration.md)
 - [IM data transfer developer guide](guides/im-data-transfer.md)
 - [IM data transfer SDK integration guide](guides/integrator/im-data-transfer-sdk-integration.md)
+- [IM data transfer game scenarios and custom profiles](guides/integrator/im-data-transfer-game-scenarios.md)
 - [IM application demo modules](guides/integrator/im-app-demo-modules.md)
 - [Public documentation site](sites/README.md)
 - [Operations manual](operations/OPERATIONS_MANUAL.md)

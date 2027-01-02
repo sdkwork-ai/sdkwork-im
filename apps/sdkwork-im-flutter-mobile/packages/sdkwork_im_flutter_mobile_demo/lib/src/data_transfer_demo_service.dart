@@ -6,6 +6,51 @@ import 'package:sdkwork_im_flutter_mobile_core/sdkwork_im_flutter_mobile_core.da
 const int _chunkedPayloadBytes = 100 * 1024;
 const Duration _defaultTimeout = Duration(seconds: 15);
 const String _defaultDeviceId = 'flutter-demo-device';
+const String _demoGameKey = 'sdkwork-im-demo';
+
+ImDataGameProfile _directDemoProfile(String peer) {
+  return ImDataGameProfile(
+    gameKey: _demoGameKey,
+    scenario: ImDataGameScenario.realtimeState,
+    schema: 'sdkwork.im.demo.direct-state.v1',
+    name: 'demo-direct',
+    mode: 'direct',
+    directPeerPrincipalId: peer,
+    deliveryClass: 'realtime',
+    allowedProtocols: const <String>['udp', 'tcp'],
+  );
+}
+
+ImDataGameProfile _groupDemoProfile() {
+  return const ImDataGameProfile(
+    gameKey: _demoGameKey,
+    scenario: ImDataGameScenario.reliableEvent,
+    schema: 'sdkwork.im.demo.event.v1',
+    name: 'demo-room',
+    mode: 'group',
+    deliveryClass: 'standard',
+    allowedProtocols: <String>['tcp', 'websocket', 'udp'],
+    maxMembers: 16,
+    maxPayloadBytes: '1048576',
+    maxRetainedMessages: 256,
+    metadata: <String, String>{'sdkwork.demo.owner': 'im-flutter-mobile'},
+  );
+}
+
+ImDataGameProfile _broadcastDemoProfile() {
+  return const ImDataGameProfile(
+    gameKey: _demoGameKey,
+    scenario: ImDataGameScenario.broadcastAnnouncement,
+    schema: 'sdkwork.im.demo.announcement.v1',
+    name: 'demo-arena',
+    mode: 'broadcast',
+    deliveryClass: 'standard',
+    allowedProtocols: <String>['tcp', 'websocket'],
+    maxMembers: 1024,
+    maxRetainedMessages: 512,
+    metadata: <String, String>{'sdkwork.demo.owner': 'im-flutter-mobile'},
+  );
+}
 
 typedef ImFlutterLiveConnector = Future<ImLiveConnection> Function(
   ImSdkClientBundle bundle,
@@ -41,12 +86,10 @@ class ImFlutterDataTransferDemoService {
     final existing = channelId?.trim();
     switch (featureId) {
       case 'channel-direct':
-        return _item(await _createChannel(bundle, CreateDataChannelRequest(
-          mode: 'direct',
-          directPeerPrincipalId: peer,
-          deliveryClass: 'realtime',
-          allowedProtocols: const <String>['udp', 'tcp'],
-        )));
+        return _item(await _createChannelFromProfile(
+          bundle,
+          _directDemoProfile(peer),
+        ));
       case 'channel-group':
         final id = await _ensureGroupChannel(bundle, existing);
         final member = _item(await _addMember(bundle, id, peer, 'member'));
@@ -59,21 +102,18 @@ class ImFlutterDataTransferDemoService {
           'members': members,
         };
       case 'channel-broadcast':
-        final channel = _item(await _createChannel(
+        final channel = _item(await _createChannelFromProfile(
           bundle,
-          CreateDataChannelRequest(
-            name: 'demo-arena',
-            mode: 'broadcast',
-            deliveryClass: 'realtime',
-          ),
+          _broadcastDemoProfile(),
         ));
         final id = _channelId(channel);
         final member = _item(await _addMember(bundle, id, peer, 'subscriber'));
-        final published = _item(await _publishJson(
+        final published = _item(await _publishGameJson(
           bundle,
           id,
+          _broadcastDemoProfile(),
           <String, dynamic>{'event': 'arena.tick', 'tick': 1},
-          deliveryClass: 'realtime',
+          deliveryClass: 'standard',
           protocol: 'websocket',
         ));
         return <String, dynamic>{
@@ -83,9 +123,10 @@ class ImFlutterDataTransferDemoService {
         };
       case 'publish-bytes-json':
         final id = await _ensureGroupChannel(bundle, existing);
-        final published = _item(await _publishJson(
+        final published = _item(await _publishGameJson(
           bundle,
           id,
+          _groupDemoProfile(),
           <String, dynamic>{
             'x': 10,
             'y': 20,
@@ -226,20 +267,20 @@ class ImFlutterDataTransferDemoService {
     if (existing != null && existing.isNotEmpty) {
       return existing;
     }
-    final channel = _item(await _createChannel(
+    final channel = _item(await _createChannelFromProfile(
       bundle,
-      CreateDataChannelRequest(
-        name: 'demo-room',
-        mode: 'group',
-        deliveryClass: 'standard',
-        allowedProtocols: const <String>['tcp', 'websocket', 'udp'],
-      ),
+      _groupDemoProfile(),
     ));
     return _channelId(channel);
   }
 
-  Future<Object?> _createChannel(ImSdkClientBundle bundle, CreateDataChannelRequest request) async {
-    final response = await bundle.imSdk.data.channelsCreate(request);
+  Future<Object?> _createChannelFromProfile(
+    ImSdkClientBundle bundle,
+    ImDataGameProfile profile,
+  ) async {
+    final response = await bundle.imSdk.data.channelsCreate(
+      createImDataGameChannelRequest(profile),
+    );
     return response?.data;
   }
 
@@ -256,14 +297,16 @@ class ImFlutterDataTransferDemoService {
     return response?.data;
   }
 
-  Future<Object?> _publishJson(
+  Future<Object?> _publishGameJson(
     ImSdkClientBundle bundle,
     String channelId,
+    ImDataGameProfile profile,
     Object value, {
     String? deliveryClass,
     String? protocol,
     String? clientMessageId,
   }) async {
+    final envelope = createImGameDataEnvelope(profile, value);
     final response = await bundle.imSdk.data.channelsMessagesCreate(
       channelId,
       PublishDataMessageRequest(
@@ -271,7 +314,7 @@ class ImFlutterDataTransferDemoService {
         deliveryClass: deliveryClass,
         protocol: protocol,
         contentType: 'application/json',
-        payload: base64Encode(utf8.encode(jsonEncode(value))),
+        payload: base64Encode(utf8.encode(jsonEncode(envelope.toJson()))),
       ),
     );
     return response?.data;

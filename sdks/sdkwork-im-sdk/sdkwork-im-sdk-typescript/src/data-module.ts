@@ -1,3 +1,8 @@
+import {
+  createImGameDataChannelBody,
+  createImGameDataEnvelope,
+  type ImDataGameProfile,
+} from './data-scenarios.js';
 import type {
   AckDataMessagesRequest,
   AddDataMemberRequest,
@@ -119,6 +124,9 @@ export interface ImCreateDirectChannelOptions {
   deliveryClass?: DataDeliveryClass;
   allowedProtocols?: DataTransportProtocol[];
   ttlMs?: string | number | bigint;
+  maxMembers?: number;
+  maxPayloadBytes?: string | number | bigint;
+  maxRetainedMessages?: number;
   metadata?: Record<string, string>;
 }
 
@@ -143,6 +151,15 @@ export class ImDataModule {
     return this.api.channels.create(body);
   }
 
+  /**
+   * Creates a channel from a game-defined transfer profile. The profile maps
+   * the game's scenario/schema/custom policy onto the same generic channel
+   * API and metadata contract used by every SDK language.
+   */
+  createGameChannel(profile: ImDataGameProfile): Promise<DataChannelView> {
+    return this.createChannel(createImGameDataChannelBody(profile));
+  }
+
   createDirectChannel(
     peerPrincipalId: string,
     options: ImCreateDirectChannelOptions = {},
@@ -153,6 +170,13 @@ export class ImDataModule {
       ...(options.deliveryClass ? { deliveryClass: options.deliveryClass } : {}),
       ...(options.allowedProtocols ? { allowedProtocols: [...options.allowedProtocols] } : {}),
       ...(options.ttlMs !== undefined ? { ttlMs: stringifyInt64(options.ttlMs) } : {}),
+      ...(options.maxMembers !== undefined ? { maxMembers: options.maxMembers } : {}),
+      ...(options.maxPayloadBytes !== undefined
+        ? { maxPayloadBytes: stringifyInt64(options.maxPayloadBytes) }
+        : {}),
+      ...(options.maxRetainedMessages !== undefined
+        ? { maxRetainedMessages: options.maxRetainedMessages }
+        : {}),
       ...(options.metadata ? { metadata: { ...options.metadata } } : {}),
     };
     return this.api.channels.create(body);
@@ -168,6 +192,13 @@ export class ImDataModule {
       ...(options.deliveryClass ? { deliveryClass: options.deliveryClass } : {}),
       ...(options.allowedProtocols ? { allowedProtocols: [...options.allowedProtocols] } : {}),
       ...(options.ttlMs !== undefined ? { ttlMs: stringifyInt64(options.ttlMs) } : {}),
+      ...(options.maxMembers !== undefined ? { maxMembers: options.maxMembers } : {}),
+      ...(options.maxPayloadBytes !== undefined
+        ? { maxPayloadBytes: stringifyInt64(options.maxPayloadBytes) }
+        : {}),
+      ...(options.maxRetainedMessages !== undefined
+        ? { maxRetainedMessages: options.maxRetainedMessages }
+        : {}),
       ...(options.metadata ? { metadata: { ...options.metadata } } : {}),
     };
     return this.api.channels.create(body);
@@ -183,6 +214,13 @@ export class ImDataModule {
       ...(options.deliveryClass ? { deliveryClass: options.deliveryClass } : {}),
       ...(options.allowedProtocols ? { allowedProtocols: [...options.allowedProtocols] } : {}),
       ...(options.ttlMs !== undefined ? { ttlMs: stringifyInt64(options.ttlMs) } : {}),
+      ...(options.maxMembers !== undefined ? { maxMembers: options.maxMembers } : {}),
+      ...(options.maxPayloadBytes !== undefined
+        ? { maxPayloadBytes: stringifyInt64(options.maxPayloadBytes) }
+        : {}),
+      ...(options.maxRetainedMessages !== undefined
+        ? { maxRetainedMessages: options.maxRetainedMessages }
+        : {}),
       ...(options.metadata ? { metadata: { ...options.metadata } } : {}),
     };
     return this.api.channels.create(body);
@@ -257,6 +295,23 @@ export class ImDataModule {
       ...options,
       contentType: options.contentType ?? 'application/json',
     });
+  }
+
+  /**
+   * Publishes a game payload wrapped in the uniform game data envelope
+   * (`schema`, `schemaVersion`, `gameKey`, `sentAtMs`, `payload`).
+   */
+  publishGameJson(
+    channelId: string,
+    profile: ImDataGameProfile,
+    payload: unknown,
+    options: ImPublishBytesOptions = {},
+  ): Promise<DataPublishResultView> {
+    return this.publishJson(
+      channelId,
+      createImGameDataEnvelope(profile, payload),
+      options,
+    );
   }
 
   listMessages(

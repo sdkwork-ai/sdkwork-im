@@ -183,7 +183,54 @@ Business schemas:
   datagrams and WebSocket/TCP/QUIC frame budgets; payloads above 8 MiB must use the
   HTTP data module `publishBytes` path.
 
-## 8. Configuration
+## 8. Game Transfer Profiles And Uniform Envelope
+
+The server runtime stays game-agnostic. Games declare a transfer profile on
+the generic channel via reserved `metadata` entries, validated on create and
+update:
+
+| Metadata key | Rule |
+| --- | --- |
+| `sdkwork.game.key` | 1..=64 bytes, lowercase `[a-z0-9][a-z0-9._-]*` starting with a letter or digit |
+| `sdkwork.data.scenario` | One of `realtime-state`, `reliable-event`, `bulk-snapshot`, `broadcast-announcement` |
+| `sdkwork.data.schema` | 1..=128 bytes, same token character class |
+| `sdkwork.data.schemaVersion` | Positive base-10 integer |
+
+Scenario policy validation on the effective channel mode, delivery class, and
+protocol list:
+
+- `realtime-state`: delivery class `realtime`, and `http` is not allowed.
+- `reliable-event`: delivery class `standard`.
+- `bulk-snapshot`: delivery class `bulk`.
+- `broadcast-announcement`: mode `broadcast` and delivery class `standard`.
+
+Other metadata keys are game-owned opaque strings within the existing metadata
+limits; the server never branches on game keys or payload contents. Update
+validation uses the next effective tier/protocols/mode so a profile cannot be
+mutated into an inconsistent policy. Unknown scenarios, invalid tokens, and
+scenario/tier/mode mismatches fail with `data_request_invalid` (`400`).
+
+The uniform JSON game data envelope used by SDK profile helpers and demos is:
+
+```json
+{
+  "schema": "game.chess.move.v1",
+  "schemaVersion": 1,
+  "gameKey": "chess",
+  "sentAtMs": "1735800000000",
+  "payload": { "from": "e2", "to": "e4" }
+}
+```
+
+`sentAtMs` and all 64-bit numeric fields are decimal strings; `payload` is
+opaque game data. The TypeScript and Flutter composed SDKs expose profile
+resolution, channel request mapping, envelope build/parse helpers, and game
+channel publish helpers (`createGameChannel`/`publishGameJson` in TypeScript);
+the other language demos implement the same profile and envelope constants over
+their generated HTTP data APIs. Detailed application scenarios and per-language
+demo paths live in `docs/guides/integrator/im-data-transfer-game-scenarios.md`.
+
+## 9. Configuration
 
 Environment variables (all optional, conservative defaults):
 
@@ -205,7 +252,7 @@ Per-principal rate-limit buckets and cumulative metric scopes are bounded maps: 
 a map reaches its configured cap, the least-recently-used entries are evicted in
 batches so long-lived gateways do not accumulate unbounded per-principal state.
 
-## 9. Persistence Boundary
+## 10. Persistence Boundary
 
 The runtime keeps channel state, retained messages, ACK cursors, and active links in
 process memory for the current standalone gateway. Durable PostgreSQL channel
