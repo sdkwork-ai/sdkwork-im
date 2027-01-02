@@ -20,10 +20,12 @@ import type {
   CloudConversationPreferences,
   CloudConversationPreferencesRequest,
   CloudCreateDirectConversationRequest,
+  CloudCreateGameRoomRequest,
   CloudCreateGroupConversationRequest,
   CloudCreateUserRequest,
   CloudDevice,
   CloudEditMessageRequest,
+  CloudGameRoom,
   CloudIssueTokenRequest,
   CloudMarkReadRequest,
   CloudMember,
@@ -33,6 +35,7 @@ import type {
   CloudToken,
   CloudTransferOwnerRequest,
   CloudUpdateConversationRequest,
+  CloudUpdateGameRoomRequest,
   CloudUpdateMemberRequest,
   CloudUpdateUserRequest,
   CloudUsageSummary,
@@ -83,6 +86,17 @@ export interface CloudProfileSyncResult {
 export interface CloudMessagePage {
   items: CloudMessage[];
   pageInfo: PageInfo;
+}
+
+export interface CloudGameRoomPage {
+  items: CloudGameRoom[];
+  pageInfo: PageInfo;
+}
+
+export interface CloudListGameRoomsParams {
+  pageSize?: number;
+  cursor?: string;
+  status?: 'active' | 'dissolved';
 }
 
 function normalizeBaseUrl(value: string): string {
@@ -151,6 +165,7 @@ export class CloudServerClient {
   readonly conversations: CloudApi['cloudConversations'];
   readonly messages: CloudApi['cloudMessages'];
   readonly groups: CloudApi['cloudGroups'];
+  readonly gameRooms: CloudApi['cloudGameRooms'];
   readonly usageApi: CloudApi['cloudUsage'];
 
   constructor(options: CloudServerClientOptions) {
@@ -166,6 +181,7 @@ export class CloudServerClient {
     this.conversations = this.api.cloudConversations;
     this.messages = this.api.cloudMessages;
     this.groups = this.api.cloudGroups;
+    this.gameRooms = this.api.cloudGameRooms;
     this.usageApi = this.api.cloudUsage;
   }
 
@@ -241,6 +257,36 @@ export class CloudServerClient {
   retrieveUsage(period?: string, options?: CloudCallOptions): Promise<CloudUsageSummary> {
     return this.usageApi.retrieve(period ? { period } : undefined, requestOptions(options));
   }
+
+  createGameRoom(
+    body: CloudCreateGameRoomRequest,
+    options?: CloudCallOptions,
+  ): Promise<CloudGameRoom> {
+    return this.gameRooms.create(body, requestOptions(options));
+  }
+
+  listGameRooms(
+    params?: CloudListGameRoomsParams,
+    options?: CloudCallOptions,
+  ): Promise<CloudGameRoomPage> {
+    return this.gameRooms.list(params, requestOptions(options));
+  }
+
+  retrieveGameRoom(roomId: string, options?: CloudCallOptions): Promise<CloudGameRoom> {
+    return this.gameRooms.retrieve(roomId, requestOptions(options));
+  }
+
+  updateGameRoom(
+    roomId: string,
+    body: CloudUpdateGameRoomRequest,
+    options?: CloudCallOptions,
+  ): Promise<CloudGameRoom> {
+    return this.gameRooms.update(roomId, body, requestOptions(options));
+  }
+
+  dissolveGameRoom(roomId: string, options?: CloudCallOptions): Promise<void> {
+    return this.gameRooms.delete(roomId, requestOptions(options));
+  }
 }
 
 /**
@@ -251,6 +297,7 @@ export class CloudServerClient {
 export class CloudAppUserClient {
   readonly api: CloudApi;
   readonly clientApi: CloudApi['cloudClient'];
+  readonly gameRooms: CloudApi['cloudClient']['gameRooms'];
   private readonly transport: GeneratedSdkworkImClient;
 
   constructor(options: CloudAppUserClientOptions) {
@@ -264,6 +311,7 @@ export class CloudAppUserClient {
     });
     this.api = this.transport.cloud;
     this.clientApi = this.api.cloudClient;
+    this.gameRooms = this.clientApi.gameRooms;
   }
 
   me(options?: CloudCallOptions): Promise<CloudUser> {
@@ -473,6 +521,21 @@ export class CloudAppUserClient {
 
   logout(options?: CloudCallOptions): Promise<{ accepted: true; resourceId?: string; status?: string }> {
     return this.clientApi.logout(requestOptions(options));
+  }
+
+  listGameRooms(
+    params?: { pageSize?: number; cursor?: string },
+    options?: CloudCallOptions,
+  ): Promise<CloudGameRoomPage> {
+    return this.gameRooms.list(params, requestOptions(options));
+  }
+
+  joinGameRoom(roomId: string, options?: CloudCallOptions): Promise<CloudGameRoom> {
+    return this.gameRooms.join(roomId, requestOptions(options));
+  }
+
+  leaveGameRoom(roomId: string, options?: CloudCallOptions): Promise<CloudGameRoom> {
+    return this.gameRooms.leave(roomId, requestOptions(options));
   }
 }
 

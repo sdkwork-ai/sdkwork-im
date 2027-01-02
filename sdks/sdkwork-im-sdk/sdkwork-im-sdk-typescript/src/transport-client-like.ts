@@ -26,7 +26,9 @@ import type {
   ChangeConversationMemberRoleRequest,
   ConversationMember,
   EnterRoomResponse,
+  RoomDissolveResult,
   RoomView,
+  UpdateRoomRequest,
   TransferConversationOwnerRequest,
   UpdateConversationAgentsRequest,
   EditMessageRequest,
@@ -91,6 +93,20 @@ export interface ImCreateRoomRequest {
   maxMembers?: number | null;
 }
 
+export interface ImRoomListParams {
+  cursor?: string;
+  pageSize?: number;
+}
+
+export interface ImRoomPage {
+  items: RoomView[];
+  pageInfo: {
+    mode: 'cursor';
+    nextCursor?: string | null;
+    hasMore: boolean;
+  };
+}
+
 export type ImConversationAgentAssignment = ConversationAgentAssignment;
 
 export type ImConversationAgentAssignmentSet = Omit<ConversationAgentAssignments, 'generation'> & {
@@ -135,9 +151,19 @@ export interface ImTransportClientLike {
     };
     rooms: {
       create(body: ImCreateRoomRequest): Promise<CreateConversationResult>;
+      list(params?: ImRoomListParams): Promise<ImRoomPage>;
       retrieve(roomId: string): Promise<RoomView>;
+      update(roomId: string, body: UpdateRoomRequest): Promise<RoomView>;
+      dissolve(roomId: string): Promise<RoomDissolveResult>;
       enter(roomId: string): Promise<EnterRoomResponse>;
       leave(roomId: string): Promise<EnterRoomResponse>;
+      messages: {
+        list(
+          roomId: string,
+          params?: MessageHistoryListParams,
+        ): Promise<ConversationMessageListResponse>;
+        create(roomId: string, body: PostMessageRequest): Promise<PostMessageResult>;
+      };
     };
     conversations: {
       create(body: CreateConversationRequest): Promise<CreateConversationResult>;

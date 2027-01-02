@@ -79,6 +79,70 @@ other standard SDK families directly:
 
 Generated transport must not import dependency SDK packages.
 
+## Game Chat Quick Start
+
+All nine generated transports include room management (`chat.rooms.list/
+create/retrieve/update/enter/leave/dissolve` and `chat.rooms.messages.list/
+create`) plus IM Cloud game rooms (`cloud.cloudGameRooms.list/create/retrieve/
+update/delete`, `cloud.cloudClient.gameRooms.list/join/leave`).
+
+The TypeScript consumer facade adds first-class helpers so game services and
+clients do not hand-assemble DataParts:
+
+```ts
+import {
+  IM_GAME_QUICK_CHAT_SCHEMA,
+  createCloudAppUserClient,
+  createCloudServerClient,
+  createSdkworkIamClient,
+} from '@sdkwork/im-sdk';
+
+// Game server / IAM client
+const client = createSdkworkIamClient({ baseUrl, authToken, accessToken });
+const room = await client.rooms.create({
+  roomId: 'match-42',
+  roomKind: 'game',
+  maxMembers: 4,
+});
+await client.rooms.enter('match-42');
+await client.rooms.postGameQuickChat('match-42', 'attack_mid', {
+  locale: 'en-US',
+  clientMsgId: 'match-42:p1:1',
+});
+await client.rooms.postGameEmote('match-42', 'gg', { clientMsgId: 'match-42:p1:2' });
+await client.rooms.postGameSystemNotice('match-42', 'Match starting', {
+  noticeId: 'match_start',
+});
+const history = await client.rooms.messages.list('match-42', { pageSize: 20 });
+await client.rooms.update('match-42', { maxMembers: 2 });
+await client.rooms.dissolve('match-42');
+
+// IM Cloud application server: tenant/application game room lifecycle
+const server = createCloudServerClient({ baseUrl, serverKey });
+const cloudRoom = await server.createGameRoom({
+  gameId: 'chess',
+  name: 'Lobby 1',
+  ownerUserId: 'owner',
+  memberUserIds: ['player'],
+  maxMembers: '8',
+});
+
+// IM Cloud application user: join/leave and chat
+const player = createCloudAppUserClient({ baseUrl, appUserToken });
+await player.joinGameRoom(cloudRoom.roomId);
+await player.sendMessage(cloudRoom.conversationId, {
+  messageType: 'text',
+  payload: { text: 'gg' },
+});
+```
+
+Flutter composed SDK exports `createImGameQuickChatMessage`,
+`createImGameEmoteMessage`, `createImGameSystemNoticeMessage`,
+`createImGameMoveMessage`, and `ImSdkComposedClient` extension methods
+`postGameQuickChat`, `postGameEmote`, `postGameSystemNotice`, and
+`postGameMove`. Game data channel profiles remain available through the same
+composed facade (`ImDataGameProfile` / `resolveImDataGameProfile`).
+
 ## Recovery Baseline
 
 The realtime compatibility matrix for `sdkwork-im-sdk` is part of this SDK
@@ -112,7 +176,7 @@ The release catalog remains the machine-readable source of truth:
 `sdk-release-catalog.json`.
 
 <!-- sdkwork:sdk-docs:start -->
-<!-- sdkwork-docs:hash=fb1b257458bd6667a0f59992667876db99121767e898d0be875c319eb19998e3 template=1 -->
+<!-- sdkwork-docs:hash=b08bd1f82059e9504f7f644710ce806b3511d6b247c6afa99f9fec66dabf81c2 template=1 -->
 ## SDK Capability Reference (Generated)
 
 > Generated from `sdk-manifest.json`, `specs/component.spec.json`, and the family OpenAPI contract by `sdkwork-specs/tools/sync-sdk-docs.mjs`. Do not edit this block by hand; run the sync command after regenerating the SDK.
@@ -228,10 +292,13 @@ The release catalog remains the machine-readable source of truth:
 | `chat.messages.reactions` | `remove` | `POST /im/v3/api/chat/messages/{messageId}/reactions/remove` | api-key-or-dual-token | `chat.messages.reactions.remove` | Remove a message reaction |
 | `chat.messages` | `pin` | `POST /im/v3/api/chat/messages/{messageId}/pin` | api-key-or-dual-token | `chat.messages.pin` | Pin a message |
 | `chat.messages` | `unpin` | `POST /im/v3/api/chat/messages/{messageId}/unpin` | api-key-or-dual-token | `chat.messages.unpin` | Unpin a message |
+| `chat.rooms` | `list` | `GET /im/v3/api/chat/rooms` | api-key-or-dual-token | `chat.rooms.list` | List active rooms for the caller tenant and organization |
 | `chat.rooms` | `create` | `POST /im/v3/api/chat/rooms` | api-key-or-dual-token | `chat.rooms.create` | Create a live, chat, or game room bound to a group conversation |
 | `chat.rooms` | `retrieve` | `GET /im/v3/api/chat/rooms/{roomId}` | api-key-or-dual-token | `chat.rooms.retrieve` | Retrieve room metadata and active member count |
+| `chat.rooms` | `update` | `PATCH /im/v3/api/chat/rooms/{roomId}` | api-key-or-dual-token | `chat.rooms.update` | Update mutable room capacity policy for an owner or administrator |
 | `chat.rooms` | `enter` | `POST /im/v3/api/chat/rooms/{roomId}/enter` | api-key-or-dual-token | `chat.rooms.enter` | Enter a room as the authenticated principal |
 | `chat.rooms` | `leave` | `POST /im/v3/api/chat/rooms/{roomId}/leave` | api-key-or-dual-token | `chat.rooms.leave` | Leave a room as the authenticated principal |
+| `chat.rooms` | `dissolve` | `POST /im/v3/api/chat/rooms/{roomId}/dissolve` | api-key-or-dual-token | `chat.rooms.dissolve` | Dissolve a room as its owner and archive the bound conversation |
 | `chat.rooms.messages` | `list` | `GET /im/v3/api/chat/rooms/{roomId}/messages` | api-key-or-dual-token | `chat.rooms.messages.list` | List room message history |
 | `chat.rooms.messages` | `create` | `POST /im/v3/api/chat/rooms/{roomId}/messages` | api-key-or-dual-token | `chat.rooms.messages.create` | Post a room message |
 | `spaces` | `list` | `GET /im/v3/api/spaces` | api-key-or-dual-token | `spaces.list` | List spaces |
@@ -306,6 +373,14 @@ The release catalog remains the machine-readable source of truth:
 | `cloud.cloudClient.meDevices` | `delete` | `DELETE /im/v3/api/cloud/client/me/devices/{deviceId}` | api-key-or-dual-token | `cloud.cloudClient.meDevices.delete` | Revoke a user device and its sessions |
 | `cloud.cloudClient.sessions` | `revoke` | `POST /im/v3/api/cloud/client/sessions/{sessionId}/revoke` | api-key-or-dual-token | `cloud.cloudClient.sessions.revoke` | Revoke a user session |
 | `cloud.cloudClient` | `logout` | `POST /im/v3/api/cloud/client/logout` | api-key-or-dual-token | `cloud.cloudClient.logout` | Revoke the current user session |
+| `cloud.cloudGameRooms` | `list` | `GET /im/v3/api/cloud/game_rooms` | api-key-or-dual-token | `cloud.cloudGameRooms.list` | List application game rooms |
+| `cloud.cloudGameRooms` | `create` | `POST /im/v3/api/cloud/game_rooms` | api-key-or-dual-token | `cloud.cloudGameRooms.create` | Create an application game room |
+| `cloud.cloudGameRooms` | `retrieve` | `GET /im/v3/api/cloud/game_rooms/{roomId}` | api-key-or-dual-token | `cloud.cloudGameRooms.retrieve` | Retrieve an application game room |
+| `cloud.cloudGameRooms` | `update` | `PATCH /im/v3/api/cloud/game_rooms/{roomId}` | api-key-or-dual-token | `cloud.cloudGameRooms.update` | Update an application game room |
+| `cloud.cloudGameRooms` | `delete` | `DELETE /im/v3/api/cloud/game_rooms/{roomId}` | api-key-or-dual-token | `cloud.cloudGameRooms.delete` | Dissolve an application game room |
+| `cloud.cloudClient.gameRooms` | `list` | `GET /im/v3/api/cloud/client/game_rooms` | api-key-or-dual-token | `cloud.cloudClient.gameRooms.list` | List active application game rooms |
+| `cloud.cloudClient.gameRooms` | `join` | `POST /im/v3/api/cloud/client/game_rooms/{roomId}/join` | api-key-or-dual-token | `cloud.cloudClient.gameRooms.join` | Join a game room |
+| `cloud.cloudClient.gameRooms` | `leave` | `POST /im/v3/api/cloud/client/game_rooms/{roomId}/leave` | api-key-or-dual-token | `cloud.cloudClient.gameRooms.leave` | Leave a game room |
 | `data.channels` | `list` | `GET /im/v3/api/data/channels` | api-key-or-dual-token | `data.channels.list` | List data channels visible to the caller with cursor pagination |
 | `data.channels` | `create` | `POST /im/v3/api/data/channels` | api-key-or-dual-token | `data.channels.create` | Create a direct, group, or broadcast data channel |
 | `data.channels` | `retrieve` | `GET /im/v3/api/data/channels/{channelId}` | api-key-or-dual-token | `data.channels.retrieve` | Retrieve one data channel visible to the caller |

@@ -98,6 +98,21 @@ const h5MessageItem = read(
 const flutterGameMessage = read(
   'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_chat/lib/src/services/game_message_utils.dart',
 );
+const tsSdkRoomsModule = read(
+  'sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/src/rooms-module.ts',
+);
+const tsSdkCloudModule = read(
+  'sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/src/cloud-module.ts',
+);
+const flutterComposedGameHelpers = read(
+  'sdks/sdkwork-im-sdk/sdkwork-im-sdk-flutter/composed/im_sdk_composed/lib/src/game_chat_helpers.dart',
+);
+const tsSdkRoomsTest = read(
+  'sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/rooms.test.mjs',
+);
+const tsSdkCloudTest = read(
+  'sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/tests/cloud-module.test.mjs',
+);
 
 assert.match(roomDomain, /SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA/);
 assert.match(roomDomain, /SDKWORK_IM_GAME_EMOTE_SCHEMA/);
@@ -215,6 +230,23 @@ assert.match(flutterGameMessage, /resolveGameMessage/);
 assert.match(flutterGameMessage, /gameQuickChatSchema/);
 assert.match(flutterConversationPage, /_GameMessageBody/);
 assert.match(flutterConversationPage, /resolveGameMessage\(entry\)/);
+assert.match(tsSdkRoomsModule, /postGameQuickChat/);
+assert.match(tsSdkRoomsModule, /postGameEmote/);
+assert.match(tsSdkRoomsModule, /postGameSystemNotice/);
+assert.match(tsSdkRoomsModule, /postGameMove/);
+assert.match(tsSdkRoomsModule, /dissolve\(roomId: string\)/);
+assert.match(tsSdkRoomsModule, /readonly messages: ImRoomMessagesModule/);
+assert.match(tsSdkCloudModule, /createGameRoom/);
+assert.match(tsSdkCloudModule, /listGameRooms/);
+assert.match(tsSdkCloudModule, /dissolveGameRoom/);
+assert.match(tsSdkCloudModule, /joinGameRoom/);
+assert.match(tsSdkCloudModule, /leaveGameRoom/);
+assert.match(flutterComposedGameHelpers, /createImGameQuickChatMessage/);
+assert.match(flutterComposedGameHelpers, /createImGameEmoteMessage/);
+assert.match(flutterComposedGameHelpers, /createImGameSystemNoticeMessage/);
+assert.match(flutterComposedGameHelpers, /postGameQuickChat/);
+assert.match(tsSdkRoomsTest, /builds game quick chat, emote, system notice, and move DataParts/);
+assert.match(tsSdkCloudTest, /supports IM Cloud game room lifecycle for server keys and app users/);
 
 assert.match(dataTransferRuntime, /subscribers:\s*HashMap<LinkKey, Weak<LinkQueueShared>>/);
 assert.match(dataTransferRuntime, /state\.subscribers\.iter\(\)/);

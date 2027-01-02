@@ -12,6 +12,7 @@ export 'package:sdkwork_common_flutter/sdkwork_common_flutter.dart' show SdkConf
 export 'src/ccp_wire.dart';
 export 'src/data_stream.dart';
 export 'src/data_transfer_profile.dart';
+export 'src/game_chat_helpers.dart';
 export 'src/im_realtime.dart';
 export 'src/im_sdk_client.dart';
 export 'src/transport.dart';

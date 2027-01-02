@@ -278,4 +278,108 @@ describe('IM Cloud multi-tenant SDK facade', () => {
       );
     });
   });
+
+  it('supports IM Cloud game room lifecycle for server keys and app users', async () => {
+    const room = {
+      roomId: 'imgroom_1',
+      conversationId: 'imgroom_1',
+      gameId: 'chess',
+      name: 'Lobby 1',
+      ownerUserId: 'owner',
+      status: 'active',
+      memberCount: '2',
+      maxMembers: '8',
+      metadata: { tier: 'gold' },
+      createdAt: '2027-01-02T00:00:00Z',
+      updatedAt: '2027-01-02T00:00:00Z',
+    };
+    await withMockFetch((request) => {
+      if (
+        request.method === 'POST'
+        && request.url.endsWith('/im/v3/api/cloud/game_rooms')
+      ) {
+        return jsonResponse({ code: 0, data: { item: room } }, 201);
+      }
+      if (
+        request.method === 'GET'
+        && request.url.includes('/im/v3/api/cloud/game_rooms?')
+      ) {
+        return jsonResponse({
+          code: 0,
+          data: { items: [room], pageInfo: { mode: 'cursor', hasMore: false } },
+        });
+      }
+      if (
+        request.method === 'PATCH'
+        && request.url.endsWith('/im/v3/api/cloud/game_rooms/imgroom_1')
+      ) {
+        return jsonResponse({ code: 0, data: { item: { ...room, name: 'Lobby 2' } } });
+      }
+      if (
+        request.method === 'DELETE'
+        && request.url.endsWith('/im/v3/api/cloud/game_rooms/imgroom_1')
+      ) {
+        return new Response(null, { status: 204 });
+      }
+      if (
+        request.method === 'GET'
+        && request.url.includes('/im/v3/api/cloud/client/game_rooms?')
+      ) {
+        return jsonResponse({
+          code: 0,
+          data: { items: [room], pageInfo: { mode: 'cursor', hasMore: false } },
+        });
+      }
+      if (
+        request.method === 'POST'
+        && request.url.endsWith('/im/v3/api/cloud/client/game_rooms/imgroom_1/join')
+      ) {
+        return jsonResponse({ code: 0, data: { item: { ...room, memberCount: '3' } } });
+      }
+      if (
+        request.method === 'POST'
+        && request.url.endsWith('/im/v3/api/cloud/client/game_rooms/imgroom_1/leave')
+      ) {
+        return jsonResponse({ code: 0, data: { item: { ...room, memberCount: '2' } } });
+      }
+      return jsonResponse({ code: 404, message: 'unexpected route' }, 404);
+    }, async (requests) => {
+      const server = createCloudServerClient({ baseUrl: BASE_URL, serverKey: SERVER_KEY });
+      const created = await server.createGameRoom({
+        gameId: 'chess',
+        name: 'Lobby 1',
+        ownerUserId: 'owner',
+        memberUserIds: ['player'],
+        maxMembers: '8',
+        metadata: { tier: 'gold' },
+      });
+      assert.equal(created.roomId, 'imgroom_1');
+      const page = await server.listGameRooms({ pageSize: 10, status: 'active' });
+      assert.equal(page.items.length, 1);
+      const updated = await server.updateGameRoom('imgroom_1', { name: 'Lobby 2' });
+      assert.equal(updated.name, 'Lobby 2');
+      await server.dissolveGameRoom('imgroom_1');
+
+      const user = createCloudAppUserClient({
+        baseUrl: BASE_URL,
+        appUserToken: APP_USER_TOKEN,
+      });
+      const active = await user.listGameRooms({ pageSize: 5 });
+      assert.equal(active.items[0].roomId, 'imgroom_1');
+      const joined = await user.joinGameRoom('imgroom_1');
+      assert.equal(joined.memberCount, '3');
+      const left = await user.leaveGameRoom('imgroom_1');
+      assert.equal(left.memberCount, '2');
+
+      assert.equal(requests.length, 7);
+      assert.ok(requests[0].url.endsWith('/im/v3/api/cloud/game_rooms'));
+      assert.equal(JSON.parse(requests[0].body).maxMembers, '8');
+      assert.equal(requests[0].headers.get('x-api-key'), SERVER_KEY);
+      assert.equal(requests[3].method, 'DELETE');
+      assert.equal(requests[4].headers.get('authorization'), `Bearer ${APP_USER_TOKEN}`);
+      assert.equal(requests[4].headers.get('x-api-key'), null);
+      assert.ok(requests[5].url.endsWith('/cloud/client/game_rooms/imgroom_1/join'));
+      assert.ok(requests[6].url.endsWith('/cloud/client/game_rooms/imgroom_1/leave'));
+    });
+  });
 });
