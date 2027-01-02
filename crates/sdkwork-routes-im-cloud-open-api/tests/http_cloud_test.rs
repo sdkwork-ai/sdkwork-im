@@ -421,3 +421,175 @@ async fn cloud_open_api_round_trip_with_server_key_and_user_token() {
     assert_eq!(body["data"]["items"].as_array().map(Vec::len), Some(2));
     let _ = (&app_scope, &alice_token.device_id);
 }
+
+#[tokio::test]
+async fn cloud_game_room_http_round_trip() {
+    let (service, credential, late_token) = tokio::task::spawn_blocking(|| {
+        let service = service();
+        let tenant = unique_tenant();
+        let admin = AdminScope::new(&tenant, "0");
+        let app = service
+            .create_application_sync(
+                &admin,
+                &CreateApplicationRequest {
+                    app_key: "gamehttp".to_owned(),
+                    name: "Game HTTP App".to_owned(),
+                    ..Default::default()
+                },
+                "tester",
+            )
+            .expect("application");
+        let credential = service
+            .create_credential_sync(
+                &admin,
+                &app.application_id,
+                "development",
+                &CreateCredentialRequest {
+                    kind: "server".to_owned(),
+                    ..Default::default()
+                },
+                "tester",
+            )
+            .expect("server credential");
+        let app_scope = AppScope::new(&tenant, "0", &app.application_id, "development");
+        for user in ["owner", "player", "late"] {
+            service
+                .create_user_sync(
+                    &app_scope,
+                    &CreateUserRequest {
+                        user_id: user.to_owned(),
+                        ..Default::default()
+                    },
+                )
+                .expect("user");
+        }
+        let late_token = service
+            .issue_user_token_sync(
+                &app_scope,
+                "late",
+                &IssueTokenRequest {
+                    device_name: Some("late device".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .expect("late token")
+            .token;
+        (service, credential, late_token)
+    })
+    .await
+    .expect("setup task");
+
+    let router = sdkwork_routes_im_cloud_open_api::build_public_app(service.clone());
+    let (status, body) = send(
+        &router,
+        json_request(
+            "POST",
+            "/im/v3/api/cloud/game_rooms",
+            &credential.secret,
+            Some(json!({
+                "gameId": "chess",
+                "name": "HTTP Room",
+                "ownerUserId": "owner",
+                "memberUserIds": ["player"],
+                "maxMembers": "2",
+                "metadata": {"tier": "gold"}
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body: {body}");
+    let room_id = body["data"]["item"]["roomId"].as_str().expect("room id").to_owned();
+    assert_eq!(body["data"]["item"]["memberCount"], json!("2"));
+
+    let (status, body) = send(
+        &router,
+        json_request(
+            "GET",
+            "/im/v3/api/cloud/game_rooms?page_size=10&status=active",
+            &credential.secret,
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    assert!(
+        body["data"]["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .any(|item| item["roomId"] == json!(room_id))
+    );
+
+    let (status, body) = send(
+        &router,
+        json_request(
+            "PATCH",
+            &format!("/im/v3/api/cloud/game_rooms/{room_id}"),
+            &credential.secret,
+            Some(json!({"name": "HTTP Room 2", "maxMembers": "3"})),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    assert_eq!(body["data"]["item"]["name"], json!("HTTP Room 2"));
+    assert_eq!(body["data"]["item"]["maxMembers"], json!("3"));
+
+    let (status, body) = send(
+        &router,
+        bearer_request("GET", "/im/v3/api/cloud/client/game_rooms", &late_token, None),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    assert!(body["data"]["items"].is_array());
+
+    let (status, body) = send(
+        &router,
+        bearer_request(
+            "POST",
+            &format!("/im/v3/api/cloud/client/game_rooms/{room_id}/join"),
+            &late_token,
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    assert_eq!(body["data"]["item"]["memberCount"], json!("3"));
+
+    let (status, body) = send(
+        &router,
+        bearer_request(
+            "POST",
+            &format!("/im/v3/api/cloud/client/game_rooms/{room_id}/leave"),
+            &late_token,
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    assert_eq!(body["data"]["item"]["memberCount"], json!("2"));
+
+    let (status, body) = send(
+        &router,
+        json_request(
+            "DELETE",
+            &format!("/im/v3/api/cloud/game_rooms/{room_id}"),
+            &credential.secret,
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "body: {body}");
+
+    let (status, body) = send(
+        &router,
+        json_request(
+            "GET",
+            &format!("/im/v3/api/cloud/game_rooms/{room_id}"),
+            &credential.secret,
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    assert_eq!(body["data"]["item"]["status"], json!("dissolved"));
+}
