@@ -74,7 +74,13 @@ server-owned identifier.
    Clients should render quick chat/emotes from their local localization table
    keyed by `phraseId`/`emoteId`; do not send untrusted display HTML. IM keeps
    the canonical custom schema prefix, so any future game-specific schema stays
-   namespaced and auditable.
+   namespaced and auditable. Message history derives readable summaries for
+   these schemas (`Quick chat: attack_mid`, `Emote: gg`,
+   `Notice: Match starting`) so inbox previews and room lists stay meaningful.
+   The PC composed `RoomService` exposes `postGameQuickChat`, `postGameEmote`,
+   and `postGameSystemNotice` helpers that build these payloads.
+   The room owner can archive a finished room conversation through the existing
+   `POST /app/v3/api/chat/conversations/{conversationId}/archive` lifecycle. 
 6. **On disconnect**, the client reconnects with the same session credentials,
    resumes realtime subscriptions from its last acknowledged cursor, and pages
    `messages.list` with `afterSeq`/`beforeSeq` for missed room history.

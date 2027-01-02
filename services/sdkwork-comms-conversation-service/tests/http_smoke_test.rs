@@ -2908,6 +2908,164 @@ async fn test_chat_room_create_enter_leave_over_http() {
 }
 
 #[tokio::test]
+async fn test_game_room_capacity_and_quick_chat_over_http() {
+    let app = build_default_test_app();
+
+    let create_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/im/v3/api/chat/rooms")
+                .with_dual_token_tenant("100001")
+                .with_dual_token_user("1")
+                .with_dual_token_actor_kind("user")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{
+                        "roomId":"room_game_http",
+                        "roomKind":"game",
+                        "maxMembers":2
+                    }"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("create game room request should succeed");
+    assert_eq!(create_response.status(), StatusCode::CREATED);
+    let create_body = create_response
+        .into_body()
+        .collect()
+        .await
+        .expect("body should collect")
+        .to_bytes();
+    let created: serde_json::Value =
+        serde_json::from_slice(&create_body).expect("room create response should be json");
+    let conversation_id = response_item(&created)["conversationId"]
+        .as_str()
+        .expect("room create should return a conversation id")
+        .to_owned();
+
+    let view_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/im/v3/api/chat/rooms/room_game_http")
+                .with_dual_token_tenant("100001")
+                .with_dual_token_user("1")
+                .with_dual_token_actor_kind("user")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("get game room request should succeed");
+    assert_eq!(view_response.status(), StatusCode::OK);
+    let view_body = view_response
+        .into_body()
+        .collect()
+        .await
+        .expect("body should collect")
+        .to_bytes();
+    let view: serde_json::Value =
+        serde_json::from_slice(&view_body).expect("room view should be json");
+    assert_eq!(response_item(&view)["roomKind"], "game");
+    assert_eq!(response_item(&view)["maxMembers"], 2);
+    assert_eq!(response_item(&view)["activeMemberCount"], 1);
+
+    let second_player = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/im/v3/api/chat/rooms/room_game_http/enter")
+                .with_dual_token_tenant("100001")
+                .with_dual_token_user("2")
+                .with_dual_token_actor_kind("user")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("second player enter should succeed");
+    assert_eq!(second_player.status(), StatusCode::OK);
+
+    let over_capacity = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/im/v3/api/chat/rooms/room_game_http/enter")
+                .with_dual_token_tenant("100001")
+                .with_dual_token_user("3")
+                .with_dual_token_actor_kind("user")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("over-capacity enter should return a response");
+    assert_eq!(over_capacity.status(), StatusCode::FORBIDDEN);
+
+    let quick_chat_body = serde_json::json!({
+        "clientMsgId": "game-quick-chat-http-1",
+        "parts": [{
+            "kind": "data",
+            "schemaRef": "urn:sdkwork:sdkwork-im:message:custom:game.quick_chat",
+            "encoding": "application/json",
+            "payload": "{\"phraseId\":\"attack_mid\"}"
+        }]
+    });
+    let post_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!(
+                    "/im/v3/api/chat/conversations/{conversation_id}/messages"
+                ))
+                .with_dual_token_tenant("100001")
+                .with_dual_token_user("2")
+                .with_dual_token_actor_kind("user")
+                .header("content-type", "application/json")
+                .body(Body::from(quick_chat_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .expect("game quick chat should post");
+    assert_eq!(post_response.status(), StatusCode::CREATED);
+
+    let history_response = app
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri(format!(
+                    "/im/v3/api/chat/conversations/{conversation_id}/messages?page_size=10"
+                ))
+                .with_dual_token_tenant("100001")
+                .with_dual_token_user("2")
+                .with_dual_token_actor_kind("user")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("game room history should read");
+    assert_eq!(history_response.status(), StatusCode::OK);
+    let history_body = history_response
+        .into_body()
+        .collect()
+        .await
+        .expect("body should collect")
+        .to_bytes();
+    let history: serde_json::Value =
+        serde_json::from_slice(&history_body).expect("history should be json");
+    let item = &history["data"]["items"][0];
+    assert_eq!(item["body"]["summary"], "Quick chat: attack_mid");
+    assert_eq!(
+        item["body"]["parts"][0]["schemaRef"],
+        "urn:sdkwork:sdkwork-im:message:custom:game.quick_chat"
+    );
+}
+
+#[tokio::test]
 async fn test_create_system_channel_rejects_non_system_actor_over_http() {
     let app = build_default_test_app();
 

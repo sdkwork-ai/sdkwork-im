@@ -5,6 +5,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
 use crate::media::{DriveReference, MediaKind, MediaResource};
+use crate::room::{
+    SDKWORK_IM_GAME_EMOTE_SCHEMA, SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA,
+    SDKWORK_IM_GAME_SYSTEM_NOTICE_SCHEMA,
+};
 
 pub type MessageAttributes = BTreeMap<String, String>;
 
@@ -965,6 +969,21 @@ fn summarize_structured_data_part(part: &DataPart) -> Option<String> {
             .or_else(|| Some("Agent".into())),
         SDKWORK_IM_MESSAGE_SCHEMA_AI_IMAGE => Some("AI image generated".into()),
         SDKWORK_IM_MESSAGE_SCHEMA_AI_VIDEO => Some("AI video generated".into()),
+        SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA => payload
+            .as_ref()
+            .and_then(|value| string_field(value, &["phraseId", "text", "label"]))
+            .map(|value| format!("Quick chat: {value}"))
+            .or_else(|| Some("Quick chat".into())),
+        SDKWORK_IM_GAME_EMOTE_SCHEMA => payload
+            .as_ref()
+            .and_then(|value| string_field(value, &["emoteId", "text", "label"]))
+            .map(|value| format!("Emote: {value}"))
+            .or_else(|| Some("Emote".into())),
+        SDKWORK_IM_GAME_SYSTEM_NOTICE_SCHEMA => payload
+            .as_ref()
+            .and_then(|value| string_field(value, &["text", "noticeId", "title"]))
+            .map(|value| format!("Notice: {value}"))
+            .or_else(|| Some("Game notice".into())),
         schema_ref => schema_ref
             .strip_prefix(SDKWORK_IM_CUSTOM_MESSAGE_SCHEMA_PREFIX)
             .and_then(compact_summary_text)
@@ -1089,6 +1108,51 @@ mod pinned_message_page_tests {
             occurred_at: format!("2026-04-07T12:00:{seq:02}.000Z"),
             committed_at: Some(format!("2026-04-07T12:00:{seq:02}.000Z")),
         }
+    }
+
+    #[test]
+    fn game_structured_messages_derive_readable_summaries() {
+        let quick_chat = MessageBody {
+            summary: None,
+            parts: vec![ContentPart::Data(DataPart {
+                schema_ref: SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA.into(),
+                encoding: "application/json".into(),
+                payload: r#"{"phraseId":"attack_mid"}"#.into(),
+            })],
+            render_hints: BTreeMap::new(),
+            reply_to: None,
+        };
+        assert_eq!(
+            quick_chat.derived_summary().as_deref(),
+            Some("Quick chat: attack_mid")
+        );
+
+        let emote = MessageBody {
+            summary: None,
+            parts: vec![ContentPart::Data(DataPart {
+                schema_ref: SDKWORK_IM_GAME_EMOTE_SCHEMA.into(),
+                encoding: "application/json".into(),
+                payload: r#"{"emoteId":"gg"}"#.into(),
+            })],
+            render_hints: BTreeMap::new(),
+            reply_to: None,
+        };
+        assert_eq!(emote.derived_summary().as_deref(), Some("Emote: gg"));
+
+        let notice = MessageBody {
+            summary: None,
+            parts: vec![ContentPart::Data(DataPart {
+                schema_ref: SDKWORK_IM_GAME_SYSTEM_NOTICE_SCHEMA.into(),
+                encoding: "application/json".into(),
+                payload: r#"{"text":"Match starting"}"#.into(),
+            })],
+            render_hints: BTreeMap::new(),
+            reply_to: None,
+        };
+        assert_eq!(
+            notice.derived_summary().as_deref(),
+            Some("Notice: Match starting")
+        );
     }
 
     #[test]

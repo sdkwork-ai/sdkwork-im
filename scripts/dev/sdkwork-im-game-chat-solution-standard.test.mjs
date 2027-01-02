@@ -19,6 +19,13 @@ const roomFlowTest = read('services/sdkwork-comms-conversation-service/tests/roo
 const dataTransferTest = read('crates/sdkwork-im-data-transfer/tests/data_transfer_runtime_test.rs');
 const gameGuide = read('docs/guides/game-chat-solution.md');
 const auditDoc = read('docs/engineering/reviews/REVIEW-2027-01-02-game-chat-capability-audit.md');
+const messageDomain = read('crates/im-domain-core/src/message.rs');
+const roomService = read(
+  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/services/RoomService.ts',
+);
+const httpSmokeTest = read(
+  'services/sdkwork-comms-conversation-service/tests/http_smoke_test.rs',
+);
 
 assert.match(roomDomain, /SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA/);
 assert.match(roomDomain, /SDKWORK_IM_GAME_EMOTE_SCHEMA/);
@@ -54,6 +61,14 @@ assert.match(policy, /retain\(/);
 assert.match(policy, /room message rate limit exceeded/);
 assert.match(roomFlowTest, /test_game_room_custom_capacity_is_enforced/);
 assert.match(roomFlowTest, /test_game_room_message_rate_limit_rejects_burst_posts/);
+assert.match(messageDomain, /SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA =>/);
+assert.match(messageDomain, /Quick chat: \{value\}/);
+assert.match(messageDomain, /Emote: \{value\}/);
+assert.match(messageDomain, /Notice: \{value\}/);
+assert.match(roomService, /postGameQuickChat/);
+assert.match(roomService, /postGameEmote/);
+assert.match(roomService, /postGameSystemNotice/);
+assert.match(httpSmokeTest, /test_game_room_capacity_and_quick_chat_over_http/);
 
 assert.match(dataTransferRuntime, /subscribers:\s*HashMap<LinkKey, Weak<LinkQueueShared>>/);
 assert.match(dataTransferRuntime, /state\.subscribers\.iter\(\)/);
