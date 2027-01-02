@@ -9,6 +9,7 @@ use im_platform_contracts::{
 use im_time::utc_now_rfc3339_millis;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use sdkwork_im_contract_core::ContractError;
+use sdkwork_open_google::fcm::{v1_send_url, FCM_LEGACY_SEND_URL};
 use sdkwork_open_google::scopes::GOOGLE_FIREBASE_MESSAGING_SCOPE;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,8 +17,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const FCM_HTTP_V1_URL: &str = "https://fcm.googleapis.com/v1/projects";
-const FCM_LEGACY_URL: &str = "https://fcm.googleapis.com/fcm/send";
 const FCM_REQUEST_TIMEOUT_SECONDS: u64 = 30;
 const FCM_OAUTH_SCOPE: &str = GOOGLE_FIREBASE_MESSAGING_SCOPE;
 
@@ -40,7 +39,7 @@ impl FcmConfig {
     }
 
     fn endpoint(&self) -> String {
-        format!("{}/{}/messages:send", FCM_HTTP_V1_URL, self.project_id)
+        v1_send_url(&self.project_id)
     }
 
     fn legacy_transport_configured(&self) -> bool {
@@ -179,7 +178,7 @@ impl FcmPushProvider {
                 ContractError::Unavailable(format!("fcm client init failed: {error}"))
             })?;
         let response = client
-            .post(FCM_LEGACY_URL)
+            .post(FCM_LEGACY_SEND_URL)
             .header("Authorization", format!("key={server_key}"))
             .header("Content-Type", "application/json")
             .json(&body)
