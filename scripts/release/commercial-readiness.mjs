@@ -251,6 +251,7 @@ export function buildCommercialReadinessChecks({
       cwd: repoRoot,
       command: nodeExecutable,
       args: ['scripts/dev/sdkwork-im-pc-playwright-e2e.test.mjs'],
+      env: pnpmRuntimeEnv,
     },
     {
       id: 'pc-auth-appbase-ui-contract',
