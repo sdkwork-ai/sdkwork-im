@@ -1992,6 +1992,89 @@ mod tests {
             sdkwork_im_data_transfer::fragment::payload_checksum(large_payload.as_slice())
                 .to_string();
         assert_eq!(fragments[0].1["checksum"].as_str(), Some(expected_checksum.as_str()));
+
+        // Chunked publish over UDP: chunks arrive out of order and are reassembled per link.
+        let chunked_payload: Vec<u8> = (0..24 * 1024)
+            .map(|value| (value % 251) as u8)
+            .collect();
+        let chunk_size = 12 * 1024;
+        let chunk_count = chunked_payload.len().div_ceil(chunk_size);
+        let chunked_checksum =
+            sdkwork_im_data_transfer::fragment::payload_checksum(chunked_payload.as_slice())
+                .to_string();
+        for chunk_index in [1usize, 0usize] {
+            let start = chunk_index * chunk_size;
+            let end = (start + chunk_size).min(chunked_payload.len());
+            let datagram = encode_udp_business_datagram(
+                "cc.data.publish.chunk.v1",
+                "cmd",
+                serde_json::json!({
+                    "type": "data.publish.chunk",
+                    "uploadId": "udp-upload-1",
+                    "channelId": channel.channel_id,
+                    "chunkIndex": chunk_index,
+                    "chunkCount": chunk_count,
+                    "totalBytes": (chunked_payload.len() as u64).to_string(),
+                    "checksum": chunked_checksum,
+                    "clientMessageId": "udp-chunked-1",
+                    "deliveryClass": "standard",
+                    "protocol": "udp",
+                    "payload": sdkwork_utils_rust::base64_encode(&chunked_payload[start..end]),
+                    "dataSessionToken": token_one
+                }),
+            );
+            client_one
+                .send_to(datagram.as_slice(), address)
+                .await
+                .expect("chunk publish send");
+            let response = recv_udp_envelope(&client_one).await;
+            let body: Value =
+                serde_json::from_str(response.payload.as_str()).expect("chunk response json");
+            if chunk_index == 0 {
+                assert_eq!(response.schema, "cc.data.published.v1");
+                assert_eq!(body["type"], "data.published");
+                assert_eq!(body["message"]["seq"], "2");
+                assert_eq!(body["message"]["clientMessageId"], "udp-chunked-1");
+            } else {
+                assert_eq!(response.schema, "cc.data.publish.chunk_ack.v1");
+                assert_eq!(body["type"], "data.publish.chunk_ack");
+                assert_eq!(body["uploadId"], "udp-upload-1");
+                assert_eq!(body["chunkIndex"], 1);
+            }
+        }
+        let mut chunked_fragments: Vec<(u32, Value)> = Vec::new();
+        let mut chunked_fragment_count = 0u32;
+        loop {
+            let pushed = recv_udp_envelope(&client_two).await;
+            assert_eq!(pushed.schema, "cc.data.fragment.v1");
+            let pushed_payload: Value =
+                serde_json::from_str(pushed.payload.as_str()).expect("chunked fragment json");
+            assert_eq!(pushed_payload["seq"], "2");
+            assert_eq!(pushed_payload["clientMessageId"], "udp-chunked-1");
+            if chunked_fragment_count == 0 {
+                chunked_fragment_count = pushed_payload["fragmentCount"]
+                    .as_u64()
+                    .expect("chunked fragment count") as u32;
+            }
+            let index = pushed_payload["fragmentIndex"]
+                .as_u64()
+                .expect("chunked fragment index") as u32;
+            chunked_fragments.push((index, pushed_payload));
+            if chunked_fragments.len() == chunked_fragment_count as usize {
+                break;
+            }
+        }
+        chunked_fragments.sort_by_key(|(index, _)| *index);
+        let mut reassembled_chunked = Vec::new();
+        for (expected_index, (index, fragment)) in chunked_fragments.iter().enumerate() {
+            assert_eq!(*index as usize, expected_index);
+            let chunk = sdkwork_utils_rust::base64_decode(
+                fragment["payload"].as_str().expect("chunked fragment payload"),
+            )
+            .expect("chunked fragment base64");
+            reassembled_chunked.extend_from_slice(chunk.as_slice());
+        }
+        assert_eq!(reassembled_chunked, chunked_payload);
         server.abort();
     }
 
