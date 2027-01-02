@@ -70,7 +70,7 @@ pub const ROUTES: &[HttpRoute] = &[
     route(
         HttpMethod::Delete,
         paths::GAME_ROOM,
-        "cloudGameRooms.dissolve",
+        "cloudGameRooms.delete",
     ),
     route(HttpMethod::Get, paths::USAGE, "cloudUsage.retrieve"),
     // Client API: application user token.

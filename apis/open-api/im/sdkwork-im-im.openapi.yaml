@@ -11466,7 +11466,7 @@ paths:
     delete:
       tags:
         - cloud
-      operationId: cloudGameRooms.dissolve
+      operationId: cloudGameRooms.delete
       summary: Dissolve an application game room
       parameters:
         - name: roomId

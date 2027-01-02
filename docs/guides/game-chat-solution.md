@@ -163,13 +163,63 @@ fails with `data_rate_limited` and `retryAfterMs` (HTTP `429` with `Retry-After`
 Run multiple stateless session-gateway/API replicas behind the ingress and route
 players to a gateway by consistent hash or game-server assignment for a given
 match/world shard. Use the existing session-gateway route/realtime cluster plane
-and shared PostgreSQL durability for conversations. Data transfer channel state
-is process-local in the standalone gateway build; until the reviewed durable
-multi-node channel store ships, deploy game-state channels with room/shard
-affinity (all players in a match or world shard connect to the same gateway
-replica) and keep durable chat in conversation rooms. Expose the per-caller
-data stats and gateway metrics to autoscaling and alerting; never publish
-player IDs as metric labels.
+and shared PostgreSQL durability for conversations.
+
+Data transfer channels support cross-node replication over the cluster bus:
+every channel create/update/delete, member change, published frame, and ACK
+cursor emits a `DataTransferClusterEvent` on the Redis broadcast topic
+`cluster:broadcast:data_transfer`. Session-gateway nodes subscribe to that topic
+alongside their route channel and apply remote events through
+`DataTransferRuntime::apply_cluster_event`; a frame published on node A is
+appended once by sequence number on node B and fanned out to node B's local
+channel subscribers. Snapshot persistence is enabled with
+`SDKWORK_IM_DATA_TRANSFER_SNAPSHOT_PATH` (atomic JSON snapshot restore on
+startup; `DataTransferSnapshotStore` is the extension point for an external
+database-backed implementation) and the node identity is
+`SDKWORK_IM_DATA_TRANSFER_NODE_ID`. Because the Redis cluster bus requires a
+reachable Redis deployment, standalone PostgreSQL-only development profiles
+fall back to per-node in-memory state without the broadcast transport; for
+those profiles keep match/shard affinity or configure the cluster bus for
+multi-replica game state. Expose the per-caller data stats and gateway metrics
+to autoscaling and alerting; never publish player IDs as metric labels.
+
+### 4.4 Measured capacity evidence
+
+The remote release probe `massive_player_load -- 100000 10` registers 100,000
+links and subscribes them to one broadcast channel, then publishes 10 realtime
+frames. Recorded result (`docs/release/capacity-evidence/2027-01-02-data-channel-100k-links.json`):
+1,000,000/1,000,000 expected deliveries, 0 stalled/dropped, publish p50
+29.8 ms, p95/p99 49.2 ms, full publish window 331.7 ms. This is single-node
+engine evidence; production capacity planning still requires a multi-node
+network load test (steady state plus >= 3x expected peak, p95 budgets, and
+gateway CPU/memory/connection metrics) in the target deployment.
+
+## 4.5 IM Cloud Application Game Rooms
+
+IM Cloud ships tenant/application/environment-scoped game room endpoints for
+game backends that provision rooms through an application server key and admit
+players through application user tokens. A game room is stored as an
+application group conversation carrying the reserved
+`sdkwork.gameRoom` settings payload (`gameId` + `metadata`), so messages,
+membership, read cursors, and sync events reuse the existing cloud
+conversation pipeline without a second message authority.
+
+| Operation | Path | Auth | Behavior |
+| --- | --- | --- | --- |
+| `cloudGameRooms.list` | `GET /im/v3/api/cloud/game-rooms` | server key | Cursor page of rooms in the credential's tenant/application/environment, optional `status=active\|dissolved` |
+| `cloudGameRooms.create` | `POST /im/v3/api/cloud/game-rooms` | server key | Create room from `gameId`, `name`, `ownerUserId`, optional `memberUserIds`, `maxMembers`, `metadata`; validates users are active app users |
+| `cloudGameRooms.retrieve` | `GET /im/v3/api/cloud/game-rooms/{roomId}` | server key | Fetch one room in scope |
+| `cloudGameRooms.update` | `PATCH /im/v3/api/cloud/game-rooms/{roomId}` | server key | Update `name`, `maxMembers` (never below active member count), `metadata` |
+| `cloudGameRooms.delete` | `DELETE /im/v3/api/cloud/game-rooms/{roomId}` | server key | Dissolve room, mark members left, retain settings for audit |
+| `cloudClient.gameRooms.list` | `GET /im/v3/api/cloud/client/game-rooms` | user token | List active game rooms in the user's application scope |
+| `cloudClient.gameRooms.join` | `POST /im/v3/api/cloud/client/game-rooms/{roomId}/join` | user token | Idempotent join with atomic capacity check; full room returns `409` |
+| `cloudClient.gameRooms.leave` | `POST /im/v3/api/cloud/client/game-rooms/{roomId}/leave` | user token | Leave room (owner must dissolve instead) |
+
+All queries bind `tenant_id`, `organization_id`, `application_id`, and
+`environment` from the verified credential; a room created in one application
+or environment is not visible from another. Chat inside a cloud game room uses
+the existing client conversation message endpoints with the room's
+`conversationId`.
 
 ## 5. Security, Moderation, And Abuse Controls
 
@@ -238,3 +288,7 @@ player IDs as metric labels.
       players; shard world channels; load-test with steady-state and >=3x peak.
 - [ ] Integrate message recall/mute and customer moderation before launch.
 - [ ] Verify tenant/organization isolation and audit evidence in staging.
+- [ ] For IM Cloud integrations, provision rooms via `cloudGameRooms.*` and
+      admit players through `cloudClient.gameRooms.join` / `leave`; configure
+      `SDKWORK_IM_DATA_TRANSFER_SNAPSHOT_PATH` and the cluster bus for
+      multi-replica game-state channels.

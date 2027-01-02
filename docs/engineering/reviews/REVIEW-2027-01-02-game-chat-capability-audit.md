@@ -88,6 +88,56 @@ Authority: product architecture `docs/architecture/tech/TECH_ARCHITECTURE.md`,
 | IM Cloud application-scoped game rooms | Cloud application users currently get direct/group conversations, not room-kind rooms | Extend cloud conversation model with `room` type and game room endpoints without duplicating message authority |
 | Client game-chat UI (quick phrases/emote rail/room lobby) | Integrators build client UI; SDK exposes room/message primitives | Add PC/H5 game room UI package with i18n and accessibility when product routes are approved |
 
+## 3.1 Resolution Status (2027-01-02 closeout)
+
+The six requested game-chat capabilities were implemented and verified on the
+remote build host:
+
+1. **Cross-node data channel persistence and frame forwarding** — added
+   `DataTransferClusterEvent`/`DataTransferClusterTransport`
+   (`crates/sdkwork-im-data-transfer/src/cluster.rs`),
+   `DataTransferSnapshotStore`/`JsonFileSnapshotStore`
+   (`crates/sdkwork-im-data-transfer/src/persistence.rs`), runtime
+   `apply_cluster_event`/`persist_snapshot`/`load_snapshot`, Redis broadcast
+   topic publication and subscription (`adapters/redis-cache`,
+   `services/session-gateway/src/runtime_bootstrap.rs`), and two-node
+   replication plus restart-restore regression tests. Operational knobs:
+   `SDKWORK_IM_DATA_TRANSFER_NODE_ID`,
+   `SDKWORK_IM_DATA_TRANSFER_SNAPSHOT_PATH`, and cluster bus URL. Residual
+   risk: the default snapshot adapter is a single shared JSON file; large
+   production deployments should supply a database-backed
+   `DataTransferSnapshotStore` and run a multi-node network load test.
+2. **Room list/update/dissolve APIs** — `GET /im/v3/api/chat/rooms`,
+   `PATCH /im/v3/api/chat/rooms/{roomId}` (capacity never below active member
+   count), `POST /im/v3/api/chat/rooms/{roomId}/dissolve` implemented in
+   conversation runtime, route manifest, OpenAPI authority/mirror, regenerated
+   9-language SDKs, docs inventory, and HTTP smoke regression.
+3. **Moderation integration and audit evidence** —
+   `im_domain_core::moderation` provides `MessageModerationProvider`,
+   `ModerationAuditSink`, `KeywordModerationProvider`
+   (`SDKWORK_IM_MODERATION_BLOCKED_TERMS`), allow/redact/block decisions,
+   request ids, categories, and SHA-256 content hashes. Sends block before
+   persistence and emit structured `im.message.moderation` audit records;
+   `room_flow_test` verifies blocked content never reaches room history and
+   audit sink receives the record.
+4. **100k simulated-player load evidence** — remote release probe
+   `massive_player_load -- 100000 10`: 100,000 links, 1,000,000 deliveries,
+   0 stalled/dropped, publish p50 29.8 ms / p95-p99 49.2 ms; evidence recorded
+   at `docs/release/capacity-evidence/2027-01-02-data-channel-100k-links.json`.
+   Residual risk: single-node engine measurement, not a deployed multi-node
+   network soak test.
+5. **IM Cloud tenant/application game rooms** —
+   `cloudGameRooms.{list,create,retrieve,update,delete}` and
+   `cloudClient.gameRooms.{list,join,leave}` backed by application group
+   conversations with reserved `sdkwork.gameRoom` settings, strict
+   tenant/org/application/environment predicates, atomic capacity checks, and
+   PostgreSQL integration regression
+   `cloud_game_rooms_are_tenant_application_scoped_and_enforce_capacity`.
+6. **PC/H5/Flutter quick-chat and emote rails** — `GameChatRail` components
+   exported from PC/H5/Flutter chat packages with localized labels injected by
+   host, toolbar/button/accessibility semantics, injected `onQuickPhrase` /
+   `onEmote` callbacks (no raw HTTP in UI), and static boundary assertions.
+
 ## 4. Verification Record
 
 Commands are executed on the remote build host

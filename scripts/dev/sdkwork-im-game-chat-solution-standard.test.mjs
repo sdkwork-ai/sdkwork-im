@@ -13,6 +13,14 @@ const roomDomain = read('crates/im-domain-core/src/room.rs');
 const roomRuntime = read('services/sdkwork-comms-conversation-service/src/runtime/room.rs');
 const policy = read('services/sdkwork-comms-conversation-service/src/runtime/policy.rs');
 const dataTransferRuntime = read('crates/sdkwork-im-data-transfer/src/runtime.rs');
+const dataTransferCluster = read('crates/sdkwork-im-data-transfer/src/cluster.rs');
+const dataTransferPersistence = read('crates/sdkwork-im-data-transfer/src/persistence.rs');
+const cloudServiceModel = read('services/im-cloud-service/src/model.rs');
+const cloudServiceMessaging = read('services/im-cloud-service/src/messaging.rs');
+const cloudPaths = read('crates/sdkwork-routes-im-cloud-open-api/src/paths.rs');
+const cloudManifest = read('crates/sdkwork-routes-im-cloud-open-api/src/manifest.rs');
+const cloudHandlers = read('crates/sdkwork-routes-im-cloud-open-api/src/handlers.rs');
+const cloudCoreTest = read('services/im-cloud-service/tests/cloud_core_test.rs');
 const authorityOpenapi = read('apis/open-api/im/sdkwork-im-im.openapi.yaml');
 const sdkMirrorOpenapi = read('sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml');
 const roomPaths = read('crates/sdkwork-routes-im-chat-open-api/src/paths.rs');
@@ -77,6 +85,11 @@ for (const [label, source] of [
   assert.match(source, /operationId: rooms\.list/u);
   assert.match(source, /operationId: rooms\.update/u);
   assert.match(source, /operationId: rooms\.dissolve/u);
+  assert.match(source, /operationId: cloudGameRooms\.list/u);
+  assert.match(source, /operationId: cloudGameRooms\.create/u);
+  assert.match(source, /operationId: cloudGameRooms\.delete/u);
+  assert.match(source, /operationId: cloudClient\.gameRooms\.join/u);
+  assert.match(source, /CloudGameRoom:/u);
 }
 
 assert.match(roomPaths, /pub const ROOM_MESSAGES/);
@@ -152,6 +165,34 @@ assert.doesNotMatch(
   'data publish must use the subscriber index instead of scanning all links',
 );
 assert.match(dataTransferTest, /subscriber_index_fans_out_only_to_channel_subscribers_and_cleans_up_closed_links/);
+assert.match(dataTransferCluster, /enum DataTransferClusterEvent/);
+assert.match(dataTransferCluster, /trait DataTransferClusterTransport/);
+assert.match(dataTransferPersistence, /trait DataTransferSnapshotStore/);
+assert.match(dataTransferPersistence, /struct JsonFileSnapshotStore/);
+assert.match(dataTransferRuntime, /pub fn apply_cluster_event/);
+assert.match(dataTransferRuntime, /pub fn persist_snapshot/);
+assert.match(dataTransferTest, /cluster_events_replicate_channel_members_messages_and_cursors_between_nodes/);
+assert.match(dataTransferTest, /snapshot_store_restores_channels_messages_and_cursors_after_restart/);
+assert.match(cloudServiceModel, /pub struct GameRoomView/);
+assert.match(cloudServiceModel, /pub struct CreateGameRoomRequest/);
+assert.match(cloudServiceMessaging, /pub fn create_game_room_sync/);
+assert.match(cloudServiceMessaging, /pub fn list_game_rooms_sync/);
+assert.match(cloudServiceMessaging, /pub fn update_game_room_sync/);
+assert.match(cloudServiceMessaging, /pub fn dissolve_game_room_sync/);
+assert.match(cloudServiceMessaging, /pub fn join_game_room_sync/);
+assert.match(cloudServiceMessaging, /pub fn leave_game_room_sync/);
+assert.match(cloudServiceMessaging, /GAME_ROOM_SETTINGS_KEY/);
+assert.match(cloudPaths, /\/im\/v3\/api\/cloud\/game-rooms/);
+assert.match(cloudManifest, /cloudGameRooms\.list/);
+assert.match(cloudManifest, /cloudGameRooms\.create/);
+assert.match(cloudManifest, /cloudGameRooms\.retrieve/);
+assert.match(cloudManifest, /cloudGameRooms\.update/);
+assert.match(cloudManifest, /cloudGameRooms\.delete/);
+assert.match(cloudManifest, /cloudClient\.gameRooms\.join/);
+assert.match(cloudManifest, /cloudClient\.gameRooms\.leave/);
+assert.match(cloudHandlers, /async fn create_game_room/);
+assert.match(cloudHandlers, /async fn join_game_room/);
+assert.match(cloudCoreTest, /cloud_game_rooms_are_tenant_application_scoped_and_enforce_capacity/);
 
 for (const section of [
   'Game Chat And In-Game Communication Solution',
