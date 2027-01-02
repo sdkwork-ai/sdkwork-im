@@ -5727,25 +5727,21 @@ class CreateConversationResult {
 }
 
 class CreateRoomRequest {
-  final String conversationId;
+  final String? conversationId;
   final String roomId;
   final String roomKind;
+  final int? maxMembers;
 
   CreateRoomRequest({
-    required this.conversationId,
+    this.conversationId,
     required this.roomId,
-    required this.roomKind
+    required this.roomKind,
+    this.maxMembers
   });
 
   factory CreateRoomRequest.fromJson(Map<String, dynamic> json) {
     return CreateRoomRequest(
-      conversationId: (() {
-        final value = json['conversationId']?.toString();
-        if (value == null) {
-          throw FormatException('CreateRoomRequest.conversationId is required');
-        }
-        return value;
-      })(),
+      conversationId: json['conversationId']?.toString(),
       roomId: (() {
         final value = json['roomId']?.toString();
         if (value == null) {
@@ -5759,7 +5755,8 @@ class CreateRoomRequest {
           throw FormatException('CreateRoomRequest.roomKind is required');
         }
         return value;
-      })()
+      })(),
+      maxMembers: json['maxMembers'] is int ? json['maxMembers'] : null
     );
   }
 
@@ -5768,6 +5765,7 @@ class CreateRoomRequest {
       'conversationId': conversationId,
       'roomId': roomId,
       'roomKind': roomKind,
+      'maxMembers': maxMembers,
     };
   }
 }

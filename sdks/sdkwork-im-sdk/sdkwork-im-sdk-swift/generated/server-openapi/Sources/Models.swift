@@ -1710,12 +1710,14 @@ public struct CreateRoomRequest: Codable {
     public let conversationId: String?
     public let roomId: String?
     public let roomKind: String?
+    public let maxMembers: Int?
 
 
-    public init(conversationId: String? = nil, roomId: String? = nil, roomKind: String? = nil) {
+    public init(conversationId: String? = nil, roomId: String? = nil, roomKind: String? = nil, maxMembers: Int? = nil) {
         self.conversationId = conversationId
         self.roomId = roomId
         self.roomKind = roomKind
+        self.maxMembers = maxMembers
     }
 }
 

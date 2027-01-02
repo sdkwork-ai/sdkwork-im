@@ -5,6 +5,7 @@ public class CreateRoomRequest {
     private String conversationId;
     private String roomId;
     private String roomKind;
+    private Integer maxMembers;
 
     public String getConversationId() {
         return this.conversationId;
@@ -28,5 +29,13 @@ public class CreateRoomRequest {
 
     public void setRoomKind(String roomKind) {
         this.roomKind = roomKind;
+    }
+
+    public Integer getMaxMembers() {
+        return this.maxMembers;
+    }
+
+    public void setMaxMembers(Integer maxMembers) {
+        this.maxMembers = maxMembers;
     }
 }

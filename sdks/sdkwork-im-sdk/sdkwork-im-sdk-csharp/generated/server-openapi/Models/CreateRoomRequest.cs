@@ -6,8 +6,9 @@ namespace Sdkwork.Im.Sdk.Generated.Models
 {
     public class CreateRoomRequest
     {
-        public string ConversationId { get; set; }
+        public string? ConversationId { get; set; }
         public string RoomId { get; set; }
         public string RoomKind { get; set; }
+        public int? MaxMembers { get; set; }
     }
 }

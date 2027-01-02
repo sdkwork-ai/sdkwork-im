@@ -13840,6 +13840,7 @@ components:
       properties:
         conversationId:
           type: string
+          description: Optional canonical room conversation id; when omitted the server derives one.
         roomId:
           type: string
         roomKind:
@@ -13848,8 +13849,13 @@ components:
             - live
             - chat
             - game
+        maxMembers:
+          type: integer
+          format: int32
+          minimum: 2
+          maximum: 10000
+          description: Optional capacity override bounded by the room kind default (game 8, chat 1000, live 10000).
       required:
-        - conversationId
         - roomId
         - roomKind
     RoomView:

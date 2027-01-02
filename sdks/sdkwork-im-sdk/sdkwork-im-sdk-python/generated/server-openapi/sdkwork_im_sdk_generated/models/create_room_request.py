@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Optional, List, Dict, Any
 
 @dataclass
 class CreateRoomRequest:
-    conversation_id: str
     room_id: str
     room_kind: str
+    conversation_id: Optional[str] = None
+    max_members: Optional[int] = None
