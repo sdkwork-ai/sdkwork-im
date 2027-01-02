@@ -9,6 +9,7 @@ version.workspace = true
 [lints]
 workspace = true
 [dependencies]
+sdkwork-open-google = { workspace = true }
 im-platform-contracts = { path = "../../../crates/im-platform-contracts" }
 im-time = { path = "../../../crates/im-time" }
 sdkwork-im-contract-core = { workspace = true }
