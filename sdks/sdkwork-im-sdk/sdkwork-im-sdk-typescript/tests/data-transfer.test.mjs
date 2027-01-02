@@ -6,6 +6,7 @@ import {
   decodeDataPayload,
   encodeDataPayload,
 } from '../dist/data-module.js';
+import { ImSdkClient } from '../dist/sdk.js';
 import { createImDataStream } from '../dist/data-stream.js';
 import {
   encodeCcpBusinessFrame,
@@ -69,6 +70,51 @@ describe('data transfer SDK module', () => {
     await module.joinBroadcastChannel('dch_1', 'user-2');
     assert.deepEqual(calls.at(-1)[2], { principalId: 'user-2', role: 'subscriber' });
     assert.equal((await module.stats()).channelCount, '1');
+  });
+
+  it('exposes data channel operations through the composed ImSdkClient', async () => {
+    const requests = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), method: options.method, body: options.body });
+      return new Response(JSON.stringify({
+        code: 0,
+        data: {
+          item: {
+            channelId: 'dch_http_1',
+            tenantId: '100001',
+            organizationId: '0',
+            mode: 'direct',
+            deliveryClass: 'realtime',
+            allowedProtocols: ['udp', 'tcp'],
+            maxMembers: 2,
+            maxPayloadBytes: '32768',
+            ttlMs: '5000',
+            maxRetainedMessages: 256,
+            createdBy: 'user-1',
+            createdAtMs: '1',
+            updatedAtMs: '1',
+          },
+        },
+        traceId: 'trace-data',
+      }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+    };
+    try {
+      const client = new ImSdkClient({ apiBaseUrl: 'http://127.0.0.1:18079', apiKey: 'im-key' });
+      const channel = await client.data.createDirectChannel('user-2', {
+        deliveryClass: 'realtime',
+        ttlMs: 5000,
+      });
+      assert.equal(channel.channelId, 'dch_http_1');
+      assert.equal(requests[0].url, 'http://127.0.0.1:18079/im/v3/api/data/channels');
+      assert.equal(requests[0].method, 'POST');
+      const body = JSON.parse(requests[0].body);
+      assert.equal(body.mode, 'direct');
+      assert.equal(body.directPeerPrincipalId, 'user-2');
+      assert.equal(body.ttlMs, '5000');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it('resolves the UDP data session token from auth_ok', () => {

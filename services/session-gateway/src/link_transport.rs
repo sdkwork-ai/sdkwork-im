@@ -1747,6 +1747,18 @@ mod tests {
             .payload
     }
 
+    fn ensure_dev_test_environment() {
+        // SAFETY: link transport integration tests run within the test binary
+        // and require the dev header-only AppContext fallback; the reviewed
+        // process-identity env site is allowed locally by the workspace lint.
+        #[allow(unsafe_code)]
+        unsafe {
+            std::env::set_var("SDKWORK_IM_ENVIRONMENT", "dev");
+            std::env::set_var("SDKWORK_IM_APP_CONTEXT_REQUIRE_SIGNATURE", "false");
+            std::env::set_var("SDKWORK_IM_ALLOW_UNSIGNED_TOKENS", "true");
+        }
+    }
+
     async fn udp_authenticate(
         client: &UdpSocket,
         address: SocketAddr,
@@ -1770,7 +1782,7 @@ mod tests {
             .expect("hello send");
         let mut response = vec![0_u8; CCP_UDP_MAX_DATAGRAM_BYTES];
         let (length, _) = tokio::time::timeout(
-            std::time::Duration::from_secs(2),
+            Duration::from_secs(2),
             client.recv_from(&mut response),
         )
         .await
@@ -1793,7 +1805,7 @@ mod tests {
             .await
             .expect("auth_bind send");
         let (length, _) = tokio::time::timeout(
-            std::time::Duration::from_secs(2),
+            Duration::from_secs(2),
             client.recv_from(&mut response),
         )
         .await
@@ -1815,7 +1827,7 @@ mod tests {
     ) -> CcpEnvelope {
         let mut buffer = vec![0_u8; CCP_UDP_MAX_DATAGRAM_BYTES];
         let (length, _) = tokio::time::timeout(
-            std::time::Duration::from_secs(3),
+            Duration::from_secs(3),
             client.recv_from(&mut buffer),
         )
         .await
@@ -1828,6 +1840,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_udp_data_channel_subscribe_publish_and_push() {
+        ensure_dev_test_environment();
         let assembly = RealtimePlaneAssembly::default();
         assembly.bind_node_runtime("node_udp_data_test");
         let runtime = LinkTransportRuntime::new(
@@ -1949,6 +1962,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_tcp_data_channel_subscribe_and_receive_push() {
+        ensure_dev_test_environment();
         let assembly = RealtimePlaneAssembly::default();
         assembly.bind_node_runtime("node_tcp_data_test");
         let runtime = LinkTransportRuntime::new(

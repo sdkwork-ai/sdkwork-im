@@ -2,14 +2,14 @@ use std::sync::Arc;
 
 use im_app_context::AppContext;
 use sdkwork_im_data_transfer::error::DataTransferError;
-use sdkwork_im_data_transfer::model::{DataCaller, DataDeliveryTier, DataTransportProtocol};
+use sdkwork_im_data_transfer::model::DataCaller;
 use sdkwork_im_data_transfer::wire::{
-    CCP_DATA_ACKED_SCHEMA, CCP_DATA_ACK_SCHEMA, CCP_DATA_ERROR_SCHEMA, CCP_DATA_FRAME_SCHEMA,
-    CCP_DATA_FRAGMENT_SCHEMA, CCP_DATA_PUBLISHED_SCHEMA, CCP_DATA_PUBLISH_SCHEMA,
-    CCP_DATA_PULL_SCHEMA, CCP_DATA_SUBSCRIBED_SCHEMA, CCP_DATA_SUBSCRIBE_SCHEMA,
-    CCP_DATA_WINDOW_SCHEMA, DataAckPayload, DataAckedPayload, DataErrorPayload, DataFramePayload,
-    DataPullPayload, DataPublishPayload, DataPublishedPayload, DataSubscribePayload,
-    DataSubscribedPayload, DataWindowPayload,
+    CCP_DATA_ACKED_SCHEMA, CCP_DATA_ACK_SCHEMA, CCP_DATA_ERROR_SCHEMA,
+    CCP_DATA_PUBLISHED_SCHEMA, CCP_DATA_PUBLISH_SCHEMA, CCP_DATA_PULL_SCHEMA,
+    CCP_DATA_SUBSCRIBED_SCHEMA, CCP_DATA_SUBSCRIBE_SCHEMA, CCP_DATA_WINDOW_SCHEMA,
+    DataAckPayload, DataAckedPayload, DataErrorPayload, DataFramePayload, DataPullPayload,
+    DataPublishPayload, DataPublishedPayload, DataSubscribePayload, DataSubscribedPayload,
+    DataWindowPayload,
 };
 use sdkwork_im_data_transfer::{DataLinkRegistration, DataTransferRuntime};
 use serde_json::Value;
@@ -190,27 +190,6 @@ pub(crate) fn data_error_payload(error: &DataTransferError) -> Value {
     })
 }
 
-pub(crate) fn data_fragment_schema() -> &'static str {
-    CCP_DATA_FRAGMENT_SCHEMA
-}
-
 pub(crate) fn data_frame_schema() -> &'static str {
-    CCP_DATA_FRAME_SCHEMA
-}
-
-pub(crate) fn default_protocol_for_transport(binding: &sdkwork_im_ccp_core::TransportBinding) -> DataTransportProtocol {
-    match binding {
-        sdkwork_im_ccp_core::TransportBinding::Udp1 => DataTransportProtocol::Udp,
-        sdkwork_im_ccp_core::TransportBinding::Tcp1 => DataTransportProtocol::Tcp,
-        sdkwork_im_ccp_core::TransportBinding::Quic1 => DataTransportProtocol::Quic,
-        sdkwork_im_ccp_core::TransportBinding::Ws1 => DataTransportProtocol::WebSocket,
-        _ => DataTransportProtocol::Http,
-    }
-}
-
-pub(crate) fn default_tier_for_transport(binding: &sdkwork_im_ccp_core::TransportBinding) -> DataDeliveryTier {
-    match binding {
-        sdkwork_im_ccp_core::TransportBinding::Udp1 => DataDeliveryTier::Realtime,
-        _ => DataDeliveryTier::Standard,
-    }
+    "cc.data.frame.v1"
 }
