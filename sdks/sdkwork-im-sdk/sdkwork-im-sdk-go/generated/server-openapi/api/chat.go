@@ -591,6 +591,30 @@ func (a *ChatApi) RoomsLeave(roomId string) (sdktypes.RoomsLeaveResponse, error)
     return decodeResult[sdktypes.RoomsLeaveResponse](raw)
 }
 
+// List room message history
+func (a *ChatApi) RoomsMessagesList(roomId string, cursor *string, pageSize *int) (sdktypes.ConversationMessageListResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Get(AppendQueryString(ImApiPath(fmt.Sprintf("/chat/rooms/%s/messages", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), query), nil, nil)
+    if err != nil {
+        var zero sdktypes.ConversationMessageListResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.ConversationMessageListResponse](raw)
+}
+
+// Post a room message
+func (a *ChatApi) RoomsMessagesCreate(roomId string, body sdktypes.PostMessageRequest) (sdktypes.RoomsMessagesCreateResponse201, error) {
+    raw, err := a.client.Post(ImApiPath(fmt.Sprintf("/chat/rooms/%s/messages", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), body, nil, nil, "application/json")
+    if err != nil {
+        var zero sdktypes.RoomsMessagesCreateResponse201
+        return zero, err
+    }
+    return decodeResult[sdktypes.RoomsMessagesCreateResponse201](raw)
+}
+
 type PathParameterSpec struct {
     Name    string
     Style   string

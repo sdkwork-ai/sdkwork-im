@@ -4225,6 +4225,19 @@ public struct RoomsLeaveResponse: Codable {
     }
 }
 
+public struct RoomsMessagesCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
 public struct SpacesCreateResponse201: Codable {
     public let code: Int?
     public let data: Any?

@@ -534,6 +534,8 @@ pub mod rooms_enter_response;
 pub use rooms_enter_response::RoomsEnterResponse;
 pub mod rooms_leave_response;
 pub use rooms_leave_response::RoomsLeaveResponse;
+pub mod rooms_messages_create_response201;
+pub use rooms_messages_create_response201::RoomsMessagesCreateResponse201;
 pub mod spaces_create_response201;
 pub use spaces_create_response201::SpacesCreateResponse201;
 pub mod spaces_list_response;

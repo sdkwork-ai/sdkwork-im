@@ -14304,6 +14304,52 @@ class RoomsLeaveResponse {
   }
 }
 
+class RoomsMessagesCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  RoomsMessagesCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory RoomsMessagesCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return RoomsMessagesCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('RoomsMessagesCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('RoomsMessagesCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('RoomsMessagesCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
 class SpacesCreateResponse201 {
   final int code;
   final dynamic data;
