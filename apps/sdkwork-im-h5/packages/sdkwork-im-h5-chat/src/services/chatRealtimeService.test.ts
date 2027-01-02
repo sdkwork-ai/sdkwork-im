@@ -376,7 +376,20 @@ type MockedLiveConnection = ImLiveConnection & {
 function createConnection(onDisconnect?: () => void): MockedLiveConnection {
   const stateListeners = new Set<(state: ImLiveConnectionState) => void>();
   const subscription: ImSubscription = () => undefined;
+  const subscribeToDataEvent = () => () => undefined;
   return {
+    data: {
+      ack: () => undefined,
+      onAcked: subscribeToDataEvent,
+      onError: subscribeToDataEvent,
+      onFrame: subscribeToDataEvent,
+      onPublished: subscribeToDataEvent,
+      onSubscribed: subscribeToDataEvent,
+      onWindow: subscribeToDataEvent,
+      publish: () => "",
+      pull: () => undefined,
+      subscribe: () => undefined,
+    },
     disconnect: () => onDisconnect?.(),
     events: {
       onConversation: () => subscription,
