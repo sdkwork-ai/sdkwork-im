@@ -34,6 +34,7 @@ pub struct DataChannelView {
     pub delivery_class: DataDeliveryTier,
     pub allowed_protocols: Vec<DataTransportProtocol>,
     pub max_members: u32,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub max_payload_bytes: u64,
     #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub ttl_ms: u64,
@@ -108,6 +109,7 @@ pub struct DataMessageView {
     pub priority: u8,
     pub content_type: String,
     pub payload: String,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub payload_bytes: u64,
     #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub created_at_ms: u64,
@@ -251,6 +253,10 @@ pub struct UpdateChannelHttpRequest {
     pub name: Option<String>,
     pub delivery_class: Option<String>,
     pub allowed_protocols: Option<Vec<String>>,
+    #[serde(
+        with = "sdkwork_utils_rust::serde_uint64::option",
+        default
+    )]
     pub ttl_ms: Option<u64>,
     pub max_retained_messages: Option<u32>,
     pub metadata: Option<BTreeMap<String, String>>,

@@ -85,6 +85,7 @@ async fn data_channel_http_direct_group_and_broadcast_lifecycle() {
         .to_owned();
     assert_eq!(created["data"]["item"]["mode"], "direct");
     assert_eq!(created["data"]["item"]["ttlMs"], "30000");
+    assert!(created["data"]["item"]["maxPayloadBytes"].is_string());
 
     let (status, retrieved) = send(
         &app,

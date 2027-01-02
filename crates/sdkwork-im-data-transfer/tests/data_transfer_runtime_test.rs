@@ -553,6 +553,15 @@ fn wire_views_serialize_int64_fields_as_decimal_strings() {
     let json = serde_json::to_value(&view).expect("serialize view");
     assert_eq!(json["seq"], "1");
     assert!(json["createdAtMs"].is_string());
+    assert_eq!(json["payloadBytes"], "5");
+    let channel_view = sdkwork_im_data_transfer::wire::DataChannelView::from_channel(
+        &runtime
+            .get_channel(&owner, channel_id.as_str())
+            .expect("channel view"),
+    );
+    let channel_json = serde_json::to_value(channel_view).expect("serialize channel");
+    assert!(channel_json["maxPayloadBytes"].is_string());
+    assert!(channel_json["ttlMs"].is_string());
     assert_eq!(view.payload_bytes().expect("decode"), b"hello");
     assert_eq!(view.payload_bytes().expect("decode").len(), 5);
 
@@ -577,6 +586,10 @@ fn http_create_request_parses_camel_case_contract() {
     assert_eq!(domain.mode, DataChannelMode::Broadcast);
     assert_eq!(domain.delivery_class, Some(DataDeliveryTier::Realtime));
     assert_eq!(domain.ttl_ms, Some(1500));
+    let update: sdkwork_im_data_transfer::wire::UpdateChannelHttpRequest =
+        serde_json::from_value(serde_json::json!({ "ttlMs": "4500" }))
+            .expect("parse update request");
+    assert_eq!(update.into_domain().expect("update domain").ttl_ms, Some(4500));
     assert_eq!(
         domain.allowed_protocols,
         Some(vec![DataTransportProtocol::Udp, DataTransportProtocol::Tcp])

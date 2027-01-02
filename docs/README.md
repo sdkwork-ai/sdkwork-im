@@ -63,6 +63,7 @@ gateway-mounted APIs and database objects owned by sibling SDKWork applications.
 | --- | --- |
 | [REQ-2026-0722](product/requirements/REQ-2026-0722-normalized-im-authority.md) | Normalized IM authority acceptance criteria |
 | [ADR-20260722](architecture/decisions/ADR-20260722-normalized-im-authority.md) | Decision to use normalized state as the only IM business authority |
+| [ADR-20270102](architecture/decisions/ADR-20270102-im-data-transfer-engine.md) | Tiered realtime/standard/bulk data transfer engine, channel addressing, CCP/UDP transport, and SDK boundaries |
 | [MIGRATION-20260722](migrations/MIGRATION-20260722-normalized-im-authority.md) | Pre-launch schema and runtime cutover evidence |
 | [REQ-2026-0719](product/requirements/REQ-2026-0719-agents-dispatch.md) | IM-to-Agents assignment and dispatch boundary |
 | [REQ-2026-0713](product/requirements/REQ-2026-0713-group-knowledgebase.md) | Managed group Knowledgebase integration |
