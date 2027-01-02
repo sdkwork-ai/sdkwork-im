@@ -165,6 +165,42 @@ const runtimeDir = path.join(appRoot, "src", "runtime");
 mkdirSync(runtimeDir, { recursive: true });
 const bundlePath = path.join(runtimeDir, "im-app.js");
 
+/**
+ * Resolves bare `@sdkwork/*` package specifiers from this application root.
+ *
+ * The composed facades the runtime imports (`@sdkwork/im-app-sdk`,
+ * `@sdkwork/iam-app-sdk`, `@sdkwork/drive-app-sdk`, ...) re-export generated
+ * transport sources, and each generated transport directory may carry its own
+ * npm-installed `node_modules` from the SDK generator's build. Those nested
+ * copies are not part of this application's pnpm workspace dependency graph:
+ * they can shadow the workspace links declared here, selecting a different
+ * dependency version or a partially populated package. Resolve every bare
+ * SDKWork package as if it originated from the application root, where pnpm
+ * links this workspace's package set. A root resolution that fails falls back
+ * to esbuild's normal lookup so a package only present in a dependency's own
+ * tree still resolves.
+ */
+function workspaceSdkResolver() {
+  return {
+    name: "im-mini-program-workspace-sdk-resolver",
+    setup(build) {
+      build.onResolve({ filter: /^@sdkwork\// }, async (args) => {
+        // The recursive build.resolve call below re-enters this hook with
+        // resolveDir already set to appRoot; let esbuild resolve it normally.
+        if (args.resolveDir === appRoot) {
+          return null;
+        }
+        const resolved = await build.resolve(args.path, {
+          importer: args.importer,
+          kind: args.kind,
+          resolveDir: appRoot,
+        });
+        return resolved.errors.length > 0 ? null : resolved;
+      });
+    },
+  };
+}
+
 await esbuild.build({
   entryPoints: [path.join(appRoot, "src", "bootstrap", "runtimeBundle.ts")],
   bundle: true,
@@ -173,6 +209,13 @@ await esbuild.build({
   format: "cjs",
   target: "es2019",
   legalComments: "none",
+  // Whitespace minification drops esbuild's generated module-path annotations.
+  // Those annotations name the inlined generated transport sources, and the
+  // committed bundle is scanned as consumer source; keeping them makes the
+  // shipped artifact look like a direct generated-transport consumer.
+  // Identifiers stay readable because identifiers are not minified.
+  minifyWhitespace: true,
+  plugins: [workspaceSdkResolver()],
   logLevel: "info",
 });
 

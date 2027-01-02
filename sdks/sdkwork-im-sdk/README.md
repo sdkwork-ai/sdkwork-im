@@ -112,7 +112,7 @@ The release catalog remains the machine-readable source of truth:
 `sdk-release-catalog.json`.
 
 <!-- sdkwork:sdk-docs:start -->
-<!-- sdkwork-docs:hash=1e56015fa01bf4830debfb9ed5a99885271dae028ddce9e5d811f43e42db969a template=1 -->
+<!-- sdkwork-docs:hash=fb1b257458bd6667a0f59992667876db99121767e898d0be875c319eb19998e3 template=1 -->
 ## SDK Capability Reference (Generated)
 
 > Generated from `sdk-manifest.json`, `specs/component.spec.json`, and the family OpenAPI contract by `sdkwork-specs/tools/sync-sdk-docs.mjs`. Do not edit this block by hand; run the sync command after regenerating the SDK.
@@ -232,6 +232,8 @@ The release catalog remains the machine-readable source of truth:
 | `chat.rooms` | `retrieve` | `GET /im/v3/api/chat/rooms/{roomId}` | api-key-or-dual-token | `chat.rooms.retrieve` | Retrieve room metadata and active member count |
 | `chat.rooms` | `enter` | `POST /im/v3/api/chat/rooms/{roomId}/enter` | api-key-or-dual-token | `chat.rooms.enter` | Enter a room as the authenticated principal |
 | `chat.rooms` | `leave` | `POST /im/v3/api/chat/rooms/{roomId}/leave` | api-key-or-dual-token | `chat.rooms.leave` | Leave a room as the authenticated principal |
+| `chat.rooms.messages` | `list` | `GET /im/v3/api/chat/rooms/{roomId}/messages` | api-key-or-dual-token | `chat.rooms.messages.list` | List room message history |
+| `chat.rooms.messages` | `create` | `POST /im/v3/api/chat/rooms/{roomId}/messages` | api-key-or-dual-token | `chat.rooms.messages.create` | Post a room message |
 | `spaces` | `list` | `GET /im/v3/api/spaces` | api-key-or-dual-token | `spaces.list` | List spaces |
 | `spaces` | `create` | `POST /im/v3/api/spaces` | api-key-or-dual-token | `spaces.create` | Create a space |
 | `spaces` | `retrieve` | `GET /im/v3/api/spaces/{spaceId}` | api-key-or-dual-token | `spaces.retrieve` | Retrieve a space |

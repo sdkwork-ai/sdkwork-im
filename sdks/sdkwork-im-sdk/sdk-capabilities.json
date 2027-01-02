@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "sdkwork.sdk.capabilities",
   "templateVersion": "1",
-  "sourceFingerprint": "sha256:1e56015fa01bf4830debfb9ed5a99885271dae028ddce9e5d811f43e42db969a",
+  "sourceFingerprint": "sha256:fb1b257458bd6667a0f59992667876db99121767e898d0be875c319eb19998e3",
   "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
   "sdkFamily": "sdkwork-im-sdk",
   "sdkName": "sdkwork-im-sdk",
@@ -885,6 +885,30 @@
           "path": "/im/v3/api/chat/rooms/{roomId}/leave",
           "auth": "api-key-or-dual-token",
           "summary": "Leave a room as the authenticated principal"
+        }
+      ]
+    },
+    {
+      "name": "chat.rooms.messages",
+      "tag": "chat",
+      "operations": [
+        {
+          "operationId": "rooms.messages.list",
+          "callPath": "chat.rooms.messages.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/rooms/{roomId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "List room message history"
+        },
+        {
+          "operationId": "rooms.messages.create",
+          "callPath": "chat.rooms.messages.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/rooms/{roomId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "Post a room message"
         }
       ]
     },
