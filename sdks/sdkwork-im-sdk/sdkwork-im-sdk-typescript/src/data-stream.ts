@@ -106,14 +106,15 @@ export interface ImDataStream {
 
 const DATA_SUBSCRIBE_SCHEMA = 'cc.data.subscribe.v1';
 const DATA_PUBLISH_SCHEMA = 'cc.data.publish.v1';
+const DATA_PUBLISH_CHUNK_SCHEMA = 'cc.data.publish.chunk.v1';
 const DATA_PULL_SCHEMA = 'cc.data.pull.v1';
 const DATA_ACK_SCHEMA = 'cc.data.ack.v1';
 const MAX_PENDING_FRAGMENT_MESSAGES = 64;
 const MAX_PENDING_FRAGMENT_BYTES = 16 * 1024 * 1024;
-/** Maximum raw payload for a live stream publish on WebSocket/TCP/QUIC. */
-export const IM_DATA_STREAM_MAX_PUBLISH_BYTES = 128 * 1024;
-/** Maximum raw payload for a live stream publish over UDP datagrams. */
-export const IM_DATA_STREAM_UDP_MAX_PUBLISH_BYTES = 32 * 1024;
+/** Raw payload size per chunk for chunked live stream publishes. */
+export const IM_DATA_STREAM_PUBLISH_CHUNK_BYTES = 32 * 1024;
+/** Maximum raw payload accepted by live stream publish; use HTTP above this. */
+export const IM_DATA_STREAM_MAX_PUBLISH_BYTES = 8 * 1024 * 1024;
 
 interface PendingFragments {
   fragmentCount: number;
@@ -258,22 +259,15 @@ class ImDataStreamImpl implements ImDataStream {
       throw new Error('channelId must not be empty.');
     }
     const bytes = typeof payload === 'string' ? new TextEncoder().encode(payload) : payload;
-    const maxPublishBytes = this.runtime.isUdpTransport()
-      ? IM_DATA_STREAM_UDP_MAX_PUBLISH_BYTES
-      : IM_DATA_STREAM_MAX_PUBLISH_BYTES;
-    if (bytes.length > maxPublishBytes) {
+    if (bytes.length > IM_DATA_STREAM_MAX_PUBLISH_BYTES) {
       throw new Error(
-        `data stream publish payload exceeds ${maxPublishBytes} bytes; use the HTTP data module publishBytes for larger payloads.`,
+        `data stream publish payload exceeds ${IM_DATA_STREAM_MAX_PUBLISH_BYTES} bytes; use the HTTP data module publishBytes for larger payloads.`,
       );
     }
     this.clientMessageCounter += 1;
     const clientMessageId = options.clientMessageId
       ?? `im-data-${Date.now()}-${this.clientMessageCounter}`;
-    const body: Record<string, unknown> = {
-      type: 'data.publish',
-      channelId: normalizedChannel,
-      clientMessageId,
-      payload: encodeDataPayload(bytes),
+    const publishOptions: Record<string, unknown> = {
       ...(options.deliveryClass ? { deliveryClass: options.deliveryClass } : {}),
       ...(options.protocol ? { protocol: options.protocol } : {}),
       ...(options.priority !== undefined ? { priority: options.priority } : {}),
@@ -282,7 +276,35 @@ class ImDataStreamImpl implements ImDataStream {
       ...(options.excludeDeviceId ? { excludeDeviceId: options.excludeDeviceId } : {}),
       ...this.udpSessionTokenField(),
     };
-    this.runtime.send(DATA_PUBLISH_SCHEMA, 'cmd', body);
+    if (bytes.length <= IM_DATA_STREAM_PUBLISH_CHUNK_BYTES) {
+      this.runtime.send(DATA_PUBLISH_SCHEMA, 'cmd', {
+        type: 'data.publish',
+        channelId: normalizedChannel,
+        clientMessageId,
+        payload: encodeDataPayload(bytes),
+        ...publishOptions,
+      });
+      return clientMessageId;
+    }
+    const chunkCount = Math.ceil(bytes.length / IM_DATA_STREAM_PUBLISH_CHUNK_BYTES);
+    const uploadId = `upl-${Date.now()}-${this.clientMessageCounter}`;
+    const checksum = fnv1a64(bytes).toString();
+    for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
+      const start = chunkIndex * IM_DATA_STREAM_PUBLISH_CHUNK_BYTES;
+      const end = Math.min(start + IM_DATA_STREAM_PUBLISH_CHUNK_BYTES, bytes.length);
+      this.runtime.send(DATA_PUBLISH_CHUNK_SCHEMA, 'cmd', {
+        type: 'data.publish.chunk',
+        uploadId,
+        channelId: normalizedChannel,
+        chunkIndex,
+        chunkCount,
+        totalBytes: String(bytes.length),
+        checksum,
+        clientMessageId,
+        payload: encodeDataPayload(bytes.subarray(start, end)),
+        ...publishOptions,
+      });
+    }
     return clientMessageId;
   }
 
@@ -373,6 +395,9 @@ class ImDataStreamImpl implements ImDataStream {
       }
       case 'data.fragment': {
         this.handleFragment(frame);
+        return true;
+      }
+      case 'data.publish.chunk_ack': {
         return true;
       }
       case 'data.published': {

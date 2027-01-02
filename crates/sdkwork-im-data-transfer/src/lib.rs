@@ -11,6 +11,7 @@ pub mod error;
 pub mod fragment;
 pub mod model;
 pub mod runtime;
+pub mod upload;
 pub mod wire;
 
 pub use config::DataTransferConfig;
@@ -27,3 +28,4 @@ pub use model::{
 pub use runtime::{
     DataLinkReceiver, DataLinkRegistration, DataLinkTryRecvError, DataTransferRuntime, LinkKey,
 };
+pub use upload::PublishUploadAssembler;

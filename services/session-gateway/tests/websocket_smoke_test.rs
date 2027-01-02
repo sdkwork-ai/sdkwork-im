@@ -2404,3 +2404,118 @@ async fn test_realtime_websocket_large_data_push_is_fragmented() {
     handle.abort();
     let _ = handle.await;
 }
+
+#[tokio::test]
+async fn test_realtime_websocket_chunked_data_publish() {
+    let _env = test_env::dev_test_environment();
+    let app = build_permissive_realtime_app();
+    let http_data_request = |method: &str, uri: &str, user: &str, body: Option<serde_json::Value>| {
+        let builder = Request::builder()
+            .method(method)
+            .uri(uri)
+            .with_dual_token_tenant("100001")
+            .with_dual_token_user(user)
+            .with_dual_token_actor_kind("user")
+            .with_dual_token_session(format!("s_{user}"))
+            .with_dual_token_device(format!("d_{user}"));
+        match body {
+            Some(body) => builder
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .expect("data request"),
+            None => builder.body(Body::empty()).expect("data request"),
+        }
+    };
+    let create_response = app
+        .clone()
+        .oneshot(http_data_request(
+            "POST",
+            "/im/v3/api/data/channels",
+            "1",
+            Some(json!({
+                "name": "ws-chunk-publish",
+                "mode": "group",
+                "deliveryClass": "standard",
+                "allowedProtocols": ["websocket", "tcp"]
+            })),
+        ))
+        .await
+        .expect("create response");
+    assert_eq!(create_response.status(), StatusCode::CREATED);
+    let create_bytes = create_response
+        .into_body()
+        .collect()
+        .await
+        .expect("create body")
+        .to_bytes();
+    let create_json: serde_json::Value =
+        serde_json::from_slice(&create_bytes).expect("create json");
+    let channel_id = create_json["data"]["item"]["channelId"]
+        .as_str()
+        .expect("channel id")
+        .to_owned();
+
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener should bind");
+    let address = listener
+        .local_addr()
+        .expect("listener should expose local address");
+    let handle = tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("server should run");
+    });
+    let address = format!("127.0.0.1:{}", address.port());
+    let mut socket = connect_ccp_realtime_socket(&address).await;
+    let _connected = complete_ccp_realtime_handshake(&mut socket).await;
+
+    let payload = (0..100 * 1024)
+        .map(|index| (index % 251) as u8)
+        .collect::<Vec<u8>>();
+    let chunk_size = 32 * 1024;
+    let chunks: Vec<&[u8]> = payload.chunks(chunk_size).collect();
+    let checksum =
+        sdkwork_im_data_transfer::fragment::payload_checksum(payload.as_slice()).to_string();
+    for (index, chunk) in chunks.iter().enumerate() {
+        send_ccp_business_command(
+            &mut socket,
+            "cc.data.publish.chunk.v1",
+            json!({
+                "type": "data.publish.chunk",
+                "uploadId": "ws-upload-1",
+                "channelId": channel_id,
+                "chunkIndex": index,
+                "chunkCount": chunks.len(),
+                "totalBytes": (payload.len() as u64).to_string(),
+                "checksum": checksum,
+                "clientMessageId": "ws-chunk-1",
+                "deliveryClass": "standard",
+                "protocol": "websocket",
+                "payload": sdkwork_utils_rust::base64_encode(chunk)
+            }),
+        )
+        .await;
+        let response = next_ccp_business_payload(&mut socket).await;
+        if index + 1 == chunks.len() {
+            assert_eq!(response["type"], "data.published");
+            assert_eq!(response["message"]["seq"], "1");
+            assert_eq!(response["message"]["clientMessageId"], "ws-chunk-1");
+            assert_eq!(response["message"]["payloadBytes"], (payload.len() as u64).to_string());
+            assert_eq!(
+                response["message"]["payload"],
+                sdkwork_utils_rust::base64_encode(payload.as_slice())
+            );
+            assert_eq!(
+                response["message"]["checksum"],
+                sdkwork_im_data_transfer::fragment::payload_checksum(payload.as_slice()).to_string()
+            );
+        } else {
+            assert_eq!(response["type"], "data.publish.chunk_ack");
+            assert_eq!(response["uploadId"], "ws-upload-1");
+            assert_eq!(response["chunkIndex"], index as u64);
+            assert_eq!(response["chunkCount"], chunks.len() as u64);
+        }
+    }
+
+    handle.abort();
+    let _ = handle.await;
+}

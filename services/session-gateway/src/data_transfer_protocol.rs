@@ -2,14 +2,18 @@ use std::sync::Arc;
 
 use im_app_context::AppContext;
 use sdkwork_im_data_transfer::error::DataTransferError;
-use sdkwork_im_data_transfer::model::DataCaller;
+use sdkwork_im_data_transfer::fragment::DataFragment;
+use sdkwork_im_data_transfer::model::{
+    DataCaller, DataDeliveryTier, DataTransportProtocol, PublishRequest,
+};
 use sdkwork_im_data_transfer::wire::{
     CCP_DATA_ACKED_SCHEMA, CCP_DATA_ACK_SCHEMA, CCP_DATA_ERROR_SCHEMA, CCP_DATA_FRAGMENT_SCHEMA,
-    CCP_DATA_PUBLISHED_SCHEMA, CCP_DATA_PUBLISH_SCHEMA, CCP_DATA_PULL_SCHEMA,
-    CCP_DATA_SUBSCRIBED_SCHEMA, CCP_DATA_SUBSCRIBE_SCHEMA, CCP_DATA_WINDOW_SCHEMA,
-    DataAckPayload, DataAckedPayload, DataErrorPayload, DataFramePayload, DataPullPayload,
-    DataPublishPayload, DataPublishedPayload, DataSubscribePayload, DataSubscribedPayload,
-    DataWindowPayload, build_fragment_view,
+    CCP_DATA_PUBLISH_CHUNK_ACK_SCHEMA, CCP_DATA_PUBLISH_CHUNK_SCHEMA, CCP_DATA_PUBLISHED_SCHEMA,
+    CCP_DATA_PUBLISH_SCHEMA, CCP_DATA_PULL_SCHEMA, CCP_DATA_SUBSCRIBED_SCHEMA,
+    CCP_DATA_SUBSCRIBE_SCHEMA, CCP_DATA_WINDOW_SCHEMA, DataAckPayload, DataAckedPayload,
+    DataErrorPayload, DataFramePayload, DataPullPayload, DataPublishChunkAckPayload,
+    DataPublishChunkPayload, DataPublishPayload, DataPublishedPayload, DataSubscribePayload,
+    DataSubscribedPayload, DataWindowPayload, build_fragment_view, decode_base64_payload,
 };
 use sdkwork_im_data_transfer::{DataLinkRegistration, DataTransferRuntime};
 use serde_json::Value;
@@ -35,6 +39,7 @@ pub(crate) fn data_command_kind(frame_type: &str) -> Option<(&'static str, &'sta
     match frame_type {
         "data.subscribe" => Some(("cmd", CCP_DATA_SUBSCRIBE_SCHEMA)),
         "data.publish" => Some(("cmd", CCP_DATA_PUBLISH_SCHEMA)),
+        "data.publish.chunk" => Some(("cmd", CCP_DATA_PUBLISH_CHUNK_SCHEMA)),
         "data.pull" => Some(("cmd", CCP_DATA_PULL_SCHEMA)),
         "data.ack" => Some(("ack", CCP_DATA_ACK_SCHEMA)),
         _ => None,
@@ -123,6 +128,102 @@ fn execute_command_inner(
                 DataTransferError::Internal(format!("serialize data.published failed: {error}"))
             })?;
             Ok(("evt", CCP_DATA_PUBLISHED_SCHEMA, value))
+        }
+        "data.publish.chunk" => {
+            let chunk: DataPublishChunkPayload = serde_json::from_value(raw_payload.clone())
+                .map_err(|error| {
+                    DataTransferError::InvalidRequest(format!(
+                        "invalid data.publish.chunk payload: {error}"
+                    ))
+                })?;
+            if chunk.chunk_count == 0 || chunk.chunk_index >= chunk.chunk_count {
+                return Err(DataTransferError::InvalidRequest(
+                    "chunkIndex must be less than chunkCount".into(),
+                ));
+            }
+            let total_bytes = usize::try_from(chunk.total_bytes).map_err(|_| {
+                DataTransferError::InvalidRequest("totalBytes overflow".into())
+            })?;
+            let max_payload_cap = data_transfer.config().max_payload_bytes_cap;
+            if total_bytes == 0 || total_bytes > max_payload_cap {
+                return Err(DataTransferError::PayloadTooLarge {
+                    max: max_payload_cap,
+                    actual: total_bytes,
+                });
+            }
+            let chunk_payload = decode_base64_payload(chunk.payload.as_str())?;
+            if chunk_payload.is_empty() {
+                return Err(DataTransferError::InvalidRequest(
+                    "chunk payload must not be empty".into(),
+                ));
+            }
+            let fingerprint = chunk.metadata_fingerprint()?;
+            let fragment = DataFragment {
+                message_id: chunk.upload_id.clone(),
+                fragment_index: chunk.chunk_index,
+                fragment_count: chunk.chunk_count,
+                total_bytes,
+                checksum: chunk.checksum,
+                payload: chunk_payload,
+            };
+            let assembled = data_link.ingest_publish_chunk(
+                chunk.upload_id.as_str(),
+                fingerprint.as_str(),
+                fragment,
+            )?;
+            match assembled {
+                Some(payload) => {
+                    let delivery_class = match chunk.delivery_class.as_deref() {
+                        Some(value) => Some(DataDeliveryTier::parse(value)?),
+                        None => None,
+                    };
+                    let protocol = match chunk.protocol.as_deref() {
+                        Some(value) => Some(DataTransportProtocol::parse(value)?),
+                        None => None,
+                    };
+                    let mut request = PublishRequest {
+                        client_message_id: chunk.client_message_id.clone(),
+                        delivery_class,
+                        protocol,
+                        priority: chunk.priority,
+                        content_type: chunk.content_type.clone(),
+                        payload,
+                        ttl_ms: chunk.ttl_ms,
+                        exclude_device_id: chunk.exclude_device_id.clone(),
+                    };
+                    if request.exclude_device_id.is_none() {
+                        request.exclude_device_id = Some(device_id.to_owned());
+                    }
+                    let outcome =
+                        data_transfer.publish(caller, chunk.channel_id.as_str(), request)?;
+                    let payload = DataPublishedPayload::new(
+                        &outcome.message,
+                        outcome.duplicate,
+                        outcome.delivered_links,
+                        outcome.dropped_links,
+                    );
+                    let value = serde_json::to_value(payload).map_err(|error| {
+                        DataTransferError::Internal(format!(
+                            "serialize data.published failed: {error}"
+                        ))
+                    })?;
+                    Ok(("evt", CCP_DATA_PUBLISHED_SCHEMA, value))
+                }
+                None => {
+                    let payload = DataPublishChunkAckPayload {
+                        frame_type: "data.publish.chunk_ack".into(),
+                        upload_id: chunk.upload_id,
+                        chunk_index: chunk.chunk_index,
+                        chunk_count: chunk.chunk_count,
+                    };
+                    let value = serde_json::to_value(payload).map_err(|error| {
+                        DataTransferError::Internal(format!(
+                            "serialize data.publish.chunk_ack failed: {error}"
+                        ))
+                    })?;
+                    Ok(("evt", CCP_DATA_PUBLISH_CHUNK_ACK_SCHEMA, value))
+                }
+            }
         }
         "data.pull" => {
             let payload: DataPullPayload =

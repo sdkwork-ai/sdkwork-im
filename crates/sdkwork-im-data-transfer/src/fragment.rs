@@ -141,6 +141,13 @@ impl FragmentReassembler {
         }
     }
 
+    /// Drops one pending message and returns its reserved bytes to the budget.
+    pub fn discard(&mut self, message_id: &str) {
+        if let Some(pending) = self.pending.remove(message_id) {
+            self.current_bytes = self.current_bytes.saturating_sub(pending.received_bytes);
+        }
+    }
+
     pub fn ingest(&mut self, fragment: DataFragment) -> DataTransferResult<Option<Vec<u8>>> {
         self.evict_expired();
         if fragment.message_id.trim().is_empty() {

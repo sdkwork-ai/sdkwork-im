@@ -112,10 +112,11 @@ UDP sessions automatically receive a short-lived `udp_session_token` from the CC
 `auth_ok` frame; the composed SDK includes it on subsequent UDP data commands and
 reassembles `data.fragment` frames. Server pushes larger than 128 KiB are fragmented
 over WebSocket/TCP/QUIC as well, so a single large bulk message never breaks a
-subscribed stream link. Live `live.data.publish()` accepts up to 128 KiB raw payload
-on WebSocket/TCP/QUIC and 32 KiB over UDP; it throws a clear error above that limit.
-For larger uploads use the HTTP `publishBytes` path (the HTTP publish route accepts
-up to the configured bulk payload cap).
+subscribed stream link. Live `live.data.publish()` accepts up to 8 MiB raw payloads
+and automatically splits payloads above 32 KiB into `data.publish.chunk` frames,
+so the same call works across WebSocket, TCP, QUIC, and UDP datagrams. Payloads above
+8 MiB must use the HTTP `publishBytes` path (the HTTP publish route accepts up to the
+configured bulk payload cap).
 
 ## Error Codes
 

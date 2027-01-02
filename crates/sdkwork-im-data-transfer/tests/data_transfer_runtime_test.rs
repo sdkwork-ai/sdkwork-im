@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use sdkwork_im_data_transfer::fragment::FragmentReassembler;
+use sdkwork_im_data_transfer::fragment::{DataFragment, FragmentReassembler};
 use sdkwork_im_data_transfer::model::{
     CreateChannelRequest, DataCaller, DataChannelMode, DataDeliveryTier, DataMemberRole,
     DataTransportProtocol, PublishRequest, UpdateChannelRequest,
@@ -1514,4 +1514,86 @@ fn runtime_rate_buckets_and_metric_scopes_are_bounded() {
         .expect("owner publish after eviction");
     assert!(runtime.rate_limit_bucket_count() <= 3);
     assert!(runtime.metric_scope_count() <= 2);
+}
+
+#[test]
+fn link_publish_chunk_assembly_enforces_checksum_and_metadata() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let (link, _receiver) = runtime.register_link(&owner, "dev_upload").expect("link");
+    let payload = (0..70 * 1024)
+        .map(|index| (index % 251) as u8)
+        .collect::<Vec<u8>>();
+    let checksum = sdkwork_im_data_transfer::fragment::payload_checksum(payload.as_slice());
+    let chunks: Vec<&[u8]> = payload.chunks(32 * 1024).collect();
+    for (index, chunk) in chunks.iter().enumerate() {
+        let fragment = DataFragment {
+            message_id: "upl-1".into(),
+            fragment_index: index as u32,
+            fragment_count: chunks.len() as u32,
+            total_bytes: payload.len(),
+            checksum,
+            payload: chunk.to_vec(),
+        };
+        let outcome = link
+            .ingest_publish_chunk("upl-1", "meta-a", fragment)
+            .expect("chunk ingest");
+        if index + 1 == chunks.len() {
+            assert_eq!(outcome.expect("assembled payload"), payload);
+        } else {
+            assert!(outcome.is_none());
+        }
+    }
+
+    let first = DataFragment {
+        message_id: "upl-2".into(),
+        fragment_index: 0,
+        fragment_count: 2,
+        total_bytes: 6,
+        checksum: sdkwork_im_data_transfer::fragment::payload_checksum(b"abcdef"),
+        payload: b"abc".to_vec(),
+    };
+    assert!(link
+        .ingest_publish_chunk("upl-2", "meta-a", first)
+        .expect("first chunk")
+        .is_none());
+    let mismatch = DataFragment {
+        message_id: "upl-2".into(),
+        fragment_index: 1,
+        fragment_count: 2,
+        total_bytes: 6,
+        checksum: sdkwork_im_data_transfer::fragment::payload_checksum(b"abcdef"),
+        payload: b"def".to_vec(),
+    };
+    let error = link
+        .ingest_publish_chunk("upl-2", "meta-b", mismatch)
+        .expect_err("metadata mismatch must be rejected");
+    assert!(matches!(error, DataTransferError::FragmentError(_)));
+
+    let bad_checksum = DataFragment {
+        message_id: "upl-3".into(),
+        fragment_index: 0,
+        fragment_count: 1,
+        total_bytes: 3,
+        checksum: 12_345,
+        payload: b"abc".to_vec(),
+    };
+    let error = link
+        .ingest_publish_chunk("upl-3", "meta-a", bad_checksum)
+        .expect_err("checksum mismatch must be rejected");
+    assert!(matches!(error, DataTransferError::FragmentError(_)));
+
+    let retry = DataFragment {
+        message_id: "upl-4".into(),
+        fragment_index: 0,
+        fragment_count: 1,
+        total_bytes: 3,
+        checksum: sdkwork_im_data_transfer::fragment::payload_checksum(b"xyz"),
+        payload: b"xyz".to_vec(),
+    };
+    assert_eq!(
+        link.ingest_publish_chunk("upl-4", "meta-a", retry)
+            .expect("retry upload"),
+        Some(b"xyz".to_vec())
+    );
 }

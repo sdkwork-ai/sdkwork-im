@@ -686,7 +686,10 @@ impl LinkTransportRuntime {
         if let Err(message) = validation {
             return encode_udp_data_error(&DataTransferError::InvalidRequest(message));
         }
-        if !matches!(frame_type, "data.subscribe" | "data.publish" | "data.pull" | "data.ack") {
+        if !matches!(
+            frame_type,
+            "data.subscribe" | "data.publish" | "data.publish.chunk" | "data.pull" | "data.ack"
+        ) {
             return encode_udp_data_error(&DataTransferError::InvalidRequest(format!(
                 "unsupported udp data command: {frame_type}"
             )));

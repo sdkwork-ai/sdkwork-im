@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use dashmap::DashMap;
 use sdkwork_utils_rust::{base64url_decode, base64url_encode};
@@ -11,12 +11,14 @@ use tokio::sync::Notify;
 use crate::config::DataTransferConfig;
 use crate::error::{DataTransferError, DataTransferResult};
 use crate::fragment::payload_checksum;
+use crate::fragment::DataFragment;
 use crate::model::{
     ChannelMemberView, ChannelSubscriptionView, CreateChannelOutcome, CreateChannelRequest,
     DataCaller, DataChannel, DataChannelMode, DataDelivery, DataDeliveryTier, DataMember,
     DataMemberRole, DataMessage, DataTransferStats, ListChannelsOutcome, ListMembersOutcome,
     PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
 };
+use crate::upload::PublishUploadAssembler;
 
 const DEFAULT_PAGE_SIZE: usize = 20;
 const MAX_PAGE_SIZE: usize = 200;
@@ -241,6 +243,7 @@ struct LinkRegistrationInner {
     internal: Arc<DataTransferRuntimeInner>,
     key: LinkKey,
     generation: u64,
+    publish_uploads: Mutex<PublishUploadAssembler>,
 }
 
 impl Drop for LinkRegistrationInner {
@@ -260,6 +263,21 @@ pub struct DataLinkRegistration {
 impl DataLinkRegistration {
     pub fn key(&self) -> &LinkKey {
         &self.inner.key
+    }
+
+    /// Feeds one chunk of a client-initiated chunked publish into this link's
+    /// bounded upload assembler. Returns `Some(payload)` when all chunks have
+    /// arrived and the checksum matches.
+    pub fn ingest_publish_chunk(
+        &self,
+        upload_id: &str,
+        metadata_fingerprint: &str,
+        fragment: DataFragment,
+    ) -> DataTransferResult<Option<Vec<u8>>> {
+        let mut assembler = self.inner.publish_uploads.lock().map_err(|_| {
+            DataTransferError::Internal("publish upload assembler lock poisoned".into())
+        })?;
+        assembler.ingest(upload_id, metadata_fingerprint, fragment)
     }
 }
 
@@ -1518,11 +1536,18 @@ impl DataTransferRuntime {
                 channels: HashSet::new(),
             },
         );
+        let publish_uploads = Mutex::new(PublishUploadAssembler::new(
+            16,
+            128 * 1024,
+            self.inner.config.max_payload_bytes_cap.max(4 * 1024 * 1024),
+            Duration::from_secs(30),
+        ));
         let registration = DataLinkRegistration {
             inner: Arc::new(LinkRegistrationInner {
                 internal: Arc::clone(&self.inner),
                 key,
                 generation,
+                publish_uploads,
             }),
         };
         Ok((registration, receiver))

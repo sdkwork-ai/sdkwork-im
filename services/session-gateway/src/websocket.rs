@@ -2212,7 +2212,8 @@ async fn handle_client_message(
                     }
                     true
                 }
-                "data.subscribe" | "data.publish" | "data.pull" | "data.ack" => {
+                "data.subscribe" | "data.publish" | "data.publish.chunk" | "data.pull"
+                | "data.ack" => {
                     let data_caller = data_caller_from_auth(auth, Some(device_id));
                     let raw_payload = frame.raw_payload.clone().unwrap_or(Value::Null);
                     match execute_stream_data_command(

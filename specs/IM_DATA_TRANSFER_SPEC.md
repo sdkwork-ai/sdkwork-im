@@ -88,10 +88,12 @@ Business schemas:
 | --- | --- | --- | --- |
 | Client -> server | `cmd` | `cc.data.subscribe.v1` | `data.subscribe` |
 | Client -> server | `cmd` | `cc.data.publish.v1` | `data.publish` |
+| Client -> server | `cmd` | `cc.data.publish.chunk.v1` | `data.publish.chunk` |
 | Client -> server | `cmd` | `cc.data.pull.v1` | `data.pull` |
 | Client -> server | `ack` | `cc.data.ack.v1` | `data.ack` |
 | Server -> client | `evt` | `cc.data.subscribed.v1` | `data.subscribed` |
 | Server -> client | `evt` | `cc.data.published.v1` | `data.published` |
+| Server -> client | `evt` | `cc.data.publish.chunk_ack.v1` | `data.publish.chunk_ack` |
 | Server -> client | `evt` | `cc.data.frame.v1` | `data.frame` |
 | Server -> client | `evt` | `cc.data.window.v1` | `data.window` |
 | Server -> client | `evt` | `cc.data.fragment.v1` | `data.fragment` |
@@ -110,6 +112,14 @@ Business schemas:
   verification in `auth_bind`, the server returns `udp_session_token` and
   `udp_session_ttl_secs` in `auth_ok`; subsequent UDP data datagrams include
   `dataSessionToken`.
+- Chunked client publishes: payloads larger than 32 KiB may be sent as
+  `data.publish.chunk` frames with a stable `uploadId`, repeated publish metadata,
+  `chunkIndex`/`chunkCount`, `totalBytes`, and FNV-1a `checksum`. Each link keeps a
+  bounded per-link reassembler (16 uploads, 128 KiB max chunk, 30 s expiry) and
+  returns `data.publish.chunk_ack` per accepted non-final chunk, then the normal
+  `data.published` response once the final chunk completes and checksum matches.
+  Inconsistent metadata, duplicate conflicting chunks, and checksum mismatches are
+  rejected with `data_fragment_invalid`.
 - UDP pushes are fragmented at `SDKWORK_IM_DATA_UDP_FRAGMENT_PAYLOAD_BYTES` with
   message metadata, fragment index/count, total bytes, and FNV-1a checksum.
 - Fragment reassembly is bounded by pending message count, byte budget, per-fragment
@@ -148,9 +158,10 @@ Business schemas:
   binary payload encoding, UDP token propagation, fragment reassembly, and event
   subscriptions (`onFrame`, `onPublished`, `onWindow`, `onAcked`, `onSubscribed`,
   `onError`).
-- Live stream `publish()` is bounded by transport-safe raw payload limits (128 KiB
-  for WebSocket/TCP/QUIC, 32 KiB for UDP); larger payloads must use the HTTP data
-  module `publishBytes` path.
+- Live stream `publish()` accepts up to 8 MiB raw payloads. Payloads above 32 KiB
+  are automatically split into 32 KiB `data.publish.chunk` frames so they fit UDP
+  datagrams and WebSocket/TCP/QUIC frame budgets; payloads above 8 MiB must use the
+  HTTP data module `publishBytes` path.
 
 ## 8. Configuration
 

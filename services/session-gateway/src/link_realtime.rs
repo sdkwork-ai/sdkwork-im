@@ -1106,7 +1106,7 @@ where
                 }
             }
         }
-        "data.subscribe" | "data.publish" | "data.pull" | "data.ack" => {
+        "data.subscribe" | "data.publish" | "data.publish.chunk" | "data.pull" | "data.ack" => {
             let raw_payload = raw_value.unwrap_or(serde_json::Value::Null);
             let data_caller = data_caller_from_auth(context.auth, Some(context.device_id));
             let (kind, schema, payload) = match execute_stream_data_command(

@@ -14,6 +14,8 @@ use crate::model::{
 pub const CCP_DATA_SUBSCRIBE_SCHEMA: &str = "cc.data.subscribe.v1";
 pub const CCP_DATA_SUBSCRIBED_SCHEMA: &str = "cc.data.subscribed.v1";
 pub const CCP_DATA_PUBLISH_SCHEMA: &str = "cc.data.publish.v1";
+pub const CCP_DATA_PUBLISH_CHUNK_SCHEMA: &str = "cc.data.publish.chunk.v1";
+pub const CCP_DATA_PUBLISH_CHUNK_ACK_SCHEMA: &str = "cc.data.publish.chunk_ack.v1";
 pub const CCP_DATA_PUBLISHED_SCHEMA: &str = "cc.data.published.v1";
 pub const CCP_DATA_FRAME_SCHEMA: &str = "cc.data.frame.v1";
 pub const CCP_DATA_FRAGMENT_SCHEMA: &str = "cc.data.fragment.v1";
@@ -428,6 +430,65 @@ pub struct DataPublishedPayload {
     #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub dropped_links: u64,
     pub message: DataMessageView,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataPublishChunkPayload {
+    #[serde(rename = "type")]
+    pub frame_type: String,
+    pub upload_id: String,
+    pub channel_id: String,
+    pub chunk_index: u32,
+    pub chunk_count: u32,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
+    pub total_bytes: u64,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
+    pub checksum: u64,
+    pub client_message_id: Option<String>,
+    pub delivery_class: Option<String>,
+    pub protocol: Option<String>,
+    pub priority: Option<u8>,
+    pub content_type: Option<String>,
+    #[serde(
+        with = "sdkwork_utils_rust::serde_uint64::option",
+        default
+    )]
+    pub ttl_ms: Option<u64>,
+    pub exclude_device_id: Option<String>,
+    pub payload: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_session_token: Option<String>,
+}
+
+impl DataPublishChunkPayload {
+    pub fn metadata_fingerprint(&self) -> DataTransferResult<String> {
+        serde_json::to_string(&serde_json::json!({
+            "channelId": self.channel_id,
+            "clientMessageId": self.client_message_id,
+            "deliveryClass": self.delivery_class,
+            "protocol": self.protocol,
+            "priority": self.priority,
+            "contentType": self.content_type,
+            "ttlMs": self.ttl_ms,
+            "excludeDeviceId": self.exclude_device_id,
+        }))
+        .map_err(|error| {
+            DataTransferError::Internal(format!(
+                "serialize publish chunk metadata failed: {error}"
+            ))
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataPublishChunkAckPayload {
+    #[serde(rename = "type")]
+    pub frame_type: String,
+    pub upload_id: String,
+    pub chunk_index: u32,
+    pub chunk_count: u32,
 }
 
 impl DataPublishedPayload {

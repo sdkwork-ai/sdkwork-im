@@ -168,7 +168,7 @@ describe('data stream client', () => {
     assert.equal(sent.at(-1).payload.ackedSeq, '13');
   });
 
-  it('rejects oversized live stream publishes with guidance to use HTTP publishBytes', () => {
+  it('chunks large live stream publishes and rejects payloads above the maximum', () => {
     const sent = [];
     const stream = createImDataStream({
       send: (schema, kind, payload) => sent.push({ schema, kind, payload }),
@@ -176,11 +176,37 @@ describe('data stream client', () => {
       getUdpSessionToken: () => undefined,
       isUdpTransport: () => false,
     });
-    assert.throws(
-      () => stream.publish('dch_1', new Uint8Array(128 * 1024 + 1)),
-      /publishBytes/,
+    const bytes = Uint8Array.from({ length: 100 * 1024 }, (_, index) => index % 251);
+    const clientMessageId = stream.publish('dch_1', bytes, {
+      clientMessageId: 'chunked-1',
+      deliveryClass: 'standard',
+      protocol: 'websocket',
+    });
+    assert.equal(clientMessageId, 'chunked-1');
+    assert.equal(sent.length, 4);
+    const uploadId = sent[0].payload.uploadId;
+    const checksum = fnv1a64(bytes);
+    const reassembled = [];
+    for (const [index, item] of sent.entries()) {
+      assert.equal(item.schema, 'cc.data.publish.chunk.v1');
+      assert.equal(item.kind, 'cmd');
+      assert.equal(item.payload.type, 'data.publish.chunk');
+      assert.equal(item.payload.uploadId, uploadId);
+      assert.equal(item.payload.channelId, 'dch_1');
+      assert.equal(item.payload.chunkIndex, index);
+      assert.equal(item.payload.chunkCount, 4);
+      assert.equal(item.payload.totalBytes, String(bytes.length));
+      assert.equal(item.payload.checksum, checksum);
+      assert.equal(item.payload.clientMessageId, 'chunked-1');
+      assert.equal(item.payload.deliveryClass, 'standard');
+      assert.equal(item.payload.protocol, 'websocket');
+      reassembled.push(...decodeDataPayload(item.payload.payload));
+    }
+    assert.deepEqual(Uint8Array.from(reassembled), bytes);
+    assert.equal(
+      stream.handleInboundFrame({ type: 'data.publish.chunk_ack', uploadId, chunkIndex: 0, chunkCount: 4 }),
+      true,
     );
-    assert.equal(sent.length, 0);
 
     const udpSent = [];
     const udpStream = createImDataStream({
@@ -189,14 +215,14 @@ describe('data stream client', () => {
       getUdpSessionToken: () => 'udp_token_1',
       isUdpTransport: () => true,
     });
+    udpStream.publish('dch_udp', new Uint8Array(32 * 1024 + 1));
+    assert.equal(udpSent.length, 2);
+    assert.ok(udpSent.every((item) => item.payload.dataSessionToken === 'udp_token_1'));
+
     assert.throws(
-      () => udpStream.publish('dch_1', new Uint8Array(32 * 1024 + 1)),
-      /32768 bytes/,
+      () => stream.publish('dch_1', new Uint8Array(8 * 1024 * 1024 + 1)),
+      /publishBytes/,
     );
-    assert.equal(udpSent.length, 0);
-    udpStream.publish('dch_1', new Uint8Array(32 * 1024));
-    assert.equal(udpSent.length, 1);
-    assert.equal(udpSent[0].payload.dataSessionToken, 'udp_token_1');
   });
 
   it('dispatches data frames, windows, ack, published and error payloads', () => {
