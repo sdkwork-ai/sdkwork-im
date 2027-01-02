@@ -247,6 +247,81 @@ assert.match(flutterComposedGameHelpers, /createImGameSystemNoticeMessage/);
 assert.match(flutterComposedGameHelpers, /postGameQuickChat/);
 assert.match(tsSdkRoomsTest, /builds game quick chat, emote, system notice, and move DataParts/);
 assert.match(tsSdkCloudTest, /supports IM Cloud game room lifecycle for server keys and app users/);
+for (const [language, cloudFile, chatFile] of [
+  [
+    'typescript',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/generated/server-openapi/src/api/cloud.ts',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/generated/server-openapi/src/api/chat.ts',
+  ],
+  [
+    'python',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-python/generated/server-openapi/sdkwork_im_sdk_generated/api/cloud.py',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-python/generated/server-openapi/sdkwork_im_sdk_generated/api/chat.py',
+  ],
+  [
+    'go',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-go/generated/server-openapi/api/cloud.go',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-go/generated/server-openapi/api/chat.go',
+  ],
+  [
+    'java',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-java/generated/server-openapi/src/main/java/com/sdkwork/im/sdk/generated/api/CloudApi.java',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-java/generated/server-openapi/src/main/java/com/sdkwork/im/sdk/generated/api/ChatApi.java',
+  ],
+  [
+    'kotlin',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-kotlin/generated/server-openapi/src/main/kotlin/com/sdkwork/im/sdk/generated/api/CloudApi.kt',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-kotlin/generated/server-openapi/src/main/kotlin/com/sdkwork/im/sdk/generated/api/ChatApi.kt',
+  ],
+  [
+    'rust',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-rust/generated/server-openapi/src/api/cloud.rs',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-rust/generated/server-openapi/src/api/chat.rs',
+  ],
+  [
+    'csharp',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-csharp/generated/server-openapi/Api/CloudApi.cs',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-csharp/generated/server-openapi/Api/ChatApi.cs',
+  ],
+  [
+    'swift',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-swift/generated/server-openapi/Sources/API/CloudApi.swift',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-swift/generated/server-openapi/Sources/API/ChatApi.swift',
+  ],
+  [
+    'flutter',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-flutter/generated/server-openapi/lib/src/api/cloud.dart',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-flutter/generated/server-openapi/lib/src/api/chat.dart',
+  ],
+]) {
+  const cloudSource = read(cloudFile);
+  const chatSource = read(chatFile);
+  assert.match(
+    cloudSource,
+    /\/cloud\/game_rooms/,
+    `${language} generated SDK must include cloud game room operations`,
+  );
+  assert.match(
+    cloudSource,
+    /\/cloud\/client\/game_rooms/,
+    `${language} generated SDK must include client game room operations`,
+  );
+  assert.match(
+    chatSource,
+    /\/chat\/rooms/,
+    `${language} generated SDK must include room management operations`,
+  );
+  assert.match(
+    chatSource,
+    /dissolve/,
+    `${language} generated SDK must include room dissolve operation`,
+  );
+  assert.match(
+    chatSource,
+    /rooms.*messages|messages.*rooms/i,
+    `${language} generated SDK must include room message operations`,
+  );
+}
 
 assert.match(dataTransferRuntime, /subscribers:\s*HashMap<LinkKey, Weak<LinkQueueShared>>/);
 assert.match(dataTransferRuntime, /state\.subscribers\.iter\(\)/);
