@@ -1,6 +1,6 @@
 {
   "name": "@sdkwork/im-sdk",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Layered TypeScript SDK for Sdkwork IM IM runtime APIs and realtime adapters.",
   "type": "module",
   "private": false,

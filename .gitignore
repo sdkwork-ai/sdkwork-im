@@ -178,3 +178,7 @@ temp/
 
 # Generated during SDK validation; keep package-lock.json only.
 sdks/**/generated/server-openapi/pnpm-lock.yaml
+
+# Local install/build artifacts inside generated SDK trees (not committed)
+**/generated/**/bin/Debug/
+**/generated/**/obj/Debug/
