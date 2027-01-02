@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Duration, Utc};
+use im_domain_core::moderation::{ModerationAction, ModerationRequest};
 use postgres::GenericClient;
 use serde_json::{Value, json};
 
@@ -2034,7 +2035,7 @@ impl CloudService {
         validate_app_scope(app)?;
         let conversation_id = normalize_resource_id(conversation_id, "conversation")?;
         let message_type = normalize_token(&request.message_type, 64, "message type")?;
-        let payload = normalize_object(request.payload.clone(), "message payload")?;
+        let mut payload = normalize_object(request.payload.clone(), "message payload")?;
         let payload_bytes = serde_json::to_vec(&payload)
             .map_err(|error| CloudError::internal(format!("message payload encode failed: {error}")))?;
         if payload_bytes.len() > MAX_MESSAGE_PAYLOAD_BYTES {
@@ -2193,6 +2194,42 @@ impl CloudService {
             if let Some(row) = existing {
                 return Ok(message_from_row(&row));
             }
+        }
+        let moderation_content = cloud_moderation_content(&payload);
+        let moderation = self.moderate_message(&ModerationRequest {
+            tenant_id: app.tenant_id.clone(),
+            organization_id: app.organization_id.clone(),
+            conversation_id: conversation_id.clone(),
+            sender_kind: sender_kind.to_owned(),
+            sender_id: sender_user_id
+                .clone()
+                .unwrap_or_else(|| "system".to_owned()),
+            message_type: message_type.clone(),
+            content: moderation_content,
+            client_message_id: client_msg_id.clone(),
+        })?;
+        match moderation.action {
+            ModerationAction::Block => {
+                return Err(CloudError::forbidden(format!(
+                    "message blocked by moderation: {}",
+                    moderation
+                        .reason_code
+                        .as_deref()
+                        .unwrap_or("content_policy")
+                )));
+            }
+            ModerationAction::Redact => {
+                if let Some(sanitized) = moderation.sanitized_content.as_ref() {
+                    payload = match payload {
+                        Value::Object(mut object) => {
+                            object.insert("text".to_owned(), Value::String(sanitized.clone()));
+                            Value::Object(object)
+                        }
+                        _ => json!({"text": sanitized}),
+                    };
+                }
+            }
+            ModerationAction::Allow => {}
         }
         // Allocate the next per-conversation sequence atomically in one
         // statement; the row lock is held until transaction commit, preserving
@@ -3493,6 +3530,14 @@ fn upsert_direct_members(
         ],
     )?;
     Ok(())
+}
+
+fn cloud_moderation_content(payload: &Value) -> String {
+    payload
+        .get("text")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or_else(|| payload.to_string())
 }
 
 fn normalize_resource_id(value: &str, label: &str) -> Result<String, CloudError> {

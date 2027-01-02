@@ -2852,3 +2852,95 @@ fn cloud_game_rooms_are_tenant_application_scoped_and_enforce_capacity() {
     assert_eq!(dissolved.status, "dissolved");
     assert_eq!(dissolved.member_count, 0);
 }
+
+#[test]
+fn cloud_messages_are_moderated_and_audit_records_emitted() {
+    use im_domain_core::moderation::{
+        KeywordModerationProvider, ModerationAction, ModerationAuditRecord, ModerationAuditSink,
+    };
+    use std::sync::{Arc, Mutex};
+
+    struct RecordingSink {
+        records: Mutex<Vec<ModerationAuditRecord>>,
+    }
+
+    impl ModerationAuditSink for RecordingSink {
+        fn record(&self, record: &ModerationAuditRecord) -> Result<(), String> {
+            self.records
+                .lock()
+                .map_err(|_| "sink lock poisoned".to_owned())?
+                .push(record.clone());
+            Ok(())
+        }
+    }
+
+    let sink = Arc::new(RecordingSink {
+        records: Mutex::new(Vec::new()),
+    });
+    let service = service()
+        .with_message_moderation(Arc::new(KeywordModerationProvider::new(vec![
+            "blockedword".into(),
+        ])))
+        .with_moderation_audit_sink(sink.clone());
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app = create_app(&service, &admin, "game-moderation");
+    let credential = create_server_key(&service, &admin, &app.application_id, "development");
+    let verified = service
+        .verify_server_key_sync(&credential.secret)
+        .expect("verify server key");
+    let scope = app_scope_from_credential(&verified);
+    for user_id in ["owner", "player"] {
+        create_user(&service, &scope, user_id);
+    }
+    let room = service
+        .create_game_room_sync(
+            &scope,
+            &im_cloud_service::CreateGameRoomRequest {
+                game_id: "chess".to_owned(),
+                name: "Moderated Lobby".to_owned(),
+                owner_user_id: "owner".to_owned(),
+                member_user_ids: vec!["player".to_owned()],
+                max_members: Some(8),
+                metadata: Some(json!({})),
+            },
+            "api-key",
+        )
+        .expect("create game room");
+    let blocked = service.send_message_sync(
+        &scope,
+        &room.room_id,
+        "user",
+        Some("owner"),
+        &SendMessageRequest {
+            message_type: "text".to_owned(),
+            payload: Some(json!({"text": "please say blockedword"})),
+            client_msg_id: Some("cloud-mod-1".to_owned()),
+            ..Default::default()
+        },
+    );
+    assert!(blocked.is_err(), "blocked cloud message must be rejected");
+    let clean = service
+        .send_message_sync(
+            &scope,
+            &room.room_id,
+            "user",
+            Some("owner"),
+            &SendMessageRequest {
+                message_type: "text".to_owned(),
+                payload: Some(json!({"text": "gg wp"})),
+                client_msg_id: Some("cloud-mod-2".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("clean cloud message posts");
+    assert!(clean.message_id.starts_with("immsg_"));
+    let records = sink.records.lock().expect("records lock");
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0].action, ModerationAction::Block);
+    assert_eq!(records[0].conversation_id, room.room_id);
+    assert_eq!(records[0].sender_id, "owner");
+    assert_eq!(records[1].action, ModerationAction::Allow);
+    assert!(!records[0].content_sha256.is_empty());
+    assert_eq!(records[1].provider, "im.keyword_moderation.v1");
+}

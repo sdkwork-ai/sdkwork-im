@@ -24,6 +24,50 @@ pub type CloudPgConnection = PooledConnection<CloudConnectionManager>;
 #[derive(Clone)]
 pub struct CloudService {
     pool: Arc<CloudPoolHolder>,
+    moderation: Arc<CloudModerationRuntime>,
+}
+
+struct CloudModerationRuntime {
+    provider: Option<Arc<dyn im_domain_core::moderation::MessageModerationProvider>>,
+    audit_sink: Arc<dyn im_domain_core::moderation::ModerationAuditSink>,
+}
+
+struct CloudModerationAuditSink;
+
+impl im_domain_core::moderation::ModerationAuditSink for CloudModerationAuditSink {
+    fn record(
+        &self,
+        record: &im_domain_core::moderation::ModerationAuditRecord,
+    ) -> Result<(), String> {
+        tracing::info!(
+            target: "sdkwork.im.cloud",
+            tenant_id = %record.tenant_id,
+            organization_id = %record.organization_id,
+            conversation_id = %record.conversation_id,
+            sender_kind = %record.sender_kind,
+            sender_id = %record.sender_id,
+            message_type = %record.message_type,
+            action = record.action.as_str(),
+            provider = %record.provider,
+            reason_code = record.reason_code.as_deref().unwrap_or(""),
+            content_sha256 = %record.content_sha256,
+            "im.message.moderation"
+        );
+        Ok(())
+    }
+}
+
+impl CloudModerationRuntime {
+    fn from_env() -> Self {
+        use im_domain_core::moderation::{
+            KeywordModerationProvider, MessageModerationProvider,
+        };
+        Self {
+            provider: KeywordModerationProvider::from_env()
+                .map(|provider| Arc::new(provider) as Arc<dyn MessageModerationProvider>),
+            audit_sink: Arc::new(CloudModerationAuditSink),
+        }
+    }
 }
 
 /// Holds the one process pool. `postgres::Client` owns a nested current-thread
@@ -54,7 +98,68 @@ impl CloudService {
     pub fn from_pool(pool: CloudPgPool) -> Self {
         Self {
             pool: Arc::new(CloudPoolHolder { pool: Some(pool) }),
+            moderation: Arc::new(CloudModerationRuntime::from_env()),
         }
+    }
+
+    pub fn with_message_moderation(
+        mut self,
+        provider: Arc<dyn im_domain_core::moderation::MessageModerationProvider>,
+    ) -> Self {
+        Arc::get_mut(&mut self.moderation)
+            .expect("cloud moderation configuration requires a unique service")
+            .provider = Some(provider);
+        self
+    }
+
+    pub fn with_moderation_audit_sink(
+        mut self,
+        sink: Arc<dyn im_domain_core::moderation::ModerationAuditSink>,
+    ) -> Self {
+        Arc::get_mut(&mut self.moderation)
+            .expect("cloud moderation configuration requires a unique service")
+            .audit_sink = sink;
+        self
+    }
+
+    pub(crate) fn moderate_message(
+        &self,
+        request: &im_domain_core::moderation::ModerationRequest,
+    ) -> Result<im_domain_core::moderation::ModerationDecision, CloudError> {
+        let Some(provider) = self.moderation.provider.as_ref() else {
+            return Ok(im_domain_core::moderation::ModerationDecision::allow(
+                "disabled",
+            ));
+        };
+        let decision = provider.evaluate(request).map_err(|error| {
+            CloudError::unavailable(format!("message moderation provider is unavailable: {error}"))
+        })?;
+        let record = im_domain_core::moderation::ModerationAuditRecord {
+            tenant_id: request.tenant_id.clone(),
+            organization_id: request.organization_id.clone(),
+            conversation_id: request.conversation_id.clone(),
+            sender_kind: request.sender_kind.clone(),
+            sender_id: request.sender_id.clone(),
+            client_message_id: request.client_message_id.clone(),
+            message_type: request.message_type.clone(),
+            action: decision.action,
+            categories: decision.categories.clone(),
+            provider: decision.provider.clone(),
+            provider_request_id: decision.provider_request_id.clone(),
+            score_millis: decision.score_millis,
+            reason_code: decision.reason_code.clone(),
+            content_sha256: sdkwork_utils_rust::sha256_hash(request.content.as_str()),
+            occurred_at: chrono::Utc::now().to_rfc3339(),
+        };
+        self.moderation
+            .audit_sink
+            .record(&record)
+            .map_err(|error| {
+                CloudError::unavailable(format!(
+                    "message moderation audit sink is unavailable: {error}"
+                ))
+            })?;
+        Ok(decision)
     }
 
     /// Uses the process-shared IM PostgreSQL pool installed by the API assembly.
