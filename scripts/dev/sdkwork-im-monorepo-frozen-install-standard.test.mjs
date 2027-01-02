@@ -38,8 +38,8 @@ for (const composedFacade of [
 }
 
 assert.ok(
-  workspaceYaml.includes('../sdkwork-prompts/sdks/sdkwork-prompts-app-sdk/generated/server-openapi'),
-  'pnpm-workspace.yaml must include the Prompts generated transport required by its composed facade',
+  !workspaceYaml.includes('../sdkwork-prompts/sdks/sdkwork-prompts-app-sdk/generated/server-openapi'),
+  'pnpm-workspace.yaml must not list a generated transport; its composed facade builds against its own generated output',
 );
 
 // pnpm 12 relocates workspace overrides into pnpm-workspace.yaml; the
