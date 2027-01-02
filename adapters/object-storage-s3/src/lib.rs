@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use hmac::{Hmac, Mac};
 use im_platform_contracts::{
     ObjectStorageDownloadUrlRequest, ObjectStorageObjectDescriptor, ObjectStorageProvider,
     ObjectStoragePutRequest, ObjectStorageUploadSession, ObjectStorageUploadUrlRequest,
@@ -9,10 +8,8 @@ use im_platform_contracts::{
 };
 use im_time::{format_unix_timestamp_millis, utc_now_rfc3339_millis};
 use sdkwork_im_contract_core::ContractError;
-use sdkwork_utils_rust::{hex_encode, sha256_hash};
-use sha2::Sha256;
-
-type HmacSha256 = Hmac<Sha256>;
+use sdkwork_open_aws::AwsCredentials;
+use sdkwork_open_aws::s3_presign::{S3PresignRequest, presign_s3_url};
 
 pub const ALIYUN_OBJECT_STORAGE_PLUGIN_ID: &str = "object-storage-aliyun";
 pub const TENCENT_OBJECT_STORAGE_PLUGIN_ID: &str = "object-storage-tencent";
@@ -225,6 +222,31 @@ impl S3CompatibleObjectStorageProvider {
         Ok(())
     }
 
+    fn presign_url(
+        &self,
+        method: &str,
+        bucket: &str,
+        object_key: &str,
+        expires_in_seconds: u32,
+        extra_signed_headers: &BTreeMap<String, String>,
+    ) -> String {
+        let credentials = AwsCredentials {
+            access_key_id: self.config.access_key_id.clone().unwrap_or_default(),
+            secret_access_key: self.config.secret_access_key.clone().unwrap_or_default(),
+            session_token: self.config.security_token.clone(),
+        };
+        presign_s3_url(&S3PresignRequest {
+            endpoint: &self.config.endpoint,
+            bucket,
+            object_key,
+            region: &self.config.region,
+            credentials: &credentials,
+            expires_in_seconds,
+            method,
+            extra_signed_headers,
+        })
+    }
+
     fn unsigned_download_url(
         &self,
         bucket: &str,
@@ -365,16 +387,11 @@ impl ObjectStorageProvider for S3CompatibleObjectStorageProvider {
             + (request.expires_in_seconds as u128 * 1_000);
 
         let url = if self.has_credentials() {
-            build_signed_url(
-                &self.config.endpoint,
+            self.presign_url(
+                "PUT",
                 &request.bucket,
                 &request.object_key,
-                &self.config.region,
-                self.config.access_key_id.as_deref().unwrap_or_default(),
-                self.config.secret_access_key.as_deref().unwrap_or_default(),
-                self.config.security_token.as_deref(),
                 request.expires_in_seconds,
-                "PUT",
                 &headers,
             )
         } else {
@@ -399,16 +416,11 @@ impl ObjectStorageProvider for S3CompatibleObjectStorageProvider {
     ) -> Result<String, ContractError> {
         self.verify_production_credentials()?;
         if self.has_credentials() {
-            Ok(build_signed_url(
-                &self.config.endpoint,
+            Ok(self.presign_url(
+                "GET",
                 &request.bucket,
                 &request.object_key,
-                &self.config.region,
-                self.config.access_key_id.as_deref().unwrap_or_default(),
-                self.config.secret_access_key.as_deref().unwrap_or_default(),
-                self.config.security_token.as_deref(),
                 request.expires_in_seconds,
-                "GET",
                 &BTreeMap::new(),
             ))
         } else {
@@ -446,191 +458,6 @@ impl ObjectStorageProvider for S3CompatibleObjectStorageProvider {
             details,
         }
     }
-}
-
-/// Build an AWS SigV4 presigned URL for `method` on `{endpoint}/{bucket}/{key}`.
-///
-/// The URL carries `X-Amz-Algorithm`, `X-Amz-Credential`, `X-Amz-Date`,
-/// `X-Amz-Expires`, `X-Amz-SignedHeaders` (and `X-Amz-Security-Token` when
-/// STS temporary credentials are supplied), with `X-Amz-Signature` appended
-/// last.
-///
-/// `extra_signed_headers` are the request headers the caller will send with
-/// the request (e.g. `content-type` and `x-amz-server-side-encryption` on a
-/// PUT upload). SigV4 requires every header the client sends to participate
-/// in the signature, otherwise S3 rejects the request with
-/// `SignatureDoesNotMatch`. GET downloads sign only `host`.
-#[allow(clippy::too_many_arguments)]
-fn build_signed_url(
-    endpoint: &str,
-    bucket: &str,
-    object_key: &str,
-    region: &str,
-    access_key_id: &str,
-    secret_access_key: &str,
-    security_token: Option<&str>,
-    expires_in_seconds: u32,
-    method: &str,
-    extra_signed_headers: &BTreeMap<String, String>,
-) -> String {
-    let host = extract_host(endpoint);
-    let canonical_uri = build_canonical_uri(bucket, object_key);
-
-    let (timestamp, date) = format_sigv4_timestamp(SystemTime::now());
-    let scope = format!("{date}/{region}/s3/aws4_request");
-    let expires_str = expires_in_seconds.to_string();
-
-    // Query parameters that participate in signing (signature appended later).
-    let mut params: Vec<(String, String)> = Vec::new();
-    params.push(("X-Amz-Algorithm".into(), "AWS4-HMAC-SHA256".into()));
-    params.push((
-        "X-Amz-Credential".into(),
-        format!("{access_key_id}/{scope}"),
-    ));
-    params.push(("X-Amz-Date".into(), timestamp.clone()));
-    params.push(("X-Amz-Expires".into(), expires_str));
-    if let Some(token) = security_token {
-        params.push(("X-Amz-Security-Token".into(), token.into()));
-    }
-
-    // Headers that participate in signing, sorted by lowercase name per
-    // SigV4: `host` is always signed; the extra headers the client will send
-    // (content-type, SSE headers) are signed too so the upload is not
-    // rejected with SignatureDoesNotMatch.
-    let mut signed_header_entries: Vec<(String, String)> = extra_signed_headers
-        .iter()
-        .map(|(name, value)| (name.to_ascii_lowercase(), value.trim().to_owned()))
-        .collect();
-    signed_header_entries.push(("host".into(), host.clone()));
-    signed_header_entries.sort_by(|left, right| left.0.cmp(&right.0));
-    let canonical_headers = signed_header_entries
-        .iter()
-        .map(|(name, value)| format!("{name}:{value}\n"))
-        .collect::<String>();
-    let signed_headers = signed_header_entries
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect::<Vec<_>>()
-        .join(";");
-    params.push(("X-Amz-SignedHeaders".into(), signed_headers.clone()));
-    params.sort_by(|a, b| a.0.cmp(&b.0));
-
-    let canonical_query_string = params
-        .iter()
-        .map(|(k, v)| format!("{}={}", percent_encode(k), percent_encode(v)))
-        .collect::<Vec<_>>()
-        .join("&");
-
-    let payload_hash = "UNSIGNED-PAYLOAD";
-
-    let canonical_request = format!(
-        "{method}\n{canonical_uri}\n{canonical_query_string}\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
-    );
-
-    let string_to_sign = format!(
-        "AWS4-HMAC-SHA256\n{timestamp}\n{scope}\n{}",
-        sha256_hash(canonical_request.as_bytes())
-    );
-
-    // Signing key chain: k_date -> k_region -> k_service -> k_signing.
-    let k_date = hmac_sha256(
-        format!("AWS4{secret_access_key}").as_bytes(),
-        date.as_bytes(),
-    );
-    let k_region = hmac_sha256(&k_date, region.as_bytes());
-    let k_service = hmac_sha256(&k_region, b"s3");
-    let k_signing = hmac_sha256(&k_service, b"aws4_request");
-    let signature = hex_encode(&hmac_sha256(&k_signing, string_to_sign.as_bytes()));
-
-    let base = endpoint.trim_end_matches('/');
-    format!("{base}{canonical_uri}?{canonical_query_string}&X-Amz-Signature={signature}")
-}
-
-/// Path-style canonical URI: `/bucket/key` where each segment is percent-encoded
-/// and `/` separators are preserved. Empty segments (e.g. a leading `/`) are
-/// dropped so the path stays canonical.
-fn build_canonical_uri(bucket: &str, object_key: &str) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    if !bucket.is_empty() {
-        parts.push(percent_encode(bucket));
-    }
-    for seg in object_key.split('/') {
-        if !seg.is_empty() {
-            parts.push(percent_encode(seg));
-        }
-    }
-    format!("/{}", parts.join("/"))
-}
-
-/// Extract the host (optionally with port) from an endpoint URL by stripping
-/// the `https://`/`http://` scheme and any trailing path.
-fn extract_host(endpoint: &str) -> String {
-    let stripped = endpoint
-        .strip_prefix("https://")
-        .or_else(|| endpoint.strip_prefix("http://"))
-        .unwrap_or(endpoint);
-    stripped
-        .split('/')
-        .next()
-        .filter(|s| !s.is_empty())
-        .unwrap_or(stripped)
-        .to_string()
-}
-
-/// Percent-encode per RFC 3986: every byte except the unreserved set
-/// (`A-Za-z0-9-._~`) is encoded as `%XX` with uppercase hex. Suitable for both
-/// canonical URI segments and canonical query string keys/values.
-fn percent_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for &b in s.as_bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                out.push(b as char);
-            }
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
-}
-
-/// Format the current time as `(timestamp, date)` where timestamp is the
-/// ISO 8601 basic form `YYYYMMDDTHHMMSSZ` and date is `YYYYMMDD` (UTC).
-fn format_sigv4_timestamp(now: SystemTime) -> (String, String) {
-    let secs = now
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let days = (secs / 86400) as i64;
-    let rem = secs % 86400;
-    let hour = (rem / 3600) as u32;
-    let minute = ((rem % 3600) / 60) as u32;
-    let second = (rem % 60) as u32;
-    let (year, month, day) = civil_from_days(days);
-    let timestamp = format!("{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}Z");
-    let date = format!("{year:04}{month:02}{day:02}");
-    (timestamp, date)
-}
-
-/// Convert a count of days since the Unix epoch (1970-01-01) to a proleptic
-/// Gregorian `(year, month, day)` triple in UTC. Uses Howard Hinnant's
-/// civil-from-days algorithm.
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719468;
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = z - era * 146097; // [0, 146096]
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; // [0, 399]
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
-    let mp = (5 * doy + 2) / 153; // [0, 11]
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32; // [1, 31]
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32; // [1, 12]
-    (if m <= 2 { y + 1 } else { y }, m, d)
-}
-
-fn hmac_sha256(key: &[u8], msg: &[u8]) -> Vec<u8> {
-    let mut mac = HmacSha256::new_from_slice(key).expect("HMAC-SHA256 accepts any key length");
-    mac.update(msg);
-    mac.finalize().into_bytes().to_vec()
 }
 
 /// Map a known file extension (lowercased, without the dot) to its canonical
@@ -674,36 +501,42 @@ fn extension_of(object_key: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hmac::{Hmac, Mac};
+    use sdkwork_utils_rust::{hex_encode, sha256_hash};
+    use sha2::Sha256;
 
-    #[test]
-    fn civil_from_days_matches_known_dates() {
-        // Day 0 is the Unix epoch.
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        // 1970 is a non-leap year (365 days), so day 365 is 1971-01-01.
-        assert_eq!(civil_from_days(365), (1971, 1, 1));
-        // 1972 is a leap year: 730 days after epoch is 1972-01-01.
-        assert_eq!(civil_from_days(730), (1972, 1, 1));
+    type HmacSha256 = Hmac<Sha256>;
+
+    fn percent_encode(value: &str) -> String {
+        let mut out = String::with_capacity(value.len());
+        for &byte in value.as_bytes() {
+            match byte {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                    out.push(byte as char);
+                }
+                _ => out.push_str(&format!("%{byte:02X}")),
+            }
+        }
+        out
     }
 
-    #[test]
-    fn percent_encode_preserves_unreserved_and_encodes_rest() {
-        assert_eq!(percent_encode("abcXYZ09-._~"), "abcXYZ09-._~");
-        assert_eq!(percent_encode("/"), "%2F");
-        assert_eq!(percent_encode(":"), "%3A");
-        assert_eq!(percent_encode(" "), "%20");
+    fn extract_host(endpoint: &str) -> String {
+        let stripped = endpoint
+            .strip_prefix("https://")
+            .or_else(|| endpoint.strip_prefix("http://"))
+            .unwrap_or(endpoint);
+        stripped
+            .split('/')
+            .next()
+            .filter(|value| !value.is_empty())
+            .unwrap_or(stripped)
+            .to_string()
     }
 
-    #[test]
-    fn extract_host_strips_scheme_and_path() {
-        assert_eq!(
-            extract_host("https://tos.volcengine.local"),
-            "tos.volcengine.local"
-        );
-        assert_eq!(
-            extract_host("http://s3.example.com:9000/path"),
-            "s3.example.com:9000"
-        );
-        assert_eq!(extract_host("example.com"), "example.com");
+    fn hmac_sha256(key: &[u8], msg: &[u8]) -> Vec<u8> {
+        let mut mac = HmacSha256::new_from_slice(key).expect("HMAC-SHA256 accepts any key length");
+        mac.update(msg);
+        mac.finalize().into_bytes().to_vec()
     }
 
     #[test]

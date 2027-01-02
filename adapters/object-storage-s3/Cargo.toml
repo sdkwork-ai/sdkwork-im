@@ -9,10 +9,13 @@ version.workspace = true
 [lints]
 workspace = true
 [dependencies]
-hmac = "0.12"
+sdkwork-open-aws = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-aws" }
 sdkwork-im-contract-core = { workspace = true }
 im-platform-contracts = { path = "../../crates/im-platform-contracts" }
 im-time = { path = "../../crates/im-time" }
-sdkwork_utils_rust.workspace = true
-sha2 = "0.10"
 tracing.workspace = true
+
+[dev-dependencies]
+hmac = "0.12"
+sha2 = "0.10"
+sdkwork_utils_rust.workspace = true

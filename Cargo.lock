@@ -2961,6 +2961,7 @@ dependencies = [
  "im-platform-contracts",
  "im-time",
  "sdkwork-im-contract-core",
+ "sdkwork-open-aws",
  "sdkwork-utils-rust",
  "sha2 0.10.9",
  "tracing",
