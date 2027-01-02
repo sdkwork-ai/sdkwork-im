@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "sdkwork.sdk.capabilities",
   "templateVersion": "1",
-  "sourceFingerprint": "sha256:fb1b257458bd6667a0f59992667876db99121767e898d0be875c319eb19998e3",
+  "sourceFingerprint": "sha256:b08bd1f82059e9504f7f644710ce806b3511d6b247c6afa99f9fec66dabf81c2",
   "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
   "sdkFamily": "sdkwork-im-sdk",
   "sdkName": "sdkwork-im-sdk",
@@ -851,6 +851,15 @@
       "tag": "chat",
       "operations": [
         {
+          "operationId": "rooms.list",
+          "callPath": "chat.rooms.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/chat/rooms",
+          "auth": "api-key-or-dual-token",
+          "summary": "List active rooms for the caller tenant and organization"
+        },
+        {
           "operationId": "rooms.create",
           "callPath": "chat.rooms.create",
           "action": "create",
@@ -869,6 +878,15 @@
           "summary": "Retrieve room metadata and active member count"
         },
         {
+          "operationId": "rooms.update",
+          "callPath": "chat.rooms.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/chat/rooms/{roomId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update mutable room capacity policy for an owner or administrator"
+        },
+        {
           "operationId": "rooms.enter",
           "callPath": "chat.rooms.enter",
           "action": "enter",
@@ -885,6 +903,15 @@
           "path": "/im/v3/api/chat/rooms/{roomId}/leave",
           "auth": "api-key-or-dual-token",
           "summary": "Leave a room as the authenticated principal"
+        },
+        {
+          "operationId": "rooms.dissolve",
+          "callPath": "chat.rooms.dissolve",
+          "action": "dissolve",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/chat/rooms/{roomId}/dissolve",
+          "auth": "api-key-or-dual-token",
+          "summary": "Dissolve a room as its owner and archive the bound conversation"
         }
       ]
     },
@@ -1023,6 +1050,39 @@
           "path": "/im/v3/api/cloud/client/conversations/direct",
           "auth": "api-key-or-dual-token",
           "summary": "Create or reuse a direct conversation"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudClient.gameRooms",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudClient.gameRooms.list",
+          "callPath": "cloud.cloudClient.gameRooms.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/client/game_rooms",
+          "auth": "api-key-or-dual-token",
+          "summary": "List active application game rooms"
+        },
+        {
+          "operationId": "cloudClient.gameRooms.join",
+          "callPath": "cloud.cloudClient.gameRooms.join",
+          "action": "join",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/game_rooms/{roomId}/join",
+          "auth": "api-key-or-dual-token",
+          "summary": "Join a game room"
+        },
+        {
+          "operationId": "cloudClient.gameRooms.leave",
+          "callPath": "cloud.cloudClient.gameRooms.leave",
+          "action": "leave",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/client/game_rooms/{roomId}/leave",
+          "auth": "api-key-or-dual-token",
+          "summary": "Leave a game room"
         }
       ]
     },
@@ -1206,6 +1266,57 @@
           "path": "/im/v3/api/cloud/conversations/{conversationId}",
           "auth": "api-key-or-dual-token",
           "summary": "Retrieve an application conversation"
+        }
+      ]
+    },
+    {
+      "name": "cloud.cloudGameRooms",
+      "tag": "cloud",
+      "operations": [
+        {
+          "operationId": "cloudGameRooms.list",
+          "callPath": "cloud.cloudGameRooms.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/game_rooms",
+          "auth": "api-key-or-dual-token",
+          "summary": "List application game rooms"
+        },
+        {
+          "operationId": "cloudGameRooms.create",
+          "callPath": "cloud.cloudGameRooms.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/cloud/game_rooms",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create an application game room"
+        },
+        {
+          "operationId": "cloudGameRooms.retrieve",
+          "callPath": "cloud.cloudGameRooms.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/cloud/game_rooms/{roomId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve an application game room"
+        },
+        {
+          "operationId": "cloudGameRooms.update",
+          "callPath": "cloud.cloudGameRooms.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/cloud/game_rooms/{roomId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update an application game room"
+        },
+        {
+          "operationId": "cloudGameRooms.delete",
+          "callPath": "cloud.cloudGameRooms.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/cloud/game_rooms/{roomId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Dissolve an application game room"
         }
       ]
     },
