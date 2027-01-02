@@ -431,7 +431,7 @@ where
             }
             updated_policy.max_members = Some(value);
         }
-        updated_policy
+        let updated_policy = updated_policy
             .normalize()
             .map_err(RuntimeError::InvalidInput)?;
         self.apply_conversation_policy_from_auth_context(
