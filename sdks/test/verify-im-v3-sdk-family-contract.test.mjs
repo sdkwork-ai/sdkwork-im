@@ -375,6 +375,8 @@ function assertNoPathsUsePrefix(label, document, forbiddenPrefix) {
 function isImStandardRoute(route) {
   return (
     route.startsWith('chat/')
+    || route.startsWith('data/')
+    || route === 'data'
     || route.startsWith('media/uploads')
     || route.startsWith('media/{}/')
     || route === 'media/{}'
