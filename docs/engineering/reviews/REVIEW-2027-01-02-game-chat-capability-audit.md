@@ -261,6 +261,15 @@ commits (`git pull --ff-only origin main` on
 - `node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .`: **SDK
   documentation check passed** after syncing generated capability index and
   language READMEs (`sync-sdk-docs.mjs --apply`).
+- `node ../sdkwork-specs/tools/check-sdk-standard.mjs --workspace
+  /opt/source/sdkwork-space/sdkwork-im`: **SDK package naming and layout checks
+  passed** (`4 TypeScript SDK families`; app SDK consumer import checks passed).
+  The generated Prompts transport workspace entry was removed from
+  `pnpm-workspace.yaml` per SDK standard (`forbidden-workspace-transport`), and
+  the monorepo frozen-install standard was updated and re-verified:
+  `pnpm run test:monorepo-frozen-install-standard` **passed**.
+- `node --test ../sdkwork-specs/tools/sdk-manifest-standard.test.mjs`:
+  **3 passed, 0 failed**.
 - Flutter composed SDK game-chat helper tests (`test/game_chat_helpers_test.dart`)
   passed 2/2 on the local Flutter toolchain; the remote build host has no
   Flutter/Dart toolchain, so the remote regression for that file is the static
