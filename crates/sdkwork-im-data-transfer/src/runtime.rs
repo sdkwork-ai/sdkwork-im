@@ -215,7 +215,7 @@ impl DataTransferRuntime {
         let mut protocols = request
             .allowed_protocols
             .clone()
-            .unwrap_or_else(|| DataTransportProtocol::ALL.to_vec());
+            .unwrap_or_else(|| tier.default_protocols());
         if protocols.is_empty() {
             return Err(DataTransferError::InvalidRequest(
                 "allowedProtocols must not be empty".into(),
@@ -505,7 +505,7 @@ impl DataTransferRuntime {
                     let mut existing = state.channel.allowed_protocols.clone();
                     existing.retain(|protocol| protocol.validate_for_tier(next_tier).is_ok());
                     if existing.is_empty() {
-                        existing = DataTransportProtocol::ALL.to_vec();
+                        existing = next_tier.default_protocols();
                     }
                     existing
                 } else {

@@ -66,6 +66,18 @@ impl DataDeliveryTier {
             Self::Bulk => 2,
         }
     }
+
+    pub fn default_protocols(self) -> Vec<DataTransportProtocol> {
+        match self {
+            Self::Realtime => vec![
+                DataTransportProtocol::Udp,
+                DataTransportProtocol::Tcp,
+                DataTransportProtocol::Quic,
+                DataTransportProtocol::WebSocket,
+            ],
+            Self::Standard | Self::Bulk => DataTransportProtocol::ALL.to_vec(),
+        }
+    }
 }
 
 impl FromStr for DataDeliveryTier {
