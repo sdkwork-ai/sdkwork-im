@@ -143,6 +143,11 @@ remote build host:
    `onEmote` callbacks (no raw HTTP in UI), optional composer slots in PC
    `MessageInput`/`ChatWindow`, H5 `ChatInputArea`/`ChatDetail`, and Flutter
    `ChatConversationPage` (`gameChatRail`), and static boundary assertions.
+   Incoming game `DataPart` messages are parsed and rendered on PC/H5/Flutter:
+   quick chat and emote bubbles carry a visual marker, system notices render
+   as notices, and unknown data parts retain the previous system-message
+   behavior. H5 history mapping is covered by two new unit tests
+   (`maps game quick-chat DataPart ...`, `maps game system notice DataPart ...`).
 
 ## 4. Verification Record
 
@@ -228,6 +233,9 @@ commits (`git pull --ff-only origin main` on
   plus `cloud_game_room_http_round_trip` covering create/list/update/client
   list/join/leave/dissolve envelopes).
 - `node scripts/dev/sdkwork-im-game-chat-solution-standard.test.mjs`: passed.
+- H5 chat service unit suite (`apps/sdkwork-im-h5` via `run-tsx-cli.mjs
+  --test packages/sdkwork-im-h5-chat/src/services/ChatService.test.ts`):
+  30 passed, 0 failed, including the two game `DataPart` mapping regressions.
 - `node docs/sites/scripts/docs-verify.mjs`: passed (`18 source API pages, 111
   operation pages, 111 sidebar entries, SDK documentation contract pages`).
 - `node ../sdkwork-specs/tools/check-api-operation-patterns.mjs --workspace .`:
