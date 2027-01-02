@@ -123,6 +123,13 @@ Recorded results on the remote host (Ubuntu 26.04, Rust 1.99.1, Node 24.22.0):
   embedded IAM workspace audit passed.
 - `node docs/sites/scripts/generate-contract-inventories.mjs --check` passed
   after syncing the generated API schema and database inventory docs.
+- Additional game-chat polish verified: structured game `DataPart` summaries
+  (`Quick chat: ...`, `Emote: ...`, `Notice: ...`) pass `im-domain-core` unit
+  tests; HTTP-level `test_chat_room_create_enter_leave_over_http` and
+  `test_game_room_capacity_and_quick_chat_over_http` pass through the scoped
+  test auth pipeline (capacity rejection + quick-chat history summary), and
+  `RoomService` exposes `postGameQuickChat` / `postGameEmote` /
+  `postGameSystemNotice`.
 - Remote verification used local OpenSSL development headers extracted without
   sudo (`OPENSSL_DIR` under the build user's home) because the host had runtime
   `libssl3t64` but not `libssl-dev`; no repository change depends on that host
