@@ -7,18 +7,17 @@ use im_platform_contracts::{
     ProviderHealthSnapshot, PushDeliveryResult, PushMessage, PushProvider,
 };
 use im_time::utc_now_rfc3339_millis;
-use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use sdkwork_im_contract_core::ContractError;
-use sdkwork_open_google::fcm::{v1_send_url, FCM_LEGACY_SEND_URL};
-use sdkwork_open_google::scopes::GOOGLE_FIREBASE_MESSAGING_SCOPE;
-use serde::{Deserialize, Serialize};
+use sdkwork_open_google::fcm::{
+    legacy_message_body, parse_legacy_response, parse_v1_response, v1_message_body, v1_send_url,
+    FcmMessage, FcmSendOutcome, FcmServiceAccount, FCM_LEGACY_SEND_URL,
+};
+use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 const FCM_REQUEST_TIMEOUT_SECONDS: u64 = 30;
-const FCM_OAUTH_SCOPE: &str = GOOGLE_FIREBASE_MESSAGING_SCOPE;
 
 /// FCM adapter configuration.
 #[derive(Clone, Debug)]
@@ -55,23 +54,6 @@ impl FcmConfig {
             .map(str::trim)
             .is_some_and(|value| !value.is_empty())
     }
-}
-
-#[derive(Debug, Deserialize)]
-struct ServiceAccountCredentials {
-    client_email: String,
-    private_key: String,
-    token_uri: String,
-}
-
-#[derive(Debug, Serialize)]
-struct ServiceAccountJwtClaims<'a> {
-    iss: &'a str,
-    sub: &'a str,
-    aud: &'a str,
-    scope: &'a str,
-    iat: u64,
-    exp: u64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -156,21 +138,7 @@ impl FcmPushProvider {
             .ok_or_else(|| {
                 ContractError::Unavailable("FCM server key must not be empty".to_owned())
             })?;
-        let mut data = serde_json::Map::new();
-        data.insert("category".into(), Value::String(message.category.clone()));
-        if let Some(payload) = message.payload.as_deref() {
-            data.insert("payload".into(), Value::String(payload.to_owned()));
-        }
-        let body = serde_json::json!({
-            "to": message.device_token,
-            "notification": {
-                "title": message.title,
-                "body": message.body,
-            },
-            "data": Value::Object(data),
-            "priority": "high",
-            "content_available": message.content_available,
-        });
+        let body = legacy_message_body(&fcm_message(message));
         let client = reqwest::blocking::Client::builder()
             .timeout(std::time::Duration::from_secs(FCM_REQUEST_TIMEOUT_SECONDS))
             .build()
@@ -194,40 +162,21 @@ impl FcmPushProvider {
 
 fn load_service_account_credentials(
     credentials_path: &str,
-) -> Result<ServiceAccountCredentials, ContractError> {
+) -> Result<FcmServiceAccount, ContractError> {
     let raw = fs::read_to_string(credentials_path).map_err(|error| {
         ContractError::Unavailable(format!(
             "failed to read FCM credentials at {credentials_path}: {error}"
         ))
     })?;
-    serde_json::from_str(&raw).map_err(|error| {
+    FcmServiceAccount::from_json(&raw).map_err(|error| {
         ContractError::Unavailable(format!(
             "failed to parse FCM credentials at {credentials_path}: {error}"
         ))
     })
 }
 
-fn fetch_oauth_access_token(
-    credentials: &ServiceAccountCredentials,
-) -> Result<String, ContractError> {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|error| ContractError::Unavailable(format!("system clock error: {error}")))?
-        .as_secs();
-    let claims = ServiceAccountJwtClaims {
-        iss: credentials.client_email.as_str(),
-        sub: credentials.client_email.as_str(),
-        aud: credentials.token_uri.as_str(),
-        scope: FCM_OAUTH_SCOPE,
-        iat: now,
-        exp: now + 3600,
-    };
-    let header = Header::new(Algorithm::RS256);
-    let encoding_key =
-        EncodingKey::from_rsa_pem(credentials.private_key.as_bytes()).map_err(|error| {
-            ContractError::Unavailable(format!("invalid FCM service account private key: {error}"))
-        })?;
-    let assertion = jsonwebtoken::encode(&header, &claims, &encoding_key).map_err(|error| {
+fn fetch_oauth_access_token(credentials: &FcmServiceAccount) -> Result<String, ContractError> {
+    let assertion = credentials.fresh_jwt_assertion().map_err(|error| {
         ContractError::Unavailable(format!("failed to sign FCM OAuth JWT: {error}"))
     })?;
     let client = reqwest::blocking::Client::builder()
@@ -264,161 +213,42 @@ fn fetch_oauth_access_token(
     Ok(token.access_token)
 }
 
+fn fcm_message(message: &PushMessage) -> FcmMessage {
+    FcmMessage {
+        device_token: message.device_token.clone(),
+        title: message.title.clone(),
+        body: message.body.clone(),
+        category: message.category.clone(),
+        payload: message.payload.clone(),
+        content_available: message.content_available,
+    }
+}
+
 fn build_v1_request_body(message: &PushMessage) -> Value {
-    let mut data = serde_json::Map::new();
-    data.insert("category".into(), Value::String(message.category.clone()));
-    if let Some(payload) = message.payload.as_deref() {
-        data.insert("payload".into(), Value::String(payload.to_owned()));
+    v1_message_body(&fcm_message(message))
+}
+
+fn delivery_outcome(outcome: FcmSendOutcome) -> PushDeliveryResult {
+    PushDeliveryResult {
+        accepted: outcome.accepted,
+        provider_message_id: outcome.provider_message_id,
+        error: outcome.error,
+        token_invalid: outcome.token_invalid,
     }
-    let mut body = serde_json::json!({
-        "message": {
-            "token": message.device_token,
-            "data": Value::Object(data),
-            "android": {
-                "priority": "HIGH"
-            }
-        }
-    });
-    if message.title.is_some() || message.body.is_some() {
-        body["message"]["notification"] = serde_json::json!({
-            "title": message.title,
-            "body": message.body,
-        });
-    }
-    if message.content_available {
-        body["message"]["apns"] = serde_json::json!({
-            "payload": {
-                "aps": {
-                    "content-available": 1
-                }
-            }
-        });
-    }
-    body
 }
 
 fn parse_v1_fcm_response(
     status_code: u16,
     payload: Value,
 ) -> Result<PushDeliveryResult, ContractError> {
-    if status_code == 401 || status_code == 403 {
-        return Ok(PushDeliveryResult {
-            accepted: false,
-            provider_message_id: None,
-            error: Some(format!(
-                "fcm v1 authorization failed with HTTP {status_code}"
-            )),
-            token_invalid: false,
-        });
-    }
-    if status_code == 404 {
-        return Ok(PushDeliveryResult {
-            accepted: false,
-            provider_message_id: None,
-            error: payload
-                .get("error")
-                .and_then(Value::as_object)
-                .and_then(|error| error.get("message"))
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-                .or_else(|| Some("fcm v1 device token not found".into())),
-            token_invalid: true,
-        });
-    }
-    if !(200..300).contains(&status_code) {
-        let message = payload
-            .get("error")
-            .and_then(Value::as_object)
-            .and_then(|error| error.get("message"))
-            .and_then(Value::as_str)
-            .unwrap_or("fcm v1 delivery failed");
-        return Ok(PushDeliveryResult {
-            accepted: false,
-            provider_message_id: None,
-            error: Some(format!(
-                "fcm v1 request failed with HTTP {status_code}: {message}"
-            )),
-            token_invalid: false,
-        });
-    }
-    let message_id = payload
-        .get("name")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    Ok(PushDeliveryResult {
-        accepted: true,
-        provider_message_id: message_id,
-        error: None,
-        token_invalid: false,
-    })
+    Ok(delivery_outcome(parse_v1_response(status_code, &payload)))
 }
 
 fn parse_legacy_fcm_response(
     status_code: u16,
     payload: Value,
 ) -> Result<PushDeliveryResult, ContractError> {
-    if status_code == 401 || status_code == 403 {
-        return Ok(PushDeliveryResult {
-            accepted: false,
-            provider_message_id: None,
-            error: Some(format!("fcm authorization failed with HTTP {status_code}")),
-            token_invalid: false,
-        });
-    }
-    if !(200..300).contains(&status_code) {
-        return Ok(PushDeliveryResult {
-            accepted: false,
-            provider_message_id: None,
-            error: Some(format!(
-                "fcm request failed with HTTP {status_code}: {payload}"
-            )),
-            token_invalid: false,
-        });
-    }
-    let success = payload.get("success").and_then(Value::as_i64).unwrap_or(0);
-    if success == 1 {
-        let message_id = payload
-            .get("message_id")
-            .and_then(|value| {
-                value
-                    .as_u64()
-                    .map(|id| id.to_string())
-                    .or_else(|| value.as_str().map(str::to_owned))
-            })
-            .or_else(|| {
-                payload
-                    .get("multicast_id")
-                    .and_then(Value::as_u64)
-                    .map(|value| value.to_string())
-            });
-        return Ok(PushDeliveryResult {
-            accepted: true,
-            provider_message_id: message_id,
-            error: None,
-            token_invalid: false,
-        });
-    }
-    let failure = payload
-        .get("results")
-        .and_then(Value::as_array)
-        .and_then(|results| results.first())
-        .cloned()
-        .unwrap_or(payload.clone());
-    let error = failure
-        .get("error")
-        .and_then(Value::as_str)
-        .unwrap_or("fcm delivery failed")
-        .to_owned();
-    let token_invalid = matches!(
-        error.as_str(),
-        "InvalidRegistration" | "NotRegistered" | "MismatchSenderId"
-    );
-    Ok(PushDeliveryResult {
-        accepted: false,
-        provider_message_id: None,
-        error: Some(error),
-        token_invalid,
-    })
+    Ok(delivery_outcome(parse_legacy_response(status_code, &payload)))
 }
 
 impl PushProvider for FcmPushProvider {
