@@ -275,6 +275,18 @@ describe('data stream client', () => {
     stream.handleInboundFrame({ type: 'data.published', duplicate: false, deliveredLinks: '2', droppedLinks: '0', message });
     assert.equal(published.length, 1);
     assert.equal(published[0].deliveredLinks, '2');
+    assert.equal(published[0].payloadOmitted, undefined);
+    stream.handleInboundFrame({
+      type: 'data.published',
+      duplicate: false,
+      deliveredLinks: '0',
+      droppedLinks: '1',
+      payloadOmitted: true,
+      message: { ...message, payload: '', payloadBytes: '4' },
+    });
+    assert.equal(published.length, 2);
+    assert.equal(published[1].payloadOmitted, true);
+    assert.equal(published[1].message.payload, '');
 
     stream.handleInboundFrame({ type: 'error', code: 'data_rate_limited', message: 'slow down', retryAfterMs: '50' });
     assert.equal(errors.length, 1);

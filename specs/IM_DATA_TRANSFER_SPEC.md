@@ -120,8 +120,12 @@ Business schemas:
   bounded per-link reassembler (16 uploads, 128 KiB max chunk, 30 s expiry) and
   returns `data.publish.chunk_ack` per accepted non-final chunk, then the normal
   `data.published` response once the final chunk completes and checksum matches.
-  Inconsistent metadata, duplicate conflicting chunks, and checksum mismatches are
-  rejected with `data_fragment_invalid`.
+  Chunked completion responses are compact: `payloadOmitted` is `true`, the echoed
+  `message.payload` is empty, and `payloadBytes`/`checksum` and all metadata remain
+  intact so the response fits UDP datagrams and stream frame limits. Direct
+  `data.publish` responses keep the echoed payload. Inconsistent metadata,
+  duplicate conflicting chunks, and checksum mismatches are rejected with
+  `data_fragment_invalid`.
 - UDP pushes are fragmented at `SDKWORK_IM_DATA_UDP_FRAGMENT_PAYLOAD_BYTES` with
   message metadata, fragment index/count, total bytes, and FNV-1a checksum.
 - Fragment reassembly is bounded by pending message count, byte budget, per-fragment
@@ -140,8 +144,9 @@ Business schemas:
 - Channel TTL expiry hides expired messages from pull and advances the pull cursor.
 - Pull `page_size`/`limit` defaults to 20 and is bounded to `1..=200` in both HTTP
   and CCP paths. CCP `data.pull` windows are additionally bounded by an estimated
-  192 KiB JSON/base64 wire budget so stream frames stay below WebSocket/TCP/QUIC
-  limits; the page ends early with `hasMore=true` and a correct next cursor. If a
+  192 KiB JSON/base64 wire budget on WebSocket/TCP/QUIC and 48 KiB on UDP datagrams,
+  so frames stay below each transport limit; the page ends early with `hasMore=true`
+  and a correct next cursor. If a
   single message exceeds that stream budget, the CCP pull returns
   `data_payload_too_large` and the client must fetch it through the HTTP messages
   list path (which is only bounded by page size).

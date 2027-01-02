@@ -30,7 +30,8 @@ use crate::client_route_registration::ClientRouteRegistration;
 use crate::client_route_state::ClientRouteState;
 use crate::cluster_route_event_auth::validate_link_bind_addr_for_cleartext_tokens;
 use crate::data_transfer_protocol::{
-    data_caller_from_auth, data_error_payload, execute_stream_data_command,
+    UDP_PULL_WINDOW_BYTE_BUDGET, data_caller_from_auth, data_error_payload,
+    execute_stream_data_command_with_budget,
 };
 use crate::link_business_contract::{
     LinkClientBusinessFrame, validate_link_client_business_envelope,
@@ -743,13 +744,14 @@ impl LinkTransportRuntime {
                 Instant::now() + Duration::from_secs(u64::from(resolve_udp_data_session_ttl()));
         }
         let data_transfer = self.assembly.data_transfer_runtime();
-        let response = execute_stream_data_command(
+        let response = execute_stream_data_command_with_budget(
             &data_transfer,
             &peer.link,
             &peer.caller,
             peer.device_id.as_str(),
             frame_type,
             payload_value,
+            UDP_PULL_WINDOW_BYTE_BUDGET,
         );
         let Some((kind, schema, value)) = response else {
             return encode_udp_data_error(&DataTransferError::InvalidRequest(format!(
@@ -2069,6 +2071,8 @@ mod tests {
             if chunk_index == 0 {
                 assert_eq!(response.schema, "cc.data.published.v1");
                 assert_eq!(body["type"], "data.published");
+                assert_eq!(body["payloadOmitted"], true);
+                assert_eq!(body["message"]["payload"], "");
                 assert_eq!(body["message"]["seq"], "2");
                 assert_eq!(body["message"]["clientMessageId"], "udp-chunked-1");
             } else {

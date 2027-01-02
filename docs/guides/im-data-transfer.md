@@ -127,8 +127,12 @@ UDP sessions automatically receive a short-lived `udp_session_token` from the CC
 refreshed through `auth_bind` if the client socket address changes. The composed SDK
 includes the token on subsequent UDP data commands and reassembles `data.fragment`
 frames. CCP `data.pull` windows are capped to keep stream frames within transport
-limits; if a single message is too large for the stream window, the server returns
-`data_payload_too_large` and the client should use HTTP `listMessages` for that pull. Server pushes larger than 128 KiB are fragmented
+limits (192 KiB estimated budget on WebSocket/TCP/QUIC, 48 KiB on UDP); if a single
+message is too large for the stream window, the server returns
+`data_payload_too_large` and the client should use HTTP `listMessages` for that pull.
+Chunked publish completion responses are compact (`payloadOmitted: true`, empty
+`message.payload`, intact `payloadBytes` and `checksum`) so large publishes work
+across UDP and stream transports without oversized acknowledgements. Server pushes larger than 128 KiB are fragmented
 over WebSocket/TCP/QUIC as well, so a single large bulk message never breaks a
 subscribed stream link. Live `live.data.publish()` accepts up to 8 MiB raw payloads
 and automatically splits payloads above 32 KiB into `data.publish.chunk` frames,

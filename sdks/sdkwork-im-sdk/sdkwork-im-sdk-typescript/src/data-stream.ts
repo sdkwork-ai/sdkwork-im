@@ -36,6 +36,7 @@ export interface ImDataPublishedEvent {
   duplicate: boolean;
   deliveredLinks: string;
   droppedLinks: string;
+  payloadOmitted?: boolean;
   message: ImDataMessage;
 }
 
@@ -423,6 +424,7 @@ class ImDataStreamImpl implements ImDataStream {
             duplicate: frame.duplicate === true,
             deliveredLinks: pickString(frame.deliveredLinks) ?? '0',
             droppedLinks: pickString(frame.droppedLinks) ?? '0',
+            ...(frame.payloadOmitted === true ? { payloadOmitted: true } : {}),
             message,
           };
           for (const handler of this.publishedHandlers) {

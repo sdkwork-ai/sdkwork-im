@@ -2500,10 +2500,8 @@ async fn test_realtime_websocket_chunked_data_publish() {
             assert_eq!(response["message"]["seq"], "1");
             assert_eq!(response["message"]["clientMessageId"], "ws-chunk-1");
             assert_eq!(response["message"]["payloadBytes"], (payload.len() as u64).to_string());
-            assert_eq!(
-                response["message"]["payload"],
-                sdkwork_utils_rust::base64_encode(payload.as_slice())
-            );
+            assert_eq!(response["payloadOmitted"], true);
+            assert_eq!(response["message"]["payload"], "");
             assert_eq!(
                 response["message"]["checksum"],
                 sdkwork_im_data_transfer::fragment::payload_checksum(payload.as_slice()).to_string()

@@ -419,6 +419,10 @@ impl DataPublishPayload {
     }
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DataPublishedPayload {
@@ -429,6 +433,8 @@ pub struct DataPublishedPayload {
     pub delivered_links: u64,
     #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub dropped_links: u64,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub payload_omitted: bool,
     pub message: DataMessageView,
 }
 
@@ -503,7 +509,29 @@ impl DataPublishedPayload {
             duplicate,
             delivered_links: delivered_links as u64,
             dropped_links: dropped_links as u64,
+            payload_omitted: false,
             message: DataMessageView::from_message(message),
+        }
+    }
+
+    /// Compact acknowledgement for chunked publishes: preserves all message
+    /// metadata and payload length/checksum but omits the echoed base64 payload
+    /// so the response fits any stream or UDP response frame.
+    pub fn new_compact(
+        message: &DataMessage,
+        duplicate: bool,
+        delivered_links: usize,
+        dropped_links: usize,
+    ) -> Self {
+        let mut view = DataMessageView::from_message(message);
+        view.payload.clear();
+        Self {
+            frame_type: "data.published".into(),
+            duplicate,
+            delivered_links: delivered_links as u64,
+            dropped_links: dropped_links as u64,
+            payload_omitted: true,
+            message: view,
         }
     }
 }

@@ -21,6 +21,8 @@ use serde_json::Value;
 /// Upper bound for one `data.window` CCP payload so a stream pull never exceeds
 /// WebSocket/TCP/QUIC frame limits. Larger messages must be pulled over HTTP.
 pub(crate) const STREAM_PULL_WINDOW_BYTE_BUDGET: usize = 192 * 1024;
+/// UDP datagram responses must stay below the 64 KiB datagram ceiling.
+pub(crate) const UDP_PULL_WINDOW_BYTE_BUDGET: usize = 48 * 1024;
 
 pub(crate) fn data_caller_from_auth(auth: &AppContext, device_id: Option<&str>) -> DataCaller {
     let mut caller = DataCaller::new(
@@ -60,6 +62,27 @@ pub(crate) fn execute_stream_data_command(
     frame_type: &str,
     raw_payload: &Value,
 ) -> Option<(&'static str, &'static str, Value)> {
+    execute_stream_data_command_with_budget(
+        data_transfer,
+        data_link,
+        caller,
+        device_id,
+        frame_type,
+        raw_payload,
+        STREAM_PULL_WINDOW_BYTE_BUDGET,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn execute_stream_data_command_with_budget(
+    data_transfer: &Arc<DataTransferRuntime>,
+    data_link: &DataLinkRegistration,
+    caller: &DataCaller,
+    device_id: &str,
+    frame_type: &str,
+    raw_payload: &Value,
+    pull_window_byte_budget: usize,
+) -> Option<(&'static str, &'static str, Value)> {
     let (_, _) = data_command_kind(frame_type)?;
     let response = execute_command_inner(
         data_transfer,
@@ -68,6 +91,7 @@ pub(crate) fn execute_stream_data_command(
         device_id,
         frame_type,
         raw_payload,
+        pull_window_byte_budget,
     );
     Some(match response {
         Ok((kind, schema, payload)) => (kind, schema, payload),
@@ -92,6 +116,7 @@ fn execute_command_inner(
     device_id: &str,
     frame_type: &str,
     raw_payload: &Value,
+    pull_window_byte_budget: usize,
 ) -> Result<(&'static str, &'static str, Value), DataTransferError> {
     match frame_type {
         "data.subscribe" => {
@@ -200,7 +225,7 @@ fn execute_command_inner(
                     }
                     let outcome =
                         data_transfer.publish(caller, chunk.channel_id.as_str(), request)?;
-                    let payload = DataPublishedPayload::new(
+                    let payload = DataPublishedPayload::new_compact(
                         &outcome.message,
                         outcome.duplicate,
                         outcome.delivered_links,
@@ -241,7 +266,7 @@ fn execute_command_inner(
                 payload.channel_id.as_str(),
                 payload.after_seq,
                 payload.limit.map(|value| value as usize),
-                Some(STREAM_PULL_WINDOW_BYTE_BUDGET),
+                Some(pull_window_byte_budget),
             )?;
             let payload = DataWindowPayload::new(outcome);
             let value = serde_json::to_value(payload).map_err(|error| {

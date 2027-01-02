@@ -743,6 +743,12 @@ fn wire_views_serialize_int64_fields_as_decimal_strings() {
     let published_json = serde_json::to_value(&published).expect("serialize published");
     assert_eq!(published_json["deliveredLinks"], "1");
     assert_eq!(published_json["droppedLinks"], "0");
+    assert!(published_json.get("payloadOmitted").is_none());
+    let compact = DataPublishedPayload::new_compact(&outcome.message, false, 1, 0);
+    let compact_json = serde_json::to_value(&compact).expect("serialize compact published");
+    assert_eq!(compact_json["payloadOmitted"], true);
+    assert_eq!(compact_json["message"]["payload"], "");
+    assert_eq!(compact_json["message"]["payloadBytes"], "5");
     assert_eq!(CCP_DATA_PUBLISHED_SCHEMA, "cc.data.published.v1");
 
     let fragment = sdkwork_im_data_transfer::wire::build_fragment_view(
