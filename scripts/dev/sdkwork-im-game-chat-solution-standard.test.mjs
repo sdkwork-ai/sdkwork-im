@@ -28,6 +28,28 @@ const roomService = read(
 const httpSmokeTest = read(
   'services/sdkwork-comms-conversation-service/tests/http_smoke_test.rs',
 );
+const moderationDomain = read('crates/im-domain-core/src/moderation.rs');
+const conversationRuntimeSource = read(
+  'services/sdkwork-comms-conversation-service/src/runtime.rs',
+);
+const pcGameChatRail = read(
+  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/components/GameChatRail.tsx',
+);
+const h5GameChatRail = read(
+  'apps/sdkwork-im-h5/packages/sdkwork-im-h5-chat/src/components/Chat/GameChatRail.tsx',
+);
+const flutterGameChatRail = read(
+  'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_chat/lib/src/widgets/game_chat_rail.dart',
+);
+const pcChatIndex = read(
+  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/index.ts',
+);
+const h5ChatIndex = read(
+  'apps/sdkwork-im-h5/packages/sdkwork-im-h5-chat/src/index.ts',
+);
+const flutterChatBarrel = read(
+  'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_chat/lib/sdkwork_im_flutter_mobile_chat.dart',
+);
 
 assert.match(roomDomain, /SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA/);
 assert.match(roomDomain, /SDKWORK_IM_GAME_EMOTE_SCHEMA/);
@@ -52,12 +74,22 @@ for (const [label, source] of [
   assert.match(source, /\/im\/v3\/api\/chat\/rooms\/\{roomId\}\/messages:/u);
   assert.match(source, /operationId: rooms\.messages\.list/u);
   assert.match(source, /operationId: rooms\.messages\.create/u);
+  assert.match(source, /operationId: rooms\.list/u);
+  assert.match(source, /operationId: rooms\.update/u);
+  assert.match(source, /operationId: rooms\.dissolve/u);
 }
 
 assert.match(roomPaths, /pub const ROOM_MESSAGES/);
+assert.match(roomPaths, /pub const ROOM_DISSOLVE/);
+assert.match(roomManifest, /rooms\.list/);
+assert.match(roomManifest, /rooms\.update/);
+assert.match(roomManifest, /rooms\.dissolve/);
 assert.match(roomManifest, /rooms\.messages\.list/);
 assert.match(roomManifest, /rooms\.messages\.create/);
 assert.match(roomRuntime, /resolve_room_conversation_id_from_auth_context/);
+assert.match(roomRuntime, /list_rooms_from_auth_context/);
+assert.match(roomRuntime, /update_room_from_auth_context/);
+assert.match(roomRuntime, /dissolve_room_from_auth_context/);
 
 assert.match(roomRuntime, /max_members:\s*Option<i32>/);
 assert.match(roomRuntime, /room maxMembers must be between 2 and/);
@@ -79,6 +111,31 @@ assert.match(roomService, /postGameQuickChat/);
 assert.match(roomService, /postGameEmote/);
 assert.match(roomService, /postGameSystemNotice/);
 assert.match(httpSmokeTest, /test_game_room_capacity_and_quick_chat_over_http/);
+assert.match(moderationDomain, /pub trait MessageModerationProvider/);
+assert.match(moderationDomain, /pub trait ModerationAuditSink/);
+assert.match(moderationDomain, /KeywordModerationProvider/);
+assert.match(conversationRuntimeSource, /with_message_moderation/);
+assert.match(conversationRuntimeSource, /moderation_audit_sink/);
+assert.match(roomFlowTest, /test_game_room_moderation_blocks_content_and_records_audit_evidence/);
+for (const [label, source] of [
+  ['PC GameChatRail', pcGameChatRail],
+  ['H5 GameChatRail', h5GameChatRail],
+]) {
+  assert.match(source, /export interface GameChatRailProps/u, `${label} props`);
+  assert.match(source, /role="toolbar"/u, `${label} toolbar semantics`);
+  assert.match(source, /onQuickPhrase/u, `${label} quick chat callback`);
+  assert.match(source, /onEmote/u, `${label} emote callback`);
+  assert.match(source, /aria-label=/u, `${label} accessible names`);
+  assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|axios/u, `${label} must not call raw HTTP`);
+}
+assert.match(pcChatIndex, /GameChatRail/);
+assert.match(h5ChatIndex, /GameChatRail/);
+assert.match(flutterGameChatRail, /class GameChatRail extends StatelessWidget/);
+assert.match(flutterGameChatRail, /Semantics\(/);
+assert.match(flutterGameChatRail, /onQuickPhrase/);
+assert.match(flutterGameChatRail, /onEmote/);
+assert.doesNotMatch(flutterGameChatRail, /http\.|Dio\(/);
+assert.match(flutterChatBarrel, /game_chat_rail\.dart/);
 
 assert.match(dataTransferRuntime, /subscribers:\s*HashMap<LinkKey, Weak<LinkQueueShared>>/);
 assert.match(dataTransferRuntime, /state\.subscribers\.iter\(\)/);

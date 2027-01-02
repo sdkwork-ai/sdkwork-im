@@ -36,6 +36,10 @@ use im_domain_core::conversation::{
     legacy_group_agent_assignment_set, member_episode_id, member_id,
 };
 use im_domain_core::media::{DriveReference, MediaResource, MediaSource};
+use im_domain_core::moderation::{
+    KeywordModerationProvider, MessageModerationProvider, ModerationAction, ModerationAuditRecord,
+    ModerationAuditSink, ModerationRequest,
+};
 use im_domain_core::message::{
     ContentPart, ConversationMessageLog, Message, MessageBody, MessageEdited, MessageLocatorIndex,
     MessagePinned, MessageReactionAdded, MessageReactionRemoved, MessageRecalled, MessageType,
@@ -346,6 +350,17 @@ pub struct RoomView {
     pub conversation_id: String,
     pub active_member_count: usize,
     pub max_members: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomDissolveResult {
+    pub room_id: String,
+    pub conversation_id: String,
+    pub accepted: bool,
+    pub status: String,
+    pub event_id: String,
+    pub archived_at: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1598,6 +1613,8 @@ pub struct MessageHistoryResult {
 
 pub type ListMembersResult = SdkWorkPageData<ConversationMember>;
 
+pub type ListRoomsResult = SdkWorkPageData<RoomView>;
+
 pub type ListPinnedMessagesResult = SdkWorkPageData<String>;
 
 pub type InboxListResult = SdkWorkPageData<String>;
@@ -2162,6 +2179,38 @@ fn validate_message_body_semantics(body: &MessageBody) -> Result<(), RuntimeErro
         }
     }
     Ok(())
+}
+
+fn moderation_content_from_body(body: &MessageBody) -> String {
+    let mut content = String::new();
+    if let Some(summary) = body.summary.as_deref() {
+        content.push_str(summary);
+        content.push('\n');
+    }
+    for part in &body.parts {
+        match part {
+            ContentPart::Text(part) => {
+                content.push_str(part.text.as_str());
+                content.push('\n');
+            }
+            ContentPart::Data(part) => {
+                content.push_str(part.schema_ref.as_str());
+                content.push(' ');
+                content.push_str(part.payload.as_str());
+                content.push('\n');
+            }
+            _ => {}
+        }
+        if content.len() >= 16 * 1024 {
+            let mut end = 16 * 1024;
+            while end > 0 && !content.is_char_boundary(end) {
+                end -= 1;
+            }
+            content.truncate(end);
+            break;
+        }
+    }
+    content
 }
 
 fn validate_message_body_contract(body: &MessageBody) -> Result<(), RuntimeError> {
@@ -2917,6 +2966,29 @@ pub struct ConversationRuntime<J> {
     /// 可选的 Welcome 去重状态存储。注入后 `ensure_user_welcome` 可用
     /// （服务端 `im_user_settings.welcome.sent` 标记 + 已有对话判定）。
     welcome_state_store: Option<Arc<dyn WelcomeStateStore>>,
+    message_moderation: Option<Arc<dyn MessageModerationProvider>>,
+    moderation_audit_sink: Option<Arc<dyn ModerationAuditSink>>,
+}
+
+struct RuntimeModerationAuditSink;
+
+impl ModerationAuditSink for RuntimeModerationAuditSink {
+    fn record(&self, record: &ModerationAuditRecord) -> Result<(), String> {
+        tracing::info!(
+            tenant_id = %record.tenant_id,
+            organization_id = %record.organization_id,
+            conversation_id = %record.conversation_id,
+            sender_kind = %record.sender_kind,
+            sender_id = %record.sender_id,
+            message_type = %record.message_type,
+            action = record.action.as_str(),
+            provider = %record.provider,
+            reason_code = record.reason_code.as_deref().unwrap_or(""),
+            content_sha256 = %record.content_sha256,
+            "im.message.moderation"
+        );
+        Ok(())
+    }
 }
 
 impl<J> ConversationRuntime<J>
@@ -2944,7 +3016,23 @@ where
             durable_conversation_event_writer: None,
             user_profile_resolver: None,
             welcome_state_store: None,
+            message_moderation: KeywordModerationProvider::from_env()
+                .map(|provider| Arc::new(provider) as Arc<dyn MessageModerationProvider>),
+            moderation_audit_sink: Some(Arc::new(RuntimeModerationAuditSink)),
         }
+    }
+
+    pub fn with_message_moderation(
+        mut self,
+        provider: Arc<dyn MessageModerationProvider>,
+    ) -> Self {
+        self.message_moderation = Some(provider);
+        self
+    }
+
+    pub fn with_moderation_audit_sink(mut self, sink: Arc<dyn ModerationAuditSink>) -> Self {
+        self.moderation_audit_sink = Some(sink);
+        self
     }
 
     /// 注入消息真值存储，启用 DB seq 分配 + 真值写入路径。
@@ -3964,7 +4052,7 @@ where
 
     fn post_message_with_policy(
         &self,
-        command: PostMessageCommand,
+        mut command: PostMessageCommand,
         policy: MessagePostPolicy,
         dispatch_completion: Option<AgentDispatchReplyCompletion>,
     ) -> Result<PostMessageResult, RuntimeError> {
@@ -3980,6 +4068,94 @@ where
             MESSAGE_CLIENT_MSG_ID_MAX_BYTES,
         )?;
         validate_message_body_contract(&command.body)?;
+        let mut moderation_attributes = BTreeMap::new();
+        if policy == MessagePostPolicy::GenericPost
+            && let Some(provider) = self.message_moderation.as_ref()
+        {
+            let content = moderation_content_from_body(&command.body);
+            let request = ModerationRequest {
+                tenant_id: command.tenant_id.clone(),
+                organization_id: command.organization_id.clone(),
+                conversation_id: command.conversation_id.clone(),
+                sender_kind: command.sender.kind.clone(),
+                sender_id: command.sender.id.clone(),
+                message_type: command.message_type.as_wire_value().to_owned(),
+                content,
+                client_message_id: command.client_msg_id.clone(),
+            };
+            let decision = provider.evaluate(&request).map_err(|error| {
+                RuntimeError::Contract(ContractError::Unavailable(format!(
+                    "message moderation provider is unavailable: {error}"
+                )))
+            })?;
+            let content_sha256 = sha256_hash(request.content.as_bytes());
+            let record = ModerationAuditRecord {
+                tenant_id: request.tenant_id.clone(),
+                organization_id: request.organization_id.clone(),
+                conversation_id: request.conversation_id.clone(),
+                sender_kind: request.sender_kind.clone(),
+                sender_id: request.sender_id.clone(),
+                client_message_id: request.client_message_id.clone(),
+                message_type: request.message_type.clone(),
+                action: decision.action,
+                categories: decision.categories.clone(),
+                provider: decision.provider.clone(),
+                provider_request_id: decision.provider_request_id.clone(),
+                score_millis: decision.score_millis,
+                reason_code: decision.reason_code.clone(),
+                content_sha256,
+                occurred_at: conversation_timestamp(),
+            };
+            if let Some(sink) = self.moderation_audit_sink.as_ref() {
+                sink.record(&record).map_err(|error| {
+                    RuntimeError::Contract(ContractError::Unavailable(format!(
+                        "message moderation audit sink is unavailable: {error}"
+                    )))
+                })?;
+            }
+            match decision.action {
+                ModerationAction::Block => {
+                    return Err(RuntimeError::PermissionDenied(format!(
+                        "message blocked by moderation: {}",
+                        decision
+                            .reason_code
+                            .as_deref()
+                            .unwrap_or("content_policy")
+                    )));
+                }
+                ModerationAction::Redact => {
+                    if let Some(sanitized) = decision.sanitized_content.as_ref() {
+                        command.body = MessageBody {
+                            summary: None,
+                            parts: vec![ContentPart::text(sanitized.clone())],
+                            render_hints: command.body.render_hints.clone(),
+                            reply_to: command.body.reply_to.clone(),
+                        };
+                    }
+                }
+                ModerationAction::Allow => {}
+            }
+            moderation_attributes.insert(
+                "moderation.provider".into(),
+                decision.provider.clone(),
+            );
+            moderation_attributes.insert(
+                "moderation.action".into(),
+                decision.action.as_str().into(),
+            );
+            if let Some(request_id) = decision.provider_request_id.as_ref() {
+                moderation_attributes.insert(
+                    "moderation.requestId".into(),
+                    request_id.clone(),
+                );
+            }
+            if !decision.categories.is_empty() {
+                moderation_attributes.insert(
+                    "moderation.categories".into(),
+                    decision.categories.join(","),
+                );
+            }
+        }
         match policy {
             MessagePostPolicy::AgentDispatchReply => {
                 self.ensure_conversation_loaded(
@@ -4275,7 +4451,7 @@ where
                             stream_session_id: None,
                             rtc_session_id: rtc_session_id_from_signal_message(&command),
                             body: command.body.clone(),
-                            attributes: BTreeMap::new(),
+                            attributes: moderation_attributes.clone(),
                             metadata: BTreeMap::new(),
                             occurred_at: message_timestamp.clone(),
                             committed_at: Some(message_timestamp),

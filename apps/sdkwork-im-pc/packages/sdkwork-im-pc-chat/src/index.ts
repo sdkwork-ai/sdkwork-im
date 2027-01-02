@@ -1,5 +1,11 @@
 export * from './pages/ChatLayout';
 export { ToastContainer, toast } from './components/Toast';
+export { GameChatRail } from './components/GameChatRail';
+export type {
+  GameChatRailProps,
+  GameEmote,
+  GameQuickPhrase,
+} from './components/GameChatRail';
 export { CallOverlay } from './components/CallOverlay';
 export type { CallType } from './components/CallOverlay';
 export { ForwardModal } from './components/ForwardModal';

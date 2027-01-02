@@ -260,3 +260,89 @@ fn test_game_room_message_rate_limit_rejects_burst_posts() {
         std::env::remove_var("SDKWORK_IM_GAME_ROOM_MESSAGE_RATE_LIMIT");
     }
 }
+#[test]
+fn test_game_room_moderation_blocks_content_and_records_audit_evidence() {
+    use im_domain_core::moderation::{
+        KeywordModerationProvider, ModerationAction, ModerationAuditRecord, ModerationAuditSink,
+    };
+    use std::sync::{Arc, Mutex};
+
+    struct RecordingSink {
+        records: Mutex<Vec<ModerationAuditRecord>>,
+    }
+
+    impl ModerationAuditSink for RecordingSink {
+        fn record(&self, record: &ModerationAuditRecord) -> Result<(), String> {
+            self.records
+                .lock()
+                .map_err(|_| "sink lock poisoned".to_owned())?
+                .push(record.clone());
+            Ok(())
+        }
+    }
+
+    let sink = Arc::new(RecordingSink {
+        records: Mutex::new(Vec::new()),
+    });
+    let runtime = ConversationRuntime::new(InMemoryJournal::default())
+        .with_message_moderation(Arc::new(KeywordModerationProvider::new(vec![
+            "forbidden-term".into(),
+        ])))
+        .with_moderation_audit_sink(sink.clone());
+    let created = runtime
+        .create_room_with_creator_kind(
+            CreateRoomCommand {
+                tenant_id: "100001".into(),
+                organization_id: "org_moderation".into(),
+                conversation_id: String::new(),
+                room_id: "room_game_moderation".into(),
+                room_kind: "game".into(),
+                creator_id: "1".into(),
+                max_members: None,
+            },
+            "user",
+        )
+        .expect("game room create");
+    let conversation_id = created.conversation_id;
+
+    let post = |client_msg_id: &str, text: &str| {
+        runtime.post_message(PostMessageCommand {
+            tenant_id: "100001".into(),
+            organization_id: "org_moderation".into(),
+            conversation_id: conversation_id.clone(),
+            sender: Sender {
+                id: "1".into(),
+                kind: "user".into(),
+                member_id: None,
+                device_id: None,
+                session_id: Some("s_moderation".into()),
+                metadata: Default::default(),
+            },
+            client_msg_id: Some(client_msg_id.into()),
+            message_type: MessageType::Standard,
+            body: MessageBody {
+                summary: Some(text.into()),
+                parts: vec![ContentPart::text(text)],
+                render_hints: Default::default(),
+                reply_to: None,
+            },
+        })
+    };
+
+    let blocked = post("moderation-1", "please send forbidden-term now")
+        .expect_err("blocked content must be rejected");
+    assert!(
+        format!("{blocked:?}").contains("blocked by moderation"),
+        "unexpected moderation error: {blocked:?}"
+    );
+    post("moderation-2", "gg wp team").expect("clean message posts");
+
+    let records = sink.records.lock().expect("records lock");
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0].action, ModerationAction::Block);
+    assert_eq!(records[0].reason_code.as_deref(), Some("blocked_term"));
+    assert_eq!(records[0].conversation_id, conversation_id);
+    assert_eq!(records[1].action, ModerationAction::Allow);
+    assert!(!records[0].content_sha256.is_empty());
+    assert_eq!(records[1].provider, "im.keyword_moderation.v1");
+}

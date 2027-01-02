@@ -7,6 +7,7 @@ export * from "./pages/ChatProfile";
 export * from "./pages/CreateGroupChat";
 export * from "./pages/GroupChatListPage";
 export * from "./components/Chat/CallControlButton";
+export * from "./components/Chat/GameChatRail";
 export * from "./services/ChatService";
 export * from "./services/chatConversationService";
 export * from "./services/chatRealtimeService";

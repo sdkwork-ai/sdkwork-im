@@ -56,10 +56,18 @@ pub const ROUTES: &[HttpRoute] = &[
         "chat",
         "conversations.systemChannels.create",
     ),
+    HttpRoute::api_key_or_dual_token(HttpMethod::Get, paths::ROOMS, "chat", "rooms.list"),
     HttpRoute::api_key_or_dual_token(HttpMethod::Post, paths::ROOMS, "chat", "rooms.create"),
     HttpRoute::api_key_or_dual_token(HttpMethod::Get, paths::ROOM, "chat", "rooms.retrieve"),
+    HttpRoute::api_key_or_dual_token(HttpMethod::Patch, paths::ROOM, "chat", "rooms.update"),
     HttpRoute::api_key_or_dual_token(HttpMethod::Post, paths::ROOM_ENTER, "chat", "rooms.enter"),
     HttpRoute::api_key_or_dual_token(HttpMethod::Post, paths::ROOM_LEAVE, "chat", "rooms.leave"),
+    HttpRoute::api_key_or_dual_token(
+        HttpMethod::Post,
+        paths::ROOM_DISSOLVE,
+        "chat",
+        "rooms.dissolve",
+    ),
     HttpRoute::api_key_or_dual_token(
         HttpMethod::Get,
         paths::ROOM_MESSAGES,

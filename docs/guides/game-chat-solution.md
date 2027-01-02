@@ -90,6 +90,11 @@ server-owned identifier.
    `messages.list` with `afterSeq`/`beforeSeq` for missed room history.
 7. **Leave** with `rooms.leave` when the match ends. Leaving keeps the durable
    conversation history subject to retention policy; it is not a delete.
+8. **Manage rooms**: owners list active rooms with `GET /im/v3/api/chat/rooms`
+   (cursor pagination), adjust capacity with `PATCH /im/v3/api/chat/rooms/{roomId}`
+   (`maxMembers`, never below the active member count), and dissolve a finished
+   room with `POST /im/v3/api/chat/rooms/{roomId}/dissolve`; dissolve archives
+   the bound conversation so the room disappears from the active room list.
 
 ## 3. Lobby, Guild, And World Channels
 
@@ -183,11 +188,18 @@ player IDs as metric labels.
   customer game service validates move legality, anti-cheat, match result, and
   economy. IM never executes game rules or accepts client-forged system notices
   as gameplay authority.
-- **Moderation extension**: content moderation providers are not embedded in IM;
-  the game service can subscribe/read room messages through owner SDKs, screen
-  text with its own moderation pipeline, recall/mute through the existing
-  message and member APIs, and retain evidence via audit logs. Do not store
-  moderation labels as a second message timeline.
+- **Moderation integration**: conversation sends run through the
+  `MessageModerationProvider` boundary (`im_domain_core::moderation`) before
+  message persistence. The built-in `KeywordModerationProvider` can be
+  configured with `SDKWORK_IM_MODERATION_BLOCKED_TERMS`; external moderation
+  adapters implement the same typed provider trait and return
+  allow/redact/block decisions with provider request ids and categories. Every
+  evaluation emits a `ModerationAuditRecord` through `ModerationAuditSink`
+  (structured `im.message.moderation` log by default) containing a content
+  SHA-256 hash instead of raw rejected text; blocked messages never reach the
+  timeline, and allowed messages carry moderation provider/action/category
+  attributes for downstream evidence. Do not store moderation labels as a
+  second message timeline.
 
 ## 6. Reliability And Recovery
 
@@ -198,6 +210,12 @@ player IDs as metric labels.
 - **Reconnect**: realtime scope sync plus `messages.list` supports bounded
   catch-up; data channels support `data.pull` with `afterSeq` and `data.ack`
   with trimmed-sequence reporting.
+- **Client game chat UI**: dedicated `GameChatRail` components are available in
+  PC (`@sdkwork/im-pc-chat`), H5 (`@sdkwork/im-h5-chat`), and Flutter
+  (`sdkwork_im_flutter_mobile_chat`) packages. They expose localized quick-chat
+  buttons and an emote rail with toolbar/button accessibility semantics; hosts
+  inject transport callbacks wired to the generated SDK room service, so the UI
+  never constructs HTTP clients or credentials.
 - **Bounded pulls**: stream `data.pull` windows are capped (192 KiB on
   WebSocket/TCP/QUIC, 48 KiB on UDP); oversized messages are fetched via the
   HTTP message-list path. Conversation history pages cap at the API limit and

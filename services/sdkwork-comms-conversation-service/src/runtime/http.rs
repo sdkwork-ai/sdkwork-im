@@ -801,6 +801,15 @@ struct CreateRoomRequest {
     max_members: Option<i32>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateRoomRequest {
+    #[serde(default)]
+    max_members: Option<i32>,
+}
+
+type ListRoomsResponse = ListRoomsResult;
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EnterRoomResponse {
@@ -1454,10 +1463,17 @@ pub fn build_public_app_with_principal_directory(
 
 pub fn build_domain_api_router(state: AppState) -> Router {
     Router::new()
-        .route("/im/v3/api/chat/rooms", post(create_room))
-        .route("/im/v3/api/chat/rooms/{room_id}", get(get_room))
+        .route("/im/v3/api/chat/rooms", get(list_rooms).post(create_room))
+        .route(
+            "/im/v3/api/chat/rooms/{room_id}",
+            get(get_room).patch(update_room),
+        )
         .route("/im/v3/api/chat/rooms/{room_id}/enter", post(enter_room))
         .route("/im/v3/api/chat/rooms/{room_id}/leave", post(leave_room))
+        .route(
+            "/im/v3/api/chat/rooms/{room_id}/dissolve",
+            post(dissolve_room),
+        )
         .route(
             "/im/v3/api/chat/rooms/{room_id}/messages",
             get(list_room_messages).post(post_room_message),
@@ -1756,6 +1772,68 @@ fn conversation_runtime_method_display(method: HttpMethod) -> &'static str {
         HttpMethod::Post => "Post",
         HttpMethod::Put => "Put",
     }
+}
+
+async fn list_rooms(
+    Extension(ctx): Extension<WebRequestContext>,
+    Extension(auth): Extension<AppContext>,
+    State(state): State<AppState>,
+    query: Result<Query<SdkWorkCursorListQuery>, QueryRejection>,
+) -> Response {
+    let result: ApiResult<ListRoomsResponse> = (|| {
+        let Query(query) = query.map_err(ApiError::from)?;
+        ensure_active_http_auth_principal(&state, &auth)?;
+        let page_size = match query.page_size {
+            Some(value) if (1..=200).contains(&value) => Some(value as usize),
+            Some(_) => {
+                return Err(ApiError::bad_request(
+                    "limit_invalid",
+                    "room list limit must be between 1 and 200",
+                )
+                .into());
+            }
+            None => None,
+        };
+        Ok(state.runtime.list_rooms_from_auth_context(
+            &auth,
+            page_size,
+            query.cursor.as_deref(),
+        )?)
+    })();
+    finish_api_json(&ctx, result)
+}
+
+async fn update_room(
+    Extension(ctx): Extension<WebRequestContext>,
+    Extension(auth): Extension<AppContext>,
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    AppJson(request): AppJson<UpdateRoomRequest>,
+) -> Response {
+    let result: ApiResult<RoomView> = (|| {
+        ensure_active_http_auth_principal(&state, &auth)?;
+        Ok(state.runtime.update_room_from_auth_context(
+            &auth,
+            room_id.as_str(),
+            request.max_members,
+        )?)
+    })();
+    resource_response(&ctx, result)
+}
+
+async fn dissolve_room(
+    Extension(ctx): Extension<WebRequestContext>,
+    Extension(auth): Extension<AppContext>,
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+) -> Response {
+    let result: ApiResult<RoomDissolveResult> = (|| {
+        ensure_active_http_auth_principal(&state, &auth)?;
+        Ok(state
+            .runtime
+            .dissolve_room_from_auth_context(&auth, room_id.as_str())?)
+    })();
+    resource_response(&ctx, result)
 }
 
 async fn create_room(

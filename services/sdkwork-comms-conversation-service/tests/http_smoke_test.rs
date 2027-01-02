@@ -3056,6 +3056,123 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
         item["body"]["parts"][0]["schemaRef"],
         "urn:sdkwork:sdkwork-im:message:custom:game.quick_chat"
     );
+
+    let list_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/im/v3/api/chat/rooms?page_size=10")
+                .with_dual_token_context("100001", "1", "user", None, ["*"])
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("room list should respond");
+    assert_eq!(list_response.status(), StatusCode::OK);
+    let list_body = list_response
+        .into_body()
+        .collect()
+        .await
+        .expect("body should collect")
+        .to_bytes();
+    let list: serde_json::Value =
+        serde_json::from_slice(&list_body).expect("room list should be json");
+    assert!(
+        list["data"]["items"]
+            .as_array()
+            .expect("room list items")
+            .iter()
+            .any(|room| room["roomId"] == "room_game_http")
+    );
+
+    let update_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri("/im/v3/api/chat/rooms/room_game_http")
+                .with_dual_token_context("100001", "1", "user", None, ["*"])
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"maxMembers":3}"#))
+                .unwrap(),
+        )
+        .await
+        .expect("room update should respond");
+    assert_eq!(update_response.status(), StatusCode::OK);
+    let update_body = update_response
+        .into_body()
+        .collect()
+        .await
+        .expect("body should collect")
+        .to_bytes();
+    let updated: serde_json::Value =
+        serde_json::from_slice(&update_body).expect("room update should be json");
+    assert_eq!(response_item(&updated)["maxMembers"], 3);
+
+    let third_player = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/im/v3/api/chat/rooms/room_game_http/enter")
+                .with_dual_token_context("100001", "3", "user", None, ["*"])
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("third player enter should respond after capacity update");
+    assert_eq!(third_player.status(), StatusCode::OK);
+
+    let dissolve_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/im/v3/api/chat/rooms/room_game_http/dissolve")
+                .with_dual_token_context("100001", "1", "user", None, ["*"])
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("room dissolve should respond");
+    assert_eq!(dissolve_response.status(), StatusCode::OK);
+    let dissolve_body = dissolve_response
+        .into_body()
+        .collect()
+        .await
+        .expect("body should collect")
+        .to_bytes();
+    let dissolved: serde_json::Value =
+        serde_json::from_slice(&dissolve_body).expect("room dissolve should be json");
+    assert_eq!(response_item(&dissolved)["accepted"], true);
+    assert_eq!(response_item(&dissolved)["status"], "dissolved");
+
+    let list_after_dissolve = app
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/im/v3/api/chat/rooms?page_size=10")
+                .with_dual_token_context("100001", "1", "user", None, ["*"])
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("room list after dissolve should respond");
+    assert_eq!(list_after_dissolve.status(), StatusCode::OK);
+    let list_after_body = list_after_dissolve
+        .into_body()
+        .collect()
+        .await
+        .expect("body should collect")
+        .to_bytes();
+    let list_after: serde_json::Value =
+        serde_json::from_slice(&list_after_body).expect("room list should be json");
+    assert!(!list_after["data"]["items"]
+        .as_array()
+        .expect("room list items")
+        .iter()
+        .any(|room| room["roomId"] == "room_game_http"));
 }
 
 #[tokio::test]

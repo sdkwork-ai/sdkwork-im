@@ -4,8 +4,10 @@ use im_domain_core::room::{
     is_room_business_type, room_kind_from_business_type,
 };
 
+use super::cursor_signing::{decode_opaque_offset_cursor, encode_opaque_offset_cursor};
 use super::support::resolve_room_create_conversation_id;
 use super::*;
+use sdkwork_utils_rust::cursor_list_page_data;
 
 fn room_create_request_key(
     tenant_id: &str,
@@ -309,6 +311,161 @@ where
             event_id,
             request_key,
         ))
+    }
+
+    pub fn list_rooms_from_auth_context(
+        &self,
+        auth: &AppContext,
+        page_size: Option<usize>,
+        cursor: Option<&str>,
+    ) -> Result<ListRoomsResult, RuntimeError> {
+        let limit = page_size.unwrap_or(20);
+        if limit == 0 || limit > 200 {
+            return Err(RuntimeError::InvalidInput(
+                "room list limit must be between 1 and 200".into(),
+            ));
+        }
+        let offset = match cursor {
+            Some(raw) => decode_opaque_offset_cursor(raw).ok_or_else(|| {
+                RuntimeError::InvalidInput("room list cursor is invalid".into())
+            })?,
+            None => 0,
+        };
+        let organization_id = organization_id_from_auth_context(auth);
+        let state = read_runtime_state(&self.state, "conversation-runtime.state.room.list");
+        let mut rooms = Vec::new();
+        for (scope_key, conversation) in state.conversations.iter() {
+            let Some((tenant_id, scope_organization_id, conversation_id)) =
+                decode_conversation_scope_key(scope_key.as_str())
+            else {
+                continue;
+            };
+            if tenant_id != auth.tenant_id || scope_organization_id != organization_id {
+                continue;
+            }
+            if conversation.aggregate.is_archived() {
+                continue;
+            }
+            let Some(binding) = conversation.aggregate.business_binding() else {
+                continue;
+            };
+            let Some(room_kind) =
+                room_kind_from_business_type(binding.business_type.as_str())
+            else {
+                continue;
+            };
+            rooms.push(RoomView {
+                room_id: binding.business_id.clone(),
+                room_kind: room_kind.as_wire_value().into(),
+                conversation_id,
+                active_member_count: conversation.roster.active_principal_count(),
+                max_members: room_max_members(conversation, room_kind),
+            });
+        }
+        rooms.sort_by(|left, right| {
+            left.room_id
+                .cmp(&right.room_id)
+                .then_with(|| left.conversation_id.cmp(&right.conversation_id))
+        });
+        let window: Vec<RoomView> = rooms.into_iter().skip(offset).take(limit + 1).collect();
+        let has_more = window.len() > limit;
+        let items: Vec<RoomView> = window.into_iter().take(limit).collect();
+        let next_offset = has_more.then(|| offset.saturating_add(items.len()));
+        Ok(cursor_list_page_data(
+            items,
+            limit,
+            next_offset.map(encode_opaque_offset_cursor),
+            has_more,
+        ))
+    }
+
+    pub fn update_room_from_auth_context(
+        &self,
+        auth: &AppContext,
+        room_id: &str,
+        max_members: Option<i32>,
+    ) -> Result<RoomView, RuntimeError> {
+        let conversation_id = self.resolve_room_conversation_id_from_auth_context(auth, room_id)?;
+        let organization_id = organization_id_from_auth_context(auth);
+        let scope_key = conversation_scope_key(
+            auth.tenant_id.as_str(),
+            organization_id.as_str(),
+            conversation_id.as_str(),
+        );
+        let (room_kind, active_count, current_policy) = {
+            let state = read_runtime_state(&self.state, "conversation-runtime.state.room.update");
+            let conversation = state
+                .conversations
+                .get(scope_key.as_str())
+                .ok_or_else(|| RuntimeError::ConversationNotFound(conversation_id.clone()))?;
+            let binding = conversation.aggregate.business_binding().ok_or_else(|| {
+                RuntimeError::ConversationBindingNotFound(format!(
+                    "conversation {conversation_id} has no room binding"
+                ))
+            })?;
+            let room_kind =
+                room_kind_from_business_type(binding.business_type.as_str()).ok_or_else(|| {
+                    RuntimeError::InvalidInput(format!(
+                        "conversation {conversation_id} is not bound to a room"
+                    ))
+                })?;
+            (
+                room_kind,
+                conversation.roster.active_principal_count(),
+                conversation.aggregate.policy().cloned().unwrap_or_default(),
+            )
+        };
+        let mut updated_policy = current_policy;
+        if let Some(value) = max_members {
+            let upper = i32::try_from(room_kind.default_max_members()).unwrap_or(i32::MAX);
+            if !(2..=upper).contains(&value) {
+                return Err(RuntimeError::InvalidInput(format!(
+                    "room maxMembers must be between 2 and {upper} for {} rooms; got {value}",
+                    room_kind.as_wire_value()
+                )));
+            }
+            if active_count > usize::try_from(value).unwrap_or(usize::MAX) {
+                return Err(RuntimeError::Conflict(format!(
+                    "room capacity {value} is below active member count {active_count}"
+                )));
+            }
+            updated_policy.max_members = Some(value);
+        }
+        updated_policy
+            .normalize()
+            .map_err(RuntimeError::InvalidInput)?;
+        self.apply_conversation_policy_from_auth_context(
+            auth,
+            conversation_id,
+            updated_policy,
+        )?;
+        self.room_view_from_auth_context(auth, room_id.to_owned())
+    }
+
+    pub fn dissolve_room_from_auth_context(
+        &self,
+        auth: &AppContext,
+        room_id: &str,
+    ) -> Result<RoomDissolveResult, RuntimeError> {
+        let conversation_id = self.resolve_room_conversation_id_from_auth_context(auth, room_id)?;
+        let idempotency_key = format!(
+            "room-dissolve:{}:{}",
+            auth.tenant_id.as_str(),
+            room_id
+        );
+        let archived = self.archive_group_conversation_from_auth_context(
+            auth,
+            conversation_id.clone(),
+            idempotency_key,
+        )?;
+        Ok(RoomDissolveResult {
+            room_id: room_id.to_owned(),
+            conversation_id,
+            accepted: true,
+            status: "dissolved".into(),
+            event_id: archived.event_id,
+            archived_at: archived.archived_at,
+        })
     }
 
     pub fn enter_room_from_auth_context(

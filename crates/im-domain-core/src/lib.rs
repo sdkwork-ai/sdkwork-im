@@ -10,6 +10,7 @@ pub mod lifecycle;
 pub mod logging;
 pub mod media;
 pub mod message;
+pub mod moderation;
 pub mod network_optimization;
 pub mod notification;
 pub mod presence;

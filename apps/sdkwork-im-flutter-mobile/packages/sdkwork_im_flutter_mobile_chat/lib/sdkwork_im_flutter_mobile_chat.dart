@@ -26,3 +26,4 @@ export 'src/services/chat_message_history_utils.dart';
 export 'src/services/group_service.dart';
 export 'src/services/offline_send_queue.dart';
 export 'src/services/settings_preferences.dart';
+export 'src/widgets/game_chat_rail.dart';
