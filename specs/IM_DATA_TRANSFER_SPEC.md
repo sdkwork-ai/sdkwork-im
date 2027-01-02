@@ -99,7 +99,13 @@ Business schemas:
 | Server -> client | `error` | `cc.data.error.v1` | `error` |
 
 - Stream links (WebSocket, TCP, QUIC) reuse the authenticated CCP session and push
-  `data.frame` frames to subscribed links.
+  `data.frame` frames to subscribed links. When a message payload exceeds 128 KiB,
+  stream pushes use `data.fragment` frames (128 KiB raw chunks) so they stay below
+  WebSocket frame/message and TCP/QUIC framing limits; clients reassemble them with
+  the same checksum-validated fragment flow as UDP.
+- The HTTP publish route uses a route-scoped body limit derived from the runtime's
+  maximum payload cap (`base64(maxPayloadCap) + 64 KiB`), so configured bulk payloads
+  up to 4 MiB are accepted even though other routes retain the gateway-wide body limit.
 - UDP uses the existing `ccp/udp/1` CCP envelope. After full IAM dual-token
   verification in `auth_bind`, the server returns `udp_session_token` and
   `udp_session_ttl_secs` in `auth_ok`; subsequent UDP data datagrams include

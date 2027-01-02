@@ -19,8 +19,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use crate::ApiError;
 use crate::client_route_registration::ClientRouteRegistration;
 use crate::data_transfer_protocol::{
-    data_caller_from_auth, data_error_payload, data_frame_payload, data_frame_schema,
-    execute_stream_data_command,
+    data_caller_from_auth, data_error_payload, data_stream_events, execute_stream_data_command,
 };
 use crate::link_business_contract::{
     LinkClientBusinessFrame, validate_link_client_business_envelope,
@@ -317,17 +316,37 @@ where
                 let Some(delivery) = delivery else {
                     break;
                 };
-                let bytes = ccp
-                    .encode_business(
-                        &route,
-                        "evt",
-                        data_frame_schema(),
-                        data_frame_payload(&delivery),
-                    )
-                    .map_err(|error| format!("data frame encode failed: {error}"))?;
-                write_framed_bytes(&mut writer, bytes.as_slice())
-                    .await
-                    .map_err(|error| format!("data frame write failed: {error}"))?;
+                let mut send_failed = false;
+                for (schema, payload) in data_stream_events(&delivery) {
+                    let bytes = match ccp.encode_business(&route, "evt", schema, payload) {
+                        Ok(bytes) => bytes,
+                        Err(error) => {
+                            send_failed = true;
+                            tracing::debug!(
+                                tenant_id = %tenant_id,
+                                principal_id = %principal_id,
+                                device_id = %device_id,
+                                %error,
+                                "data stream frame encode failed, closing link"
+                            );
+                            break;
+                        }
+                    };
+                    if let Err(error) = write_framed_bytes(&mut writer, bytes.as_slice()).await {
+                        send_failed = true;
+                        tracing::debug!(
+                            tenant_id = %tenant_id,
+                            principal_id = %principal_id,
+                            device_id = %device_id,
+                            %error,
+                            "data stream frame write failed, closing link"
+                        );
+                        break;
+                    }
+                }
+                if send_failed {
+                    break;
+                }
             }
             route_epoch_changed = route_epoch_receiver.changed() => {
                 if route_epoch_changed.is_err() {

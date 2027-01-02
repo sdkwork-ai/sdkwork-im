@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::extract::Extension;
+use axum::extract::{DefaultBodyLimit, Extension};
 use axum::http::HeaderMap;
 use axum::{
     Router,
@@ -175,7 +175,18 @@ pub fn build_realtime_websocket_router(state: AppState) -> Router {
         .with_state(state)
 }
 
+fn data_publish_http_body_limit(state: &AppState) -> usize {
+    const DATA_HTTP_BODY_OVERHEAD_BYTES: usize = 64 * 1024;
+    let max_payload = state.data_transfer.config().max_payload_bytes_cap;
+    // JSON/base64 encoding expands payload bytes by 4/3.
+    max_payload
+        .div_ceil(3)
+        .saturating_mul(4)
+        .saturating_add(DATA_HTTP_BODY_OVERHEAD_BYTES)
+}
+
 pub fn build_domain_http_api_router(state: AppState) -> Router {
+    let data_publish_body_limit = data_publish_http_body_limit(&state);
     Router::new()
         .route(
             "/im/v3/api/presence/heartbeat",
@@ -220,7 +231,8 @@ pub fn build_domain_http_api_router(state: AppState) -> Router {
         .route(
             "/im/v3/api/data/channels/{channelId}/messages",
             get(data_transfer_http::list_data_messages)
-                .post(data_transfer_http::publish_data_message),
+                .post(data_transfer_http::publish_data_message)
+                .layer(DefaultBodyLimit::max(data_publish_body_limit)),
         )
         .route(
             "/im/v3/api/data/channels/{channelId}/ack",

@@ -568,3 +568,54 @@ async fn data_channel_http_rejects_invalid_requests_and_unauthorized_access() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn data_channel_http_publish_accepts_bulk_payload_above_default_body_limit() {
+    let _env = test_env::dev_test_environment();
+    let app = session_gateway::build_app();
+    let (status, created) = send(
+        &app,
+        request(
+            "POST",
+            "/im/v3/api/data/channels",
+            "1",
+            "d_one",
+            Some(json!({
+                "name": "bulk-transfer",
+                "mode": "group",
+                "deliveryClass": "bulk",
+                "protocol": "tcp"
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "create bulk channel: {created}");
+    let channel_id = created["data"]["item"]["channelId"]
+        .as_str()
+        .expect("channel id")
+        .to_owned();
+
+    let payload = vec![0x5au8; 4 * 1024 * 1024];
+    let (status, published) = send(
+        &app,
+        request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/messages"),
+            "1",
+            "d_one",
+            Some(json!({
+                "clientMessageId": "bulk-4mib",
+                "deliveryClass": "bulk",
+                "protocol": "tcp",
+                "payload": sdkwork_utils_rust::base64_encode(payload.as_slice())
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "bulk publish: {published}");
+    assert_eq!(published["data"]["item"]["message"]["payloadBytes"], "4194304");
+    assert_eq!(
+        published["data"]["item"]["message"]["payload"],
+        sdkwork_utils_rust::base64_encode(payload.as_slice())
+    );
+}

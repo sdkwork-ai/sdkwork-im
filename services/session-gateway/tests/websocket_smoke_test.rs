@@ -2258,3 +2258,149 @@ async fn test_realtime_websocket_rejects_legacy_json_upgrade_by_default() {
     handle.abort();
     let _ = handle.await;
 }
+
+#[tokio::test]
+async fn test_realtime_websocket_large_data_push_is_fragmented() {
+    let _env = test_env::dev_test_environment();
+    let app = build_permissive_realtime_app();
+    let http_data_request = |method: &str, uri: &str, user: &str, body: Option<serde_json::Value>| {
+        let builder = Request::builder()
+            .method(method)
+            .uri(uri)
+            .with_dual_token_tenant("100001")
+            .with_dual_token_user(user)
+            .with_dual_token_actor_kind("user")
+            .with_dual_token_session(format!("s_{user}"))
+            .with_dual_token_device(format!("d_{user}"));
+        match body {
+            Some(body) => builder
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .expect("data request"),
+            None => builder.body(Body::empty()).expect("data request"),
+        }
+    };
+    let create_response = app
+        .clone()
+        .oneshot(http_data_request(
+            "POST",
+            "/im/v3/api/data/channels",
+            "1",
+            Some(json!({
+                "name": "ws-fragment",
+                "mode": "group",
+                "deliveryClass": "standard",
+                "allowedProtocols": ["websocket", "tcp"]
+            })),
+        ))
+        .await
+        .expect("create response");
+    assert_eq!(create_response.status(), StatusCode::CREATED);
+    let create_bytes = create_response
+        .into_body()
+        .collect()
+        .await
+        .expect("create body")
+        .to_bytes();
+    let create_json: serde_json::Value =
+        serde_json::from_slice(&create_bytes).expect("create json");
+    let channel_id = create_json["data"]["item"]["channelId"]
+        .as_str()
+        .expect("channel id")
+        .to_owned();
+    let add_member_response = app
+        .clone()
+        .oneshot(http_data_request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/members"),
+            "1",
+            Some(json!({ "principalId": "2", "role": "member" })),
+        ))
+        .await
+        .expect("member response");
+    assert_eq!(add_member_response.status(), StatusCode::CREATED);
+
+    let http_app = app.clone();
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener should bind");
+    let address = listener
+        .local_addr()
+        .expect("listener should expose local address");
+    let handle = tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("server should run");
+    });
+    let address = format!("127.0.0.1:{}", address.port());
+    let mut socket = connect_ccp_realtime_socket(&address).await;
+    let _connected = complete_ccp_realtime_handshake(&mut socket).await;
+
+    send_ccp_business_command(
+        &mut socket,
+        "cc.data.subscribe.v1",
+        json!({
+            "type": "data.subscribe",
+            "channelIds": [channel_id]
+        }),
+    )
+    .await;
+    let subscribed = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(subscribed["type"], "data.subscribed");
+
+    let payload = (0..300 * 1024)
+        .map(|index| (index % 251) as u8)
+        .collect::<Vec<u8>>();
+    let publish_response = http_app
+        .clone()
+        .oneshot(http_data_request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/messages"),
+            "2",
+            Some(json!({
+                "clientMessageId": "ws-large-1",
+                "deliveryClass": "standard",
+                "protocol": "websocket",
+                "payload": sdkwork_utils_rust::base64_encode(payload.as_slice())
+            })),
+        ))
+        .await
+        .expect("large publish response");
+    assert_eq!(publish_response.status(), StatusCode::CREATED);
+
+    let mut assembled = Vec::with_capacity(payload.len());
+    let mut fragment_count = 0usize;
+    let mut expected_index = 0usize;
+    let mut message_id: Option<String> = None;
+    loop {
+        let envelope = decode_ccp_envelope(next_message(&mut socket).await);
+        assert_eq!(envelope.schema, "cc.data.fragment.v1");
+        let body = envelope_payload_json(&envelope);
+        assert_eq!(body["type"], "data.fragment");
+        assert_eq!(body["clientMessageId"], "ws-large-1");
+        assert_eq!(body["totalBytes"], (payload.len() as u64).to_string());
+        assert_eq!(body["checksum"], sdkwork_im_data_transfer::fragment::payload_checksum(payload.as_slice()).to_string());
+        let count = body["fragmentCount"].as_u64().expect("fragment count") as usize;
+        let index = body["fragmentIndex"].as_u64().expect("fragment index") as usize;
+        if message_id.is_none() {
+            message_id = Some(body["messageId"].as_str().expect("message id").to_owned());
+            fragment_count = count;
+            assert_eq!(fragment_count, 3);
+        } else {
+            assert_eq!(message_id.as_deref(), body["messageId"].as_str());
+            assert_eq!(count, fragment_count);
+        }
+        assert_eq!(index, expected_index);
+        expected_index += 1;
+        let chunk = sdkwork_utils_rust::base64_decode(
+            body["payload"].as_str().expect("fragment payload"),
+        )
+        .expect("fragment base64");
+        assembled.extend_from_slice(chunk.as_slice());
+        if expected_index == fragment_count {
+            break;
+        }
+    }
+    assert_eq!(assembled, payload);
+
+    handle.abort();
+    let _ = handle.await;
+}

@@ -4,12 +4,12 @@ use im_app_context::AppContext;
 use sdkwork_im_data_transfer::error::DataTransferError;
 use sdkwork_im_data_transfer::model::DataCaller;
 use sdkwork_im_data_transfer::wire::{
-    CCP_DATA_ACKED_SCHEMA, CCP_DATA_ACK_SCHEMA, CCP_DATA_ERROR_SCHEMA,
+    CCP_DATA_ACKED_SCHEMA, CCP_DATA_ACK_SCHEMA, CCP_DATA_ERROR_SCHEMA, CCP_DATA_FRAGMENT_SCHEMA,
     CCP_DATA_PUBLISHED_SCHEMA, CCP_DATA_PUBLISH_SCHEMA, CCP_DATA_PULL_SCHEMA,
     CCP_DATA_SUBSCRIBED_SCHEMA, CCP_DATA_SUBSCRIBE_SCHEMA, CCP_DATA_WINDOW_SCHEMA,
     DataAckPayload, DataAckedPayload, DataErrorPayload, DataFramePayload, DataPullPayload,
     DataPublishPayload, DataPublishedPayload, DataSubscribePayload, DataSubscribedPayload,
-    DataWindowPayload,
+    DataWindowPayload, build_fragment_view,
 };
 use sdkwork_im_data_transfer::{DataLinkRegistration, DataTransferRuntime};
 use serde_json::Value;
@@ -169,6 +169,8 @@ fn execute_command_inner(
     }
 }
 
+pub(crate) const STREAM_DATA_FRAGMENT_PAYLOAD_BYTES: usize = 128 * 1024;
+
 pub(crate) fn data_frame_payload(delivery: &sdkwork_im_data_transfer::DataDelivery) -> Value {
     match serde_json::to_value(DataFramePayload::new(delivery)) {
         Ok(value) => value,
@@ -178,6 +180,43 @@ pub(crate) fn data_frame_payload(delivery: &sdkwork_im_data_transfer::DataDelive
             "message": error.to_string()
         }),
     }
+}
+
+/// Builds one or more CCP event payloads for pushing a data delivery over a
+/// stream transport (WebSocket/TCP/QUIC). Payloads larger than the stream
+/// fragment threshold use `data.fragment` frames so neither the server frame
+/// codec nor client WebSocket message limits are exceeded.
+pub(crate) fn data_stream_events(
+    delivery: &sdkwork_im_data_transfer::DataDelivery,
+) -> Vec<(&'static str, Value)> {
+    let message = delivery.message.as_ref();
+    if message.payload.len() <= STREAM_DATA_FRAGMENT_PAYLOAD_BYTES {
+        return vec![(data_frame_schema(), data_frame_payload(delivery))];
+    }
+    let chunk_size = STREAM_DATA_FRAGMENT_PAYLOAD_BYTES;
+    let fragment_count = message.payload.len().div_ceil(chunk_size);
+    message
+        .payload
+        .chunks(chunk_size)
+        .enumerate()
+        .map(|(index, chunk)| {
+            let fragment = build_fragment_view(
+                message,
+                delivery.channel_mode,
+                index,
+                fragment_count,
+                chunk,
+            );
+            let value = serde_json::to_value(fragment).unwrap_or_else(|error| {
+                serde_json::json!({
+                    "type": "error",
+                    "code": "data_serialize_failed",
+                    "message": error.to_string()
+                })
+            });
+            (CCP_DATA_FRAGMENT_SCHEMA, value)
+        })
+        .collect()
 }
 
 pub(crate) fn data_error_payload(error: &DataTransferError) -> Value {

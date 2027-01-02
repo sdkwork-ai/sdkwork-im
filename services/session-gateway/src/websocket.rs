@@ -33,8 +33,7 @@ use crate::{
     RealtimeSubscriptionItemInput,
     client_route_registration::ClientRouteRegistration,
     data_transfer_protocol::{
-        data_caller_from_auth, data_frame_payload, data_frame_schema,
-        execute_stream_data_command,
+        data_caller_from_auth, data_stream_events, execute_stream_data_command,
     },
     link_business_contract::{LinkClientBusinessFrame, validate_link_client_business_envelope},
     realtime::RealtimeWindowCheckpoint,
@@ -771,19 +770,25 @@ pub async fn serve_realtime_websocket<R: RealtimeRouteOwner>(
                 let Some(delivery) = delivery else {
                     break;
                 };
-                let payload = data_frame_payload(&delivery);
-                if send_business_payload(
-                    &mut socket,
-                    wire_mode,
-                    &ccp_runtime,
-                    &route,
-                    "evt",
-                    data_frame_schema(),
-                    payload,
-                )
-                .await
-                .is_err()
-                {
+                let mut send_failed = false;
+                for (schema, payload) in data_stream_events(&delivery) {
+                    if send_business_payload(
+                        &mut socket,
+                        wire_mode,
+                        &ccp_runtime,
+                        &route,
+                        "evt",
+                        schema,
+                        payload,
+                    )
+                    .await
+                    .is_err()
+                    {
+                        send_failed = true;
+                        break;
+                    }
+                }
+                if send_failed {
                     break;
                 }
             }

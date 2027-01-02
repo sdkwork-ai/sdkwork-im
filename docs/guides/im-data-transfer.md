@@ -110,7 +110,10 @@ live.data.ack(channel.channelId, '1');
 
 UDP sessions automatically receive a short-lived `udp_session_token` from the CCP
 `auth_ok` frame; the composed SDK includes it on subsequent UDP data commands and
-reassembles `data.fragment` frames.
+reassembles `data.fragment` frames. Server pushes larger than 128 KiB are fragmented
+over WebSocket/TCP/QUIC as well, so a single large bulk message never breaks a
+subscribed stream link. For very large uploads prefer the HTTP `publishBytes` path
+(the HTTP publish route accepts up to the configured bulk payload cap).
 
 ## Error Codes
 
