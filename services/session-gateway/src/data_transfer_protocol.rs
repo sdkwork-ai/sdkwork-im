@@ -107,11 +107,12 @@ fn execute_command_inner(
                         "invalid data.publish payload: {error}"
                     ))
                 })?;
+            let channel_id = payload.channel_id.clone();
             let mut request = payload.into_domain()?;
             if request.exclude_device_id.is_none() {
                 request.exclude_device_id = Some(device_id.to_owned());
             }
-            let outcome = data_transfer.publish(caller, request.channel_id.as_str(), request)?;
+            let outcome = data_transfer.publish(caller, channel_id.as_str(), request)?;
             let payload = DataPublishedPayload::new(
                 &outcome.message,
                 outcome.duplicate,

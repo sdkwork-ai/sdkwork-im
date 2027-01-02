@@ -91,13 +91,13 @@ pub const ROUTES: &[HttpRoute] = &[
         HttpMethod::Post,
         paths::DATA_CHANNEL_MEMBERS,
         "data",
-        "data.channels.members.add",
+        "data.channels.members.create",
     ),
     HttpRoute::api_key_or_dual_token(
         HttpMethod::Delete,
         paths::DATA_CHANNEL_MEMBER,
         "data",
-        "data.channels.members.remove",
+        "data.channels.members.delete",
     ),
     HttpRoute::api_key_or_dual_token(
         HttpMethod::Get,
@@ -109,7 +109,7 @@ pub const ROUTES: &[HttpRoute] = &[
         HttpMethod::Post,
         paths::DATA_CHANNEL_MESSAGES,
         "data",
-        "data.channels.messages.publish",
+        "data.channels.messages.create",
     ),
     HttpRoute::api_key_or_dual_token(
         HttpMethod::Post,

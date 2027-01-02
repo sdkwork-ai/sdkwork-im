@@ -653,6 +653,7 @@ impl LinkTransportRuntime {
         );
         let peers_registry = self.udp_data_peers.clone();
         let device_id_owned = device_id.to_owned();
+        let task_token = token.clone();
         tokio::spawn(async move {
             run_udp_data_peer_task(
                 socket,
@@ -661,7 +662,7 @@ impl LinkTransportRuntime {
                 expires_at,
                 data_transfer,
                 peers_registry,
-                token,
+                task_token,
                 route,
                 device_id_owned,
             )
