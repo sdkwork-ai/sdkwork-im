@@ -4,6 +4,7 @@
   "packagePath": "apps/sdkwork-im-h5/packages/sdkwork-im-h5-demo",
   "applicationKey": "sdkwork-im-h5",
   "architecture": "h5",
+  "appType": "APP_REACT",
   "runtimeTarget": "browser",
   "packageName": "@sdkwork/im-h5-demo",
   "routeNamespace": "app.demo.im-h5",

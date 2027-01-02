@@ -4,6 +4,7 @@
   "packagePath": "apps/sdkwork-im-pc/packages/sdkwork-im-pc-demo",
   "applicationKey": "sdkwork-im-pc",
   "architecture": "pc",
+  "appType": "APP_REACT",
   "runtimeTarget": "browser",
   "packageName": "@sdkwork/im-pc-demo",
   "routeNamespace": "app.demo.im-pc",

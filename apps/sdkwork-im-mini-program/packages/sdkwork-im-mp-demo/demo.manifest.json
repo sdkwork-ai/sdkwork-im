@@ -4,6 +4,7 @@
   "packagePath": "apps/sdkwork-im-mini-program/packages/sdkwork-im-mp-demo",
   "applicationKey": "sdkwork-im-mini-program",
   "architecture": "mini-program",
+  "appType": "APP_UNIAPP",
   "runtimeTarget": "mini-program",
   "packageName": "@sdkwork/im-mp-demo",
   "routeNamespace": "app.demo.im-mp",

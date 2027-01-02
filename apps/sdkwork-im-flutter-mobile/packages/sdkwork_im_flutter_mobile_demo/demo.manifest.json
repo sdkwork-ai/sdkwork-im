@@ -4,6 +4,7 @@
   "packagePath": "apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_demo",
   "applicationKey": "sdkwork-im-flutter-mobile",
   "architecture": "flutter-mobile",
+  "appType": "APP_FLUTTER",
   "runtimeTarget": "flutter-mobile",
   "packageName": "sdkwork_im_flutter_mobile_demo",
   "routeNamespace": "app.demo.im-flutter",

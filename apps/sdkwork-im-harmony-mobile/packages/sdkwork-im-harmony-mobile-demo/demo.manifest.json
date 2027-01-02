@@ -4,6 +4,7 @@
   "packagePath": "apps/sdkwork-im-harmony-mobile/packages/sdkwork-im-harmony-mobile-demo",
   "applicationKey": "sdkwork-im-harmony-mobile",
   "architecture": "harmony-mobile",
+  "appType": "APP_HARMONY",
   "runtimeTarget": "harmony-native",
   "packageName": "@sdkwork/sdkwork-im-harmony-mobile-demo",
   "routeNamespace": "app.demo.im-harmony",

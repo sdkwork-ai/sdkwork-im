@@ -37,6 +37,11 @@ describe('IM application demo packages', () => {
         assert.equal(manifest.schemaVersion, 1);
         assert.equal(manifest.kind, 'sdkwork.app.demo');
         assert.ok(ARCHITECTURES.has(manifest.architecture));
+        const appManifestPath = path.join(appRoot, 'agent.app.config.json');
+        if (fs.existsSync(appManifestPath)) {
+          const appManifest = JSON.parse(fs.readFileSync(appManifestPath, 'utf8'));
+          assert.equal(manifest.appType, appManifest.app?.appType, `${manifestPath} appType must equal agent.app.config.json app.appType`);
+        }
         assert.ok(manifest.routeNamespace.startsWith('app.demo.'));
         assert.ok(Array.isArray(manifest.features) && manifest.features.length >= 8);
         assert.ok(!(manifest.enabledByDefaultIn ?? []).includes('production'));
