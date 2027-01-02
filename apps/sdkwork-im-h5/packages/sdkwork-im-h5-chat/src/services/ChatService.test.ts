@@ -949,3 +949,74 @@ test("leaves a group conversation through the members endpoint", async () => {
 
   assert.equal(leftConversationId, "conversation-1");
 });
+
+test("maps game quick-chat DataPart to a text message with parsed descriptor", async () => {
+  const service = createChatService(() => createSdk({
+    conversations: {
+      listMessages: async () => ({
+        items: [
+          messageEntry({
+            messageId: "game-quick-1",
+            messageType: "standard",
+            sender: { id: "player-1", kind: "user" },
+            summary: "Quick chat: attack_mid",
+            body: {
+              parts: [{
+                kind: "data",
+                schemaRef: "urn:sdkwork:sdkwork-im:message:custom:game.quick_chat",
+                encoding: "application/json",
+                payload: "{\"phraseId\":\"attack_mid\",\"locale\":\"en-US\"}",
+              }],
+            },
+          }),
+        ],
+        pageInfo: { mode: "cursor", hasMore: false },
+        highWatermark: "1",
+      }),
+    },
+  }));
+
+  const [message] = await service.getMessages("conversation-1");
+
+  assert.equal(message?.type, "text");
+  assert.equal(message?.content, "Quick chat: attack_mid");
+  assert.deepEqual(message?.metadata?.gameMessage, {
+    kind: "quick_chat",
+    phraseId: "attack_mid",
+    locale: "en-US",
+  });
+});
+
+test("maps game system notice DataPart to a system message with parsed descriptor", async () => {
+  const service = createChatService(() => createSdk({
+    conversations: {
+      listMessages: async () => ({
+        items: [
+          messageEntry({
+            messageId: "game-notice-1",
+            messageType: "system",
+            sender: { id: "system", kind: "system" },
+            summary: "Notice: Match starting",
+            body: {
+              parts: [{
+                kind: "data",
+                schemaRef: "urn:sdkwork:sdkwork-im:message:custom:game.system_notice",
+                encoding: "application/json",
+                payload: "{\"noticeId\":\"match_start\",\"text\":\"Match starting\"}",
+              }],
+            },
+          }),
+        ],
+        pageInfo: { mode: "cursor", hasMore: false },
+        highWatermark: "1",
+      }),
+    },
+  }));
+
+  const [message] = await service.getMessages("conversation-1");
+
+  assert.equal(message?.type, "system");
+  assert.equal(message?.content, "Notice: Match starting");
+  assert.equal(message?.metadata?.gameMessage?.kind, "system_notice");
+  assert.equal(message?.metadata?.gameMessage?.noticeId, "match_start");
+});
