@@ -11,6 +11,9 @@ export default defineConfig({
   workers: 1,
   reporter: process.env.CI ? 'line' : 'list',
   timeout: 60_000,
+  expect: {
+    timeout: 15_000,
+  },
   use: {
     baseURL,
     trace: 'on-first-retry',

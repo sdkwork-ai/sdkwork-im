@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect as baseExpect, test } from '@playwright/test';
+
+const expect = baseExpect.configure({ timeout: 30_000 });
 
 const componentBaseUrl = process.env.PLAYWRIGHT_COMPONENT_BASE_URL
   ?? process.env.PLAYWRIGHT_BASE_URL

@@ -482,6 +482,14 @@ export default defineConfig(({mode}) => {
       host: process.env.SDKWORK_IM_PC_DEV_HOST?.trim() || '0.0.0.0',
       port: resolveDevServerPort(),
       strictPort: true,
+      // Pre-transform the browser e2e harness entrypoints with the dev server
+      // so cold module graphs are warm before Playwright navigates.
+      warmup: {
+        clientFiles: [
+          './e2e/fixtures/workspace-harness.tsx',
+          './e2e/fixtures/conversation-list-harness.tsx',
+        ],
+      },
       // Sibling workspace sources (sdkwork-community, sdkwork-agents, ...)
       // are aliased into the module graph; allow the workspace collection root
       // so Vite's fs.allow does not 403 those /@fs requests in dev.
