@@ -140,8 +140,12 @@ fmt.Println(result)
 ### chat
 
 ```go
-// Ensure the current user received the system-agent Welcome message
-result, err := client.Chat.MeWelcomeEnsure()
+// List active rooms for the caller tenant and organization
+params := map[string]interface{}{
+    "cursor": "cursor",
+    "page_size": 2,
+}
+result, err := client.Chat.RoomsList(params)
 if err != nil {
     panic(err)
 }

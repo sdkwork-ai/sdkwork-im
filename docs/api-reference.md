@@ -14,17 +14,17 @@ the contract authority; SDK-family OpenAPI under `sdks/` is a deterministic mate
 
 | Surface | Prefix | Operations | Authored authority | SDK authority | SDK family |
 | --- | --- | ---: | --- | --- | --- |
-| Open API | `/im/v3/api` | 182 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
+| Open API | `/im/v3/api` | 185 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
 | App API | `/app/v3/api` | 24 | `apis/app-api/communication/sdkwork-im-app-api.openapi.yaml` | `sdks/sdkwork-im-app-sdk/openapi/sdkwork-im-app-api.openapi.yaml` | `sdkwork-im-app-sdk` |
 | Backend API | `/backend/v3/api` | 72 | `apis/backend-api/communication/sdkwork-im-backend-api.openapi.yaml` | `sdks/sdkwork-im-backend-sdk/openapi/sdkwork-im-backend-api.openapi.yaml` | `sdkwork-im-backend-sdk` |
-| **Total** | - | **278** | - | - | - |
+| **Total** | - | **281** | - | - | - |
 
 ## Operation Inventory
 
 Each row is extracted from the authored OpenAPI `paths` object. Method, path, and `operationId`
 are public contract identifiers and must change at the OpenAPI source before this file is regenerated.
 
-### Open API (182)
+### Open API (185)
 
 | Method | Path | operationId |
 | --- | --- | --- |
@@ -88,8 +88,11 @@ are public contract identifiers and must change at the OpenAPI source before thi
 | `GET` | `/im/v3/api/chat/messages/favorites` | `messages.favorites.list` |
 | `DELETE` | `/im/v3/api/chat/messages/favorites/{favoriteId}` | `messages.favorites.delete` |
 | `GET` | `/im/v3/api/chat/messages/search` | `messages.search.list` |
+| `GET` | `/im/v3/api/chat/rooms` | `rooms.list` |
 | `POST` | `/im/v3/api/chat/rooms` | `rooms.create` |
 | `GET` | `/im/v3/api/chat/rooms/{roomId}` | `rooms.retrieve` |
+| `PATCH` | `/im/v3/api/chat/rooms/{roomId}` | `rooms.update` |
+| `POST` | `/im/v3/api/chat/rooms/{roomId}/dissolve` | `rooms.dissolve` |
 | `POST` | `/im/v3/api/chat/rooms/{roomId}/enter` | `rooms.enter` |
 | `POST` | `/im/v3/api/chat/rooms/{roomId}/leave` | `rooms.leave` |
 | `GET` | `/im/v3/api/chat/rooms/{roomId}/messages` | `rooms.messages.list` |

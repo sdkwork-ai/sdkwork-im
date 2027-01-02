@@ -551,6 +551,20 @@ func (a *ChatApi) MessagesUnpin(messageId string) (sdktypes.MessagesUnpinRespons
     return decodeResult[sdktypes.MessagesUnpinResponse](raw)
 }
 
+// List active rooms for the caller tenant and organization
+func (a *ChatApi) RoomsList(cursor *string, pageSize *int) (sdktypes.RoomsListResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Get(AppendQueryString(ImApiPath("/chat/rooms"), query), nil, nil)
+    if err != nil {
+        var zero sdktypes.RoomsListResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.RoomsListResponse](raw)
+}
+
 // Create a live, chat, or game room bound to a group conversation
 func (a *ChatApi) RoomsCreate(body sdktypes.CreateRoomRequest) (sdktypes.RoomsCreateResponse201, error) {
     raw, err := a.client.Post(ImApiPath("/chat/rooms"), body, nil, nil, "application/json")
@@ -571,6 +585,16 @@ func (a *ChatApi) RoomsRetrieve(roomId string) (sdktypes.RoomsRetrieveResponse, 
     return decodeResult[sdktypes.RoomsRetrieveResponse](raw)
 }
 
+// Update mutable room capacity policy for an owner or administrator
+func (a *ChatApi) RoomsUpdate(roomId string, body sdktypes.UpdateRoomRequest) (sdktypes.RoomsUpdateResponse, error) {
+    raw, err := a.client.Patch(ImApiPath(fmt.Sprintf("/chat/rooms/%s", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), body, nil, nil, "application/json")
+    if err != nil {
+        var zero sdktypes.RoomsUpdateResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.RoomsUpdateResponse](raw)
+}
+
 // Enter a room as the authenticated principal
 func (a *ChatApi) RoomsEnter(roomId string) (sdktypes.RoomsEnterResponse, error) {
     raw, err := a.client.Post(ImApiPath(fmt.Sprintf("/chat/rooms/%s/enter", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), nil, nil, nil, "")
@@ -589,6 +613,16 @@ func (a *ChatApi) RoomsLeave(roomId string) (sdktypes.RoomsLeaveResponse, error)
         return zero, err
     }
     return decodeResult[sdktypes.RoomsLeaveResponse](raw)
+}
+
+// Dissolve a room as its owner and archive the bound conversation
+func (a *ChatApi) RoomsDissolve(roomId string) (sdktypes.RoomsDissolveResponse, error) {
+    raw, err := a.client.Post(ImApiPath(fmt.Sprintf("/chat/rooms/%s/dissolve", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), nil, nil, nil, "")
+    if err != nil {
+        var zero sdktypes.RoomsDissolveResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.RoomsDissolveResponse](raw)
 }
 
 // List room message history

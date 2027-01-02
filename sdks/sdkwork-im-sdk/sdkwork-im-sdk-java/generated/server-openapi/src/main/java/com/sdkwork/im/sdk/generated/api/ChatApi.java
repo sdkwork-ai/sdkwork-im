@@ -347,6 +347,16 @@ public class ChatApi {
         return client.convertValue(raw, new TypeReference<MessagesUnpinResponse>() {});
     }
 
+    /** List active rooms for the caller tenant and organization */
+    public RoomsListResponse roomsList(String cursor, Integer pageSize) throws Exception {
+        String query = buildQueryString(List.of(
+            new QueryParameterSpec("cursor", cursor, "form", true, false, null),
+            new QueryParameterSpec("page_size", pageSize, "form", true, false, null)
+        ));
+        Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/chat/rooms"), query));
+        return client.convertValue(raw, new TypeReference<RoomsListResponse>() {});
+    }
+
     /** Create a live, chat, or game room bound to a group conversation */
     public RoomsCreateResponse201 roomsCreate(CreateRoomRequest body) throws Exception {
         Object raw = client.post(ApiPaths.imPath("/chat/rooms"), body, null, null, "application/json");
@@ -359,6 +369,12 @@ public class ChatApi {
         return client.convertValue(raw, new TypeReference<RoomsRetrieveResponse>() {});
     }
 
+    /** Update mutable room capacity policy for an owner or administrator */
+    public RoomsUpdateResponse roomsUpdate(String roomId, UpdateRoomRequest body) throws Exception {
+        Object raw = client.patch(ApiPaths.imPath("/chat/rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + ""), body, null, null, "application/json");
+        return client.convertValue(raw, new TypeReference<RoomsUpdateResponse>() {});
+    }
+
     /** Enter a room as the authenticated principal */
     public RoomsEnterResponse roomsEnter(String roomId) throws Exception {
         Object raw = client.post(ApiPaths.imPath("/chat/rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + "/enter"), null);
@@ -369,6 +385,12 @@ public class ChatApi {
     public RoomsLeaveResponse roomsLeave(String roomId) throws Exception {
         Object raw = client.post(ApiPaths.imPath("/chat/rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + "/leave"), null);
         return client.convertValue(raw, new TypeReference<RoomsLeaveResponse>() {});
+    }
+
+    /** Dissolve a room as its owner and archive the bound conversation */
+    public RoomsDissolveResponse roomsDissolve(String roomId) throws Exception {
+        Object raw = client.post(ApiPaths.imPath("/chat/rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + "/dissolve"), null);
+        return client.convertValue(raw, new TypeReference<RoomsDissolveResponse>() {});
     }
 
     /** List room message history */

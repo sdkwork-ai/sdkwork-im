@@ -121,8 +121,12 @@ print(result)
 ### chat
 
 ```swift
-// Ensure the current user received the system-agent Welcome message
-let result = try await client.chat.meWelcomeEnsure()
+// List active rooms for the caller tenant and organization
+let params: [String: Any] = [
+    "cursor": "cursor",
+    "page_size": 2
+]
+let result = try await client.chat.roomsList(params: params)
 print(result)
 ```
 

@@ -340,6 +340,16 @@ class ChatApi(private val client: HttpClient) {
         return client.convertValue(raw, object : TypeReference<MessagesUnpinResponse>() {})
     }
 
+    /** List active rooms for the caller tenant and organization */
+    suspend fun roomsList(cursor: String? = null, pageSize: Int? = null): RoomsListResponse? {
+        val query = buildQueryString(listOf(
+            QueryParameterSpec("cursor", cursor, "form", true, false, null),
+            QueryParameterSpec("page_size", pageSize, "form", true, false, null)
+        ))
+        val raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/chat/rooms"), query))
+        return client.convertValue(raw, object : TypeReference<RoomsListResponse>() {})
+    }
+
     /** Create a live, chat, or game room bound to a group conversation */
     suspend fun roomsCreate(body: CreateRoomRequest): RoomsCreateResponse201? {
         val raw = client.post(ApiPaths.imPath("/chat/rooms"), body, null, null, "application/json")
@@ -352,6 +362,12 @@ class ChatApi(private val client: HttpClient) {
         return client.convertValue(raw, object : TypeReference<RoomsRetrieveResponse>() {})
     }
 
+    /** Update mutable room capacity policy for an owner or administrator */
+    suspend fun roomsUpdate(roomId: String, body: UpdateRoomRequest): RoomsUpdateResponse? {
+        val raw = client.patch(ApiPaths.imPath("/chat/rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}"), body, null, null, "application/json")
+        return client.convertValue(raw, object : TypeReference<RoomsUpdateResponse>() {})
+    }
+
     /** Enter a room as the authenticated principal */
     suspend fun roomsEnter(roomId: String): RoomsEnterResponse? {
         val raw = client.post(ApiPaths.imPath("/chat/rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}/enter"), null)
@@ -362,6 +378,12 @@ class ChatApi(private val client: HttpClient) {
     suspend fun roomsLeave(roomId: String): RoomsLeaveResponse? {
         val raw = client.post(ApiPaths.imPath("/chat/rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}/leave"), null)
         return client.convertValue(raw, object : TypeReference<RoomsLeaveResponse>() {})
+    }
+
+    /** Dissolve a room as its owner and archive the bound conversation */
+    suspend fun roomsDissolve(roomId: String): RoomsDissolveResponse? {
+        val raw = client.post(ApiPaths.imPath("/chat/rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}/dissolve"), null)
+        return client.convertValue(raw, object : TypeReference<RoomsDissolveResponse>() {})
     }
 
     /** List room message history */

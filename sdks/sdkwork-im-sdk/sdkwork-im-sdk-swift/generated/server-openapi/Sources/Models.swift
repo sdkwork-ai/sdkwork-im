@@ -1706,6 +1706,34 @@ public struct CreateConversationResult: Codable {
     }
 }
 
+public struct UpdateRoomRequest: Codable {
+    public let maxMembers: Int?
+
+
+    public init(maxMembers: Int? = nil) {
+        self.maxMembers = maxMembers
+    }
+}
+
+public struct RoomDissolveResult: Codable {
+    public let roomId: String?
+    public let conversationId: String?
+    public let accepted: Bool?
+    public let status: String?
+    public let eventId: String?
+    public let archivedAt: String?
+
+
+    public init(roomId: String? = nil, conversationId: String? = nil, accepted: Bool? = nil, status: String? = nil, eventId: String? = nil, archivedAt: String? = nil) {
+        self.roomId = roomId
+        self.conversationId = conversationId
+        self.accepted = accepted
+        self.status = status
+        self.eventId = eventId
+        self.archivedAt = archivedAt
+    }
+}
+
 public struct CreateRoomRequest: Codable {
     public let conversationId: String?
     public let roomId: String?
@@ -4173,6 +4201,19 @@ public struct MessagesUnpinResponse: Codable {
     }
 }
 
+public struct RoomsListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
 public struct RoomsCreateResponse201: Codable {
     public let code: Int?
     public let data: Any?
@@ -4199,6 +4240,19 @@ public struct RoomsRetrieveResponse: Codable {
     }
 }
 
+public struct RoomsUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
 public struct RoomsEnterResponse: Codable {
     public let code: Int?
     public let data: Any?
@@ -4213,6 +4267,19 @@ public struct RoomsEnterResponse: Codable {
 }
 
 public struct RoomsLeaveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct RoomsDissolveResponse: Codable {
     public let code: Int?
     public let data: Any?
     public let traceId: String?

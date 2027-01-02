@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::api::paths::im_path;
 use crate::api::paths::append_query_string;
 use crate::http::{SdkworkError, SdkworkHttpClient};
-use crate::models::{AckResponse, AddConversationMemberRequest, BindDirectChatRequest, ChangeConversationMemberRoleRequest, ConversationAgentAssignments, ConversationBindingView, ConversationMember, ConversationPreferencesView, ConversationProfileView, ConversationSummaryView, CreateAgentDialogRequest, CreateAgentHandoffRequest, CreateConversationRequest, CreateConversationResult, CreateRoomRequest, CreateSystemChannelRequest, CreateThreadConversationRequest, EditMessageRequest, EnterRoomResponse, FavoriteMessageRequest, MessageFavoriteView, MessageInteractionSummaryView, MessageMutationResult, MessagePinMutationResult, MessageReactionMutationResult, MessageReactionRequest, PostMessageRequest, PostMessageResult, ReadCursorView, RecallMessageRequest, RemoveConversationMemberRequest, RoomView, SharedChannelLinkSyncRequest, SharedChannelLinkSyncResponse, SignalTypingResult, TransferConversationOwnerRequest, UpdateConversationAgentsRequest, UpdateConversationPreferencesRequest, UpdateConversationProfileRequest, UpdateReadCursorRequest, WelcomeEnsureView};
+use crate::models::{AckResponse, AddConversationMemberRequest, BindDirectChatRequest, ChangeConversationMemberRoleRequest, ConversationAgentAssignments, ConversationBindingView, ConversationMember, ConversationPreferencesView, ConversationProfileView, ConversationSummaryView, CreateAgentDialogRequest, CreateAgentHandoffRequest, CreateConversationRequest, CreateConversationResult, CreateRoomRequest, CreateSystemChannelRequest, CreateThreadConversationRequest, EditMessageRequest, EnterRoomResponse, FavoriteMessageRequest, MessageFavoriteView, MessageInteractionSummaryView, MessageMutationResult, MessagePinMutationResult, MessageReactionMutationResult, MessageReactionRequest, PostMessageRequest, PostMessageResult, ReadCursorView, RecallMessageRequest, RemoveConversationMemberRequest, RoomDissolveResult, RoomView, SharedChannelLinkSyncRequest, SharedChannelLinkSyncResponse, SignalTypingResult, TransferConversationOwnerRequest, UpdateConversationAgentsRequest, UpdateConversationPreferencesRequest, UpdateConversationProfileRequest, UpdateReadCursorRequest, UpdateRoomRequest, WelcomeEnsureView};
 
 #[derive(Clone)]
 pub struct ChatApi {
@@ -349,6 +349,16 @@ impl ChatApi {
         self.client.post(&path, Option::<&serde_json::Value>::None, None, None, None).await
     }
 
+    /// List active rooms for the caller tenant and organization
+    pub async fn rooms_list(&self, cursor: Option<&str>, page_size: Option<i64>) -> Result<serde_json::Value, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+        ]);
+        let path = append_query_string(im_path(&"/chat/rooms".to_string()), &query);
+        self.client.get(&path, None, None).await
+    }
+
     /// Create a live, chat, or game room bound to a group conversation
     pub async fn rooms_create(&self, body: &CreateRoomRequest) -> Result<CreateConversationResult, SdkworkError> {
         let path = im_path(&"/chat/rooms".to_string());
@@ -361,6 +371,12 @@ impl ChatApi {
         self.client.get(&path, None, None).await
     }
 
+    /// Update mutable room capacity policy for an owner or administrator
+    pub async fn rooms_update(&self, room_id: &str, body: &UpdateRoomRequest) -> Result<RoomView, SdkworkError> {
+        let path = im_path(&format!("/chat/rooms/{}", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
+        self.client.patch(&path, Some(body), None, None, Some("application/json")).await
+    }
+
     /// Enter a room as the authenticated principal
     pub async fn rooms_enter(&self, room_id: &str) -> Result<EnterRoomResponse, SdkworkError> {
         let path = im_path(&format!("/chat/rooms/{}/enter", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
@@ -370,6 +386,12 @@ impl ChatApi {
     /// Leave a room as the authenticated principal
     pub async fn rooms_leave(&self, room_id: &str) -> Result<EnterRoomResponse, SdkworkError> {
         let path = im_path(&format!("/chat/rooms/{}/leave", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
+        self.client.post(&path, Option::<&serde_json::Value>::None, None, None, None).await
+    }
+
+    /// Dissolve a room as its owner and archive the bound conversation
+    pub async fn rooms_dissolve(&self, room_id: &str) -> Result<RoomDissolveResult, SdkworkError> {
+        let path = im_path(&format!("/chat/rooms/{}/dissolve", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
         self.client.post(&path, Option::<&serde_json::Value>::None, None, None, None).await
     }
 

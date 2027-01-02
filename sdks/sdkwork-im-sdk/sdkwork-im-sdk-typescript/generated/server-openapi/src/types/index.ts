@@ -100,6 +100,8 @@ export type { CreateSystemChannelRequest } from './create-system-channel-request
 export type { CreateThreadConversationRequest } from './create-thread-conversation-request';
 export type { BindDirectChatRequest } from './bind-direct-chat-request';
 export type { CreateConversationResult } from './create-conversation-result';
+export type { UpdateRoomRequest } from './update-room-request';
+export type { RoomDissolveResult } from './room-dissolve-result';
 export type { CreateRoomRequest } from './create-room-request';
 export type { RoomView } from './room-view';
 export type { EnterRoomResponse } from './enter-room-response';
@@ -275,10 +277,13 @@ export type { MessagesReactionsCreateResponse201 } from './messages-reactions-cr
 export type { MessagesReactionsRemoveResponse } from './messages-reactions-remove-response';
 export type { MessagesPinResponse } from './messages-pin-response';
 export type { MessagesUnpinResponse } from './messages-unpin-response';
+export type { RoomsListResponse } from './rooms-list-response';
 export type { RoomsCreateResponse201 } from './rooms-create-response201';
 export type { RoomsRetrieveResponse } from './rooms-retrieve-response';
+export type { RoomsUpdateResponse } from './rooms-update-response';
 export type { RoomsEnterResponse } from './rooms-enter-response';
 export type { RoomsLeaveResponse } from './rooms-leave-response';
+export type { RoomsDissolveResponse } from './rooms-dissolve-response';
 export type { RoomsMessagesCreateResponse201 } from './rooms-messages-create-response201';
 export type { SpacesCreateResponse201 } from './spaces-create-response201';
 export type { SpacesListResponse } from './spaces-list-response';

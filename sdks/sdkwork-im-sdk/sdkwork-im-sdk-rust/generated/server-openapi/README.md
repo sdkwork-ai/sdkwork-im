@@ -116,8 +116,12 @@ println!("{result:?}");
 ### chat
 
 ```rust
-// Ensure the current user received the system-agent Welcome message
-let result = client.chat().me_welcome_ensure().await?;
+use std::collections::HashMap;
+// List active rooms for the caller tenant and organization
+let mut query = HashMap::new();
+query.insert("cursor".to_string(), serde_json::json!("cursor"));
+query.insert("page_size".to_string(), serde_json::json!(2));
+let result = client.chat().rooms_list(Some(&query)).await?;
 println!("{result:?}");
 ```
 
