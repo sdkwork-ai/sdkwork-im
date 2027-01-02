@@ -202,6 +202,10 @@ Notes for TypeScript:
 - Server pushes above 128 KiB arrive as `data.fragment` frames and are reassembled by
   the SDK before `onFrame` fires.
 - Use `decodeDataPayload` to convert base64 message payloads back to `Uint8Array`.
+- Live `data.pull` is bounded by a ~192 KiB stream window budget. If a page
+  contains a single message too large for a stream frame, the live command returns
+  `data_payload_too_large`; fall back to `client.data.listMessages(channelId, ...)`
+  over HTTP for that page, and keep the connection open.
 - `ImSdkClient` also works without live transport; `client.data` is sufficient for
   server-side or background integration.
 - For browser WebSocket auth, default IAM mode sends credentials in the first
@@ -685,6 +689,10 @@ Use a `broadcast` channel with `deliveryClass: "realtime"`:
 | `data_capacity_exceeded` | 503 | Backoff; tenant/node/member limit reached |
 | `data_fragment_invalid` | 400 | Restart the chunked upload with a new `uploadId` |
 | `data_internal_error` | 500 | Bounded exponential backoff with jitter; surface trace id |
+
+If a UDP data command returns `data_request_invalid` after a network change, re-run
+the CCP `auth_bind` handshake to refresh the address-bound UDP session token before
+retrying data commands.
 
 Rules:
 

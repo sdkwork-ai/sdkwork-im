@@ -676,6 +676,7 @@ impl LinkTransportRuntime {
         envelope: &CcpEnvelope,
         payload_value: &Value,
         frame_type: &str,
+        peer_addr: SocketAddr,
     ) -> Vec<u8> {
         let validation = validate_link_client_business_envelope(
             envelope,
@@ -731,6 +732,12 @@ impl LinkTransportRuntime {
                 "udp data session token is invalid or expired".into(),
             ));
         };
+        let bound_peer_addr = peer.peer_addr.lock().ok().map(|addr| *addr);
+        if bound_peer_addr != Some(peer_addr) {
+            return encode_udp_data_error(&DataTransferError::InvalidRequest(
+                "udp data source address does not match session token".into(),
+            ));
+        }
         if let Ok(mut expires_at) = peer.expires_at.lock() {
             *expires_at =
                 Instant::now() + Duration::from_secs(u64::from(resolve_udp_data_session_ttl()));
@@ -783,7 +790,12 @@ impl LinkTransportRuntime {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_owned();
-            let response_bytes = self.handle_udp_data_command(&envelope, &payload_value, frame_type.as_str());
+            let response_bytes = self.handle_udp_data_command(
+                &envelope,
+                &payload_value,
+                frame_type.as_str(),
+                peer_addr,
+            );
             socket
                 .send_to(response_bytes.as_slice(), peer_addr)
                 .await
@@ -1909,6 +1921,30 @@ mod tests {
         let client_two = UdpSocket::bind("127.0.0.1:0").await.expect("client two");
         let token_one = udp_authenticate(&client_one, address, "1", "d_udp1").await;
         let token_two = udp_authenticate(&client_two, address, "2", "d_udp2").await;
+
+        // A session token is bound to the source address that authenticated it.
+        let spoof_client = UdpSocket::bind("127.0.0.1:0").await.expect("spoof socket");
+        let spoof_publish = encode_udp_business_datagram(
+            "cc.data.publish.v1",
+            "cmd",
+            serde_json::json!({
+                "type": "data.publish",
+                "channelId": channel.channel_id,
+                "clientMessageId": "udp-spoof-1",
+                "protocol": "udp",
+                "payload": sdkwork_utils_rust::base64_encode(b"spoof"),
+                "dataSessionToken": token_one
+            }),
+        );
+        spoof_client
+            .send_to(spoof_publish.as_slice(), address)
+            .await
+            .expect("spoof publish send");
+        let spoof_response = recv_udp_envelope(&spoof_client).await;
+        assert_eq!(spoof_response.schema, "cc.data.error.v1");
+        let spoof_payload: Value =
+            serde_json::from_str(spoof_response.payload.as_str()).expect("spoof error json");
+        assert_eq!(spoof_payload["code"], "data_request_invalid");
 
         for (client, token) in [(&client_one, &token_one), (&client_two, &token_two)] {
             let subscribe = encode_udp_business_datagram(

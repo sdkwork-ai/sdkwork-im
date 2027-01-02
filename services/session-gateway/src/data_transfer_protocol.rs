@@ -18,6 +18,10 @@ use sdkwork_im_data_transfer::wire::{
 use sdkwork_im_data_transfer::{DataLinkRegistration, DataTransferRuntime};
 use serde_json::Value;
 
+/// Upper bound for one `data.window` CCP payload so a stream pull never exceeds
+/// WebSocket/TCP/QUIC frame limits. Larger messages must be pulled over HTTP.
+pub(crate) const STREAM_PULL_WINDOW_BYTE_BUDGET: usize = 192 * 1024;
+
 pub(crate) fn data_caller_from_auth(auth: &AppContext, device_id: Option<&str>) -> DataCaller {
     let mut caller = DataCaller::new(
         auth.tenant_id.clone(),
@@ -232,11 +236,12 @@ fn execute_command_inner(
                         "invalid data.pull payload: {error}"
                     ))
                 })?;
-            let outcome = data_transfer.pull_messages(
+            let outcome = data_transfer.pull_messages_with_budget(
                 caller,
                 payload.channel_id.as_str(),
                 payload.after_seq,
                 payload.limit.map(|value| value as usize),
+                Some(STREAM_PULL_WINDOW_BYTE_BUDGET),
             )?;
             let payload = DataWindowPayload::new(outcome);
             let value = serde_json::to_value(payload).map_err(|error| {

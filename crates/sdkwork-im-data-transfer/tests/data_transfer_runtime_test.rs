@@ -1597,3 +1597,49 @@ fn link_publish_chunk_assembly_enforces_checksum_and_metadata() {
         Some(b"xyz".to_vec())
     );
 }
+
+#[test]
+fn pull_window_budget_truncates_and_rejects_oversized_single_message() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let channel_id = group_channel(&runtime, &owner);
+    for index in 0..4u8 {
+        runtime
+            .publish(
+                &owner,
+                channel_id.as_str(),
+                PublishRequest {
+                    client_message_id: Some(format!("budget-{index}")),
+                    payload: vec![index; 40],
+                    ..base_publish()
+                },
+            )
+            .expect("publish");
+    }
+    let first = runtime
+        .pull_messages_with_budget(&owner, channel_id.as_str(), Some(0), Some(10), Some(2_500))
+        .expect("budgeted first page");
+    assert_eq!(first.items.len(), 2);
+    assert_eq!(first.next_after_seq, 2);
+    assert!(first.has_more);
+    let second = runtime
+        .pull_messages_with_budget(
+            &owner,
+            channel_id.as_str(),
+            Some(first.next_after_seq),
+            Some(10),
+            Some(2_500),
+        )
+        .expect("budgeted second page");
+    assert_eq!(second.items.len(), 2);
+    assert_eq!(second.next_after_seq, 4);
+    assert!(!second.has_more);
+
+    let error = runtime
+        .pull_messages_with_budget(&owner, channel_id.as_str(), Some(0), Some(10), Some(500))
+        .expect_err("single message above budget must fail");
+    assert!(matches!(error, DataTransferError::PayloadTooLarge { .. }));
+    assert!(runtime
+        .pull_messages_with_budget(&owner, channel_id.as_str(), Some(0), Some(10), Some(0))
+        .is_err());
+}

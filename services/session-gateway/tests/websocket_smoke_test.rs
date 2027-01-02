@@ -2519,3 +2519,175 @@ async fn test_realtime_websocket_chunked_data_publish() {
     handle.abort();
     let _ = handle.await;
 }
+
+#[tokio::test]
+async fn test_realtime_websocket_stream_pull_respects_frame_budget() {
+    let _env = test_env::dev_test_environment();
+    let app = build_permissive_realtime_app();
+    let http_data_request = |method: &str, uri: &str, user: &str, body: Option<serde_json::Value>| {
+        let builder = Request::builder()
+            .method(method)
+            .uri(uri)
+            .with_dual_token_tenant("100001")
+            .with_dual_token_user(user)
+            .with_dual_token_actor_kind("user")
+            .with_dual_token_session(format!("s_{user}"))
+            .with_dual_token_device(format!("d_{user}"));
+        match body {
+            Some(body) => builder
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .expect("data request"),
+            None => builder.body(Body::empty()).expect("data request"),
+        }
+    };
+    let create_response = app
+        .clone()
+        .oneshot(http_data_request(
+            "POST",
+            "/im/v3/api/data/channels",
+            "1",
+            Some(json!({
+                "name": "ws-pull-budget",
+                "mode": "group",
+                "deliveryClass": "standard",
+                "allowedProtocols": ["websocket", "tcp"]
+            })),
+        ))
+        .await
+        .expect("create response");
+    assert_eq!(create_response.status(), StatusCode::CREATED);
+    let create_bytes = create_response
+        .into_body()
+        .collect()
+        .await
+        .expect("create body")
+        .to_bytes();
+    let create_json: serde_json::Value =
+        serde_json::from_slice(&create_bytes).expect("create json");
+    let channel_id = create_json["data"]["item"]["channelId"]
+        .as_str()
+        .expect("channel id")
+        .to_owned();
+
+    for sequence in 0..2u32 {
+        let payload = vec![b'a'; 100 * 1024];
+        let response = app
+            .clone()
+            .oneshot(http_data_request(
+                "POST",
+                &format!("/im/v3/api/data/channels/{channel_id}/messages"),
+                "1",
+                Some(json!({
+                    "clientMessageId": format!("pull-budget-{sequence}"),
+                    "deliveryClass": "standard",
+                    "protocol": "websocket",
+                    "payload": sdkwork_utils_rust::base64_encode(payload.as_slice())
+                })),
+            ))
+            .await
+            .expect("publish response");
+        assert_eq!(response.status(), StatusCode::CREATED);
+    }
+
+    let http_app = app.clone();
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener should bind");
+    let address = listener
+        .local_addr()
+        .expect("listener should expose local address");
+    let handle = tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("server should run");
+    });
+    let address = format!("127.0.0.1:{}", address.port());
+    let mut socket = connect_ccp_realtime_socket(&address).await;
+    let _connected = complete_ccp_realtime_handshake(&mut socket).await;
+
+    send_ccp_business_command(
+        &mut socket,
+        "cc.data.pull.v1",
+        json!({
+            "type": "data.pull",
+            "channelId": channel_id,
+            "afterSeq": "0",
+            "limit": 10
+        }),
+    )
+    .await;
+    let first = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(first["type"], "data.window");
+    assert_eq!(first["items"].as_array().expect("items").len(), 1);
+    assert_eq!(first["items"][0]["seq"], "1");
+    assert_eq!(first["nextAfterSeq"], "1");
+    assert_eq!(first["hasMore"], true);
+
+    send_ccp_business_command(
+        &mut socket,
+        "cc.data.pull.v1",
+        json!({
+            "type": "data.pull",
+            "channelId": channel_id,
+            "afterSeq": "1",
+            "limit": 10
+        }),
+    )
+    .await;
+    let second = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(second["type"], "data.window");
+    assert_eq!(second["items"].as_array().expect("items").len(), 1);
+    assert_eq!(second["items"][0]["seq"], "2");
+    assert_eq!(second["hasMore"], false);
+
+    let large_payload = vec![b'b'; 200 * 1024];
+    let large_response = http_app
+        .clone()
+        .oneshot(http_data_request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/messages"),
+            "1",
+            Some(json!({
+                "clientMessageId": "pull-budget-large",
+                "deliveryClass": "standard",
+                "protocol": "websocket",
+                "payload": sdkwork_utils_rust::base64_encode(large_payload.as_slice())
+            })),
+        ))
+        .await
+        .expect("large publish response");
+    assert_eq!(large_response.status(), StatusCode::CREATED);
+
+    send_ccp_business_command(
+        &mut socket,
+        "cc.data.pull.v1",
+        json!({
+            "type": "data.pull",
+            "channelId": channel_id,
+            "afterSeq": "2",
+            "limit": 10
+        }),
+    )
+    .await;
+    let error = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(error["type"], "error");
+    assert_eq!(error["code"], "data_payload_too_large");
+
+    // The connection remains usable and directs the caller back to HTTP pull.
+    send_ccp_business_frame(
+        &mut socket,
+        "cc.data.ack.v1",
+        "ack",
+        json!({
+            "type": "data.ack",
+            "channelId": channel_id,
+            "ackedSeq": "2"
+        }),
+    )
+    .await;
+    let acked = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(acked["type"], "data.acked");
+    assert_eq!(acked["ackedSeq"], "2");
+
+    handle.abort();
+    let _ = handle.await;
+}

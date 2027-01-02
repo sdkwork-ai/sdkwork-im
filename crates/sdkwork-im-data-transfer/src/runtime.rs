@@ -1441,6 +1441,23 @@ impl DataTransferRuntime {
         after_seq: Option<u64>,
         limit: Option<usize>,
     ) -> DataTransferResult<PullOutcome> {
+        self.pull_messages_with_budget(caller, channel_id, after_seq, limit, None)
+    }
+
+    /// Pulls retained messages with an optional upper bound on the estimated
+    /// JSON/base64 wire size of the returned window. When the next message would
+    /// overflow the budget, the page ends early with `has_more = true`. If a
+    /// single message alone exceeds the budget on an empty page, the call fails
+    /// with `PayloadTooLarge` so bounded stream transports can direct the caller
+    /// to the HTTP pull path instead of breaking the connection.
+    pub fn pull_messages_with_budget(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+        after_seq: Option<u64>,
+        limit: Option<usize>,
+        max_window_bytes: Option<usize>,
+    ) -> DataTransferResult<PullOutcome> {
         validate_caller(caller)?;
         validate_identifier("channelId", channel_id)?;
         let limit = limit.unwrap_or(DEFAULT_PAGE_SIZE);
@@ -1448,6 +1465,11 @@ impl DataTransferRuntime {
             return Err(DataTransferError::InvalidRequest(format!(
                 "limit must be between 1 and {MAX_PAGE_SIZE}"
             )));
+        }
+        if max_window_bytes == Some(0) {
+            return Err(DataTransferError::InvalidRequest(
+                "maxWindowBytes must be greater than zero".into(),
+            ));
         }
         let cell = self.channel_cell(channel_id)?;
         let state = lock_channel(cell.as_ref())?;
@@ -1459,6 +1481,7 @@ impl DataTransferRuntime {
         let mut items = Vec::new();
         let mut last_scanned = cursor;
         let mut has_more = false;
+        let mut window_bytes = 0usize;
         for message in state.log.iter() {
             if message.seq <= cursor {
                 continue;
@@ -1473,6 +1496,24 @@ impl DataTransferRuntime {
             if items.len() >= limit {
                 has_more = true;
                 break;
+            }
+            if let Some(max_window_bytes) = max_window_bytes {
+                let cost = estimated_wire_message_bytes(message);
+                if cost > max_window_bytes {
+                    if items.is_empty() {
+                        return Err(DataTransferError::PayloadTooLarge {
+                            max: max_window_bytes,
+                            actual: cost,
+                        });
+                    }
+                    has_more = true;
+                    break;
+                }
+                if window_bytes.saturating_add(cost) > max_window_bytes {
+                    has_more = true;
+                    break;
+                }
+                window_bytes = window_bytes.saturating_add(cost);
             }
             last_scanned = last_scanned.max(message.seq);
             items.push(message.clone());
@@ -1802,6 +1843,13 @@ fn role_rank(role: DataMemberRole) -> u8 {
         DataMemberRole::Member => 2,
         DataMemberRole::Subscriber => 3,
     }
+}
+
+fn estimated_wire_message_bytes(message: &DataMessage) -> usize {
+    // Base64 expansion plus a conservative per-item metadata budget.
+    4usize
+        .saturating_mul(message.payload.len().div_ceil(3))
+        .saturating_add(1_024)
 }
 
 fn accumulate_metrics(stats: &mut DataTransferStats, metrics: &Metrics) {

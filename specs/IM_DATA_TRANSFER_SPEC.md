@@ -111,7 +111,9 @@ Business schemas:
 - UDP uses the existing `ccp/udp/1` CCP envelope. After full IAM dual-token
   verification in `auth_bind`, the server returns `udp_session_token` and
   `udp_session_ttl_secs` in `auth_ok`; subsequent UDP data datagrams include
-  `dataSessionToken`.
+  `dataSessionToken`. The token is bound to the authenticated source `SocketAddr`;
+  datagrams from a different address are rejected with `data_request_invalid` and
+  the client must re-run `auth_bind` (which refreshes the bound address).
 - Chunked client publishes: payloads larger than 32 KiB may be sent as
   `data.publish.chunk` frames with a stable `uploadId`, repeated publish metadata,
   `chunkIndex`/`chunkCount`, `totalBytes`, and FNV-1a `checksum`. Each link keeps a
@@ -137,7 +139,12 @@ Business schemas:
 - Delivered messages remain recoverable through cursor pull and ACK while retained.
 - Channel TTL expiry hides expired messages from pull and advances the pull cursor.
 - Pull `page_size`/`limit` defaults to 20 and is bounded to `1..=200` in both HTTP
-  and CCP paths.
+  and CCP paths. CCP `data.pull` windows are additionally bounded by an estimated
+  192 KiB JSON/base64 wire budget so stream frames stay below WebSocket/TCP/QUIC
+  limits; the page ends early with `hasMore=true` and a correct next cursor. If a
+  single message exceeds that stream budget, the CCP pull returns
+  `data_payload_too_large` and the client must fetch it through the HTTP messages
+  list path (which is only bounded by page size).
 - `GET /im/v3/api/data/stats` is scoped to the verified caller: channel and pending
   counts cover channels the caller is a member of, active links cover the caller's
   own links, and cumulative counters cover actions performed by the caller.
