@@ -3151,6 +3151,7 @@ name = "im-cloud-service"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "im-domain-core",
  "native-tls",
  "postgres",
  "postgres-native-tls",
