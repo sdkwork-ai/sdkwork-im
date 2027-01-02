@@ -38,6 +38,11 @@ and SDK generation with the rest of IM.
 - Every operation is bound to the verified caller tenant and organization.
 - Cross-tenant and cross-organization identifiers resolve as `data_channel_not_found`.
 - Non-member access fails with `data_channel_access_denied` (`403`).
+- Role management: the owner role is immutable through member APIs and can never be
+  removed or demoted. Only the owner may grant or modify the `publisher` role.
+  Publishers may add, adjust, or remove `member`/`subscriber` entries, but cannot
+  alter or remove the owner or peer publishers. Owners may manage any non-owner
+  member.
 - Channel creation supports idempotent direct lookup; acknowledgement cursors are
   monotonic and clamped to the latest channel sequence.
 - Publishing is idempotent per `(senderPrincipalId, clientMessageId)` within retained
@@ -110,6 +115,12 @@ Business schemas:
   increments `total_backpressure_dropped`.
 - Delivered messages remain recoverable through cursor pull and ACK while retained.
 - Channel TTL expiry hides expired messages from pull and advances the pull cursor.
+- Pull `page_size`/`limit` defaults to 20 and is bounded to `1..=200` in both HTTP
+  and CCP paths.
+- `GET /im/v3/api/data/stats` is scoped to the verified caller: channel and pending
+  counts cover channels the caller is a member of, active links cover the caller's
+  own links, and cumulative counters cover actions performed by the caller.
+  Cross-tenant, cross-organization, and other principals' activity is never included.
 - Every channel read/write validates tenant, organization, membership, and role.
 - Bearer tokens are never echoed in data payloads or logs; UDP session tokens are
   opaque random values with bounded TTL.

@@ -1028,3 +1028,186 @@ fn concurrent_publishers_preserve_unique_monotonic_sequences() {
     assert_eq!(stats.total_messages_published, 800);
     assert_eq!(stats.channel_count, 1);
 }
+
+#[test]
+fn role_management_prevents_privilege_escalation() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let publisher = caller("publisher");
+    let peer_publisher = caller("peer_publisher");
+    let member = caller("member");
+    let member_two = caller("member_two");
+    let channel_id = group_channel(&runtime, &owner);
+
+    runtime
+        .add_member(
+            &owner,
+            channel_id.as_str(),
+            "publisher",
+            "user",
+            Some(DataMemberRole::Publisher),
+        )
+        .expect("owner grants publisher");
+    runtime
+        .add_member(&owner, channel_id.as_str(), "peer_publisher", "user", Some(DataMemberRole::Publisher))
+        .expect("owner grants second publisher");
+    runtime
+        .add_member(&owner, channel_id.as_str(), "member", "user", Some(DataMemberRole::Member))
+        .expect("owner adds member");
+
+    // Publisher cannot mint another publisher.
+    let denied = runtime
+        .add_member(&publisher, channel_id.as_str(), "member_two", "user", Some(DataMemberRole::Publisher))
+        .expect_err("publisher cannot grant publisher role");
+    assert!(matches!(denied, DataTransferError::AccessDenied));
+
+    // Publisher can add a regular member and manage its role.
+    runtime
+        .add_member(&publisher, channel_id.as_str(), "member_two", "user", Some(DataMemberRole::Member))
+        .expect("publisher adds member");
+    runtime
+        .add_member(&publisher, channel_id.as_str(), "member_two", "user", Some(DataMemberRole::Subscriber))
+        .expect("publisher adjusts regular member role");
+
+    // Owner role is immutable even for owners acting through add_member.
+    let err = runtime
+        .add_member(&owner, channel_id.as_str(), "owner", "user", Some(DataMemberRole::Member))
+        .expect_err("owner role cannot be demoted");
+    assert!(matches!(err, DataTransferError::InvalidRequest(_)));
+    runtime
+        .remove_member(&owner, channel_id.as_str(), "publisher")
+        .ok();
+    runtime
+        .add_member(
+            &owner,
+            channel_id.as_str(),
+            "publisher",
+            "user",
+            Some(DataMemberRole::Publisher),
+        )
+        .expect("restore publisher");
+
+    // Publisher cannot alter or remove owner or peer publishers.
+    let err = runtime
+        .add_member(&publisher, channel_id.as_str(), "owner", "user", Some(DataMemberRole::Subscriber))
+        .expect_err("publisher cannot alter owner");
+    assert!(matches!(err, DataTransferError::InvalidRequest(_)));
+    let err = runtime
+        .add_member(&publisher, channel_id.as_str(), "peer_publisher", "user", Some(DataMemberRole::Member))
+        .expect_err("publisher cannot alter peer publisher");
+    assert!(matches!(err, DataTransferError::AccessDenied));
+    let err = runtime
+        .remove_member(&publisher, channel_id.as_str(), "owner")
+        .expect_err("publisher cannot remove owner");
+    assert!(matches!(err, DataTransferError::InvalidRequest(_)));
+    let err = runtime
+        .remove_member(&publisher, channel_id.as_str(), "peer_publisher")
+        .expect_err("publisher cannot remove peer publisher");
+    assert!(matches!(err, DataTransferError::AccessDenied));
+
+    // Owner retains authority over publisher promotion and removal.
+    runtime
+        .add_member(&owner, channel_id.as_str(), "member", "user", Some(DataMemberRole::Publisher))
+        .expect("owner promotes member");
+    runtime
+        .add_member(&owner, channel_id.as_str(), "member", "user", Some(DataMemberRole::Member))
+        .expect("owner demotes member");
+    runtime
+        .remove_member(&owner, channel_id.as_str(), "publisher")
+        .expect("owner removes publisher");
+    let members = runtime
+        .list_members(&owner, channel_id.as_str())
+        .expect("members");
+    let owner_view = members
+        .iter()
+        .find(|member| member.principal_id == "owner")
+        .expect("owner present");
+    assert_eq!(owner_view.role, DataMemberRole::Owner);
+    let _ = member_two;
+}
+
+#[test]
+fn stats_for_caller_scopes_metrics_and_resources() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller_on("tenant-a", "org-1", "owner");
+    let peer = caller_on("tenant-a", "org-1", "peer");
+    let other_tenant = caller_on("tenant-b", "org-1", "owner");
+    let channel_id = group_channel(&runtime, &owner);
+    runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                payload: b"telemetry".to_vec(),
+                ..base_publish()
+            },
+        )
+        .expect("publish");
+    let (link, _receiver) = runtime.register_link(&owner, "dev_a").expect("link");
+
+    let own_stats = runtime
+        .stats_for_caller(&owner)
+        .expect("owner stats");
+    assert_eq!(own_stats.channel_count, 1);
+    assert_eq!(own_stats.active_link_count, 1);
+    assert_eq!(own_stats.total_channels_created, 1);
+    assert_eq!(own_stats.total_messages_published, 1);
+    assert_eq!(own_stats.total_message_bytes, "telemetry".len() as u64);
+    assert_eq!(own_stats.pending_messages, 1);
+
+    let peer_stats = runtime.stats_for_caller(&peer).expect("peer stats");
+    assert_eq!(peer_stats.channel_count, 0);
+    assert_eq!(peer_stats.active_link_count, 0);
+    assert_eq!(peer_stats.total_messages_published, 0);
+
+    let foreign_stats = runtime
+        .stats_for_caller(&other_tenant)
+        .expect("foreign tenant stats");
+    assert_eq!(foreign_stats, Default::default());
+
+    drop(link);
+    assert_eq!(
+        runtime
+            .stats_for_caller(&owner)
+            .expect("stats after link drop")
+            .active_link_count,
+        0
+    );
+    assert_eq!(runtime.stats().total_messages_published, 1);
+}
+
+#[test]
+fn pull_page_size_defaults_and_bounds_are_contracted() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let channel_id = group_channel(&runtime, &owner);
+    for index in 0..25u8 {
+        runtime
+            .publish(
+                &owner,
+                channel_id.as_str(),
+                PublishRequest {
+                    client_message_id: Some(format!("page-{index}")),
+                    payload: vec![index; 8],
+                    ..base_publish()
+                },
+            )
+            .expect("publish");
+    }
+    let default_page = runtime
+        .pull_messages(&owner, channel_id.as_str(), None, None)
+        .expect("default page");
+    assert_eq!(default_page.items.len(), 20);
+    assert!(default_page.has_more);
+    let max_page = runtime
+        .pull_messages(&owner, channel_id.as_str(), None, Some(200))
+        .expect("max page");
+    assert_eq!(max_page.items.len(), 25);
+    assert!(!max_page.has_more);
+    assert!(runtime
+        .pull_messages(&owner, channel_id.as_str(), None, Some(201))
+        .is_err());
+    assert!(runtime
+        .pull_messages(&owner, channel_id.as_str(), None, Some(0))
+        .is_err());
+}

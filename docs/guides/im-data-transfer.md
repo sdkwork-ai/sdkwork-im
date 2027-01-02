@@ -21,7 +21,8 @@ bulk lanes.
 - `direct`: one-to-one channel between two principals. Creating the same pair twice
   returns the existing channel.
 - `group`: owner-managed membership with owner, publisher, member, and subscriber
-  roles. Any member can publish.
+  roles. Any member can publish. The owner role cannot be changed or removed; only
+  the owner can grant `publisher`, and publishers manage only `member`/`subscriber`.
 - `broadcast`: subscribers self-join; only owner/publisher roles can publish.
 
 ## HTTP Quick Start
@@ -125,6 +126,8 @@ reassembles `data.fragment` frames.
 
 `GET /im/v3/api/data/stats` returns channel and active link counts plus published,
 message byte, delivered, realtime dropped, backpressure dropped, rate limited,
-duplicate, trimmed, and pending message counters. Use `total_realtime_dropped` to
-monitor best-effort realtime shedding and `total_backpressure_dropped` for reliable
-tier pressure.
+duplicate, trimmed, and pending message counters. Statistics are scoped to the
+verified caller: channels are limited to the caller's memberships, links to the
+caller's own links, and cumulative counters to the caller's own actions. Use
+`total_realtime_dropped` to monitor best-effort realtime shedding and
+`total_backpressure_dropped` for reliable tier pressure.

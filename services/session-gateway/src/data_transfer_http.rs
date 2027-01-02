@@ -385,8 +385,9 @@ pub(crate) async fn get_data_stats(
     headers: HeaderMap,
     State(state): State<AppState>,
 ) -> Result<Json<SdkWorkApiResponse<serde_json::Value>>, ApiError> {
-    let _auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
-    let stats = state.data_transfer.stats();
+    let auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
+    let caller = caller_from_auth(&auth);
+    let stats = state.data_transfer.stats_for_caller(&caller)?;
     Ok(item_response(
         DataTransferStatsView::from(stats),
         resolve_trace_id(&headers),

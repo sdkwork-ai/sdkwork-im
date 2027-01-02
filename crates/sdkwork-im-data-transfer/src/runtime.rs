@@ -328,6 +328,8 @@ struct Metrics {
     total_trimmed_messages: AtomicU64,
 }
 
+type MetricsScopeKey = (String, String, String);
+
 struct DataTransferRuntimeInner {
     config: DataTransferConfig,
     channels: DashMap<String, Arc<ChannelCell>>,
@@ -337,7 +339,25 @@ struct DataTransferRuntimeInner {
     links: DashMap<LinkKey, LinkEntry>,
     rate_buckets: DashMap<String, TokenBucket>,
     next_link_generation: AtomicU64,
-    metrics: Metrics,
+    scope_metrics: DashMap<MetricsScopeKey, Arc<Metrics>>,
+}
+
+impl DataTransferRuntimeInner {
+    fn metrics_for(
+        &self,
+        tenant_id: &str,
+        organization_id: &str,
+        principal_id: &str,
+    ) -> Arc<Metrics> {
+        self.scope_metrics
+            .entry((
+                tenant_id.to_owned(),
+                organization_id.to_owned(),
+                principal_id.to_owned(),
+            ))
+            .or_insert_with(|| Arc::new(Metrics::default()))
+            .clone()
+    }
 }
 
 /// Generic data transfer engine shared by HTTP management routes, CCP stream
@@ -359,7 +379,7 @@ impl DataTransferRuntime {
                 links: DashMap::new(),
                 rate_buckets: DashMap::new(),
                 next_link_generation: AtomicU64::new(1),
-                metrics: Metrics::default(),
+                scope_metrics: DashMap::new(),
             }),
         }
     }
@@ -616,7 +636,11 @@ impl DataTransferRuntime {
             self.inner.direct_channels.insert(key, channel_id);
         }
         self.inner
-            .metrics
+            .metrics_for(
+                &caller.tenant_id,
+                &caller.organization_id,
+                &caller.principal_id,
+            )
             .total_channels_created
             .fetch_add(1, Ordering::Relaxed);
         Ok(CreateChannelOutcome {
@@ -710,7 +734,12 @@ impl DataTransferRuntime {
             state.channel.max_retained_messages =
                 max_retained.min(self.inner.config.max_queued_messages_per_channel);
             let retained_limit = state.channel.max_retained_messages;
-            trim_log(&mut state, &self.inner.metrics, retained_limit);
+            let metrics = self.inner.metrics_for(
+                &caller.tenant_id,
+                &caller.organization_id,
+                &caller.principal_id,
+            );
+            trim_log(&mut state, metrics.as_ref(), retained_limit);
         }
         state.channel.delivery_class = next_tier;
         state.channel.allowed_protocols = next_protocols;
@@ -756,7 +785,11 @@ impl DataTransferRuntime {
         }
         self.inner.total_channels.fetch_sub(1, Ordering::Relaxed);
         self.inner
-            .metrics
+            .metrics_for(
+                &caller.tenant_id,
+                &caller.organization_id,
+                &caller.principal_id,
+            )
             .total_channels_deleted
             .fetch_add(1, Ordering::Relaxed);
         for mut entry in self.inner.links.iter_mut() {
@@ -872,6 +905,7 @@ impl DataTransferRuntime {
             }
         };
         let caller_can_manage = caller_role.is_some_and(DataMemberRole::can_manage_members);
+        let caller_is_owner = caller_role == Some(DataMemberRole::Owner);
         if !caller_can_manage {
             let allowed_self_join = is_self
                 && mode == DataChannelMode::Broadcast
@@ -880,20 +914,31 @@ impl DataTransferRuntime {
                 return Err(DataTransferError::AccessDenied);
             }
         }
+        if requested_role == DataMemberRole::Publisher && !caller_is_owner {
+            return Err(DataTransferError::AccessDenied);
+        }
         if let Some(existing) = state.members.get(principal_id) {
-            if caller_can_manage && existing.role != requested_role {
-                let previous = existing.clone();
-                if let Some(entry) = state.members.get_mut(principal_id) {
-                    entry.role = requested_role;
-                }
-                state.channel.updated_at_ms = now_ms();
-                return Ok(state
-                    .members
-                    .get(principal_id)
-                    .cloned()
-                    .unwrap_or(previous));
+            if existing.role == DataMemberRole::Owner {
+                return Err(DataTransferError::InvalidRequest(
+                    "channel owner role cannot be changed".into(),
+                ));
             }
-            return Err(DataTransferError::MemberAlreadyExists);
+            if !caller_can_manage || existing.role == requested_role {
+                return Err(DataTransferError::MemberAlreadyExists);
+            }
+            if existing.role == DataMemberRole::Publisher && !caller_is_owner {
+                return Err(DataTransferError::AccessDenied);
+            }
+            let previous = existing.clone();
+            if let Some(entry) = state.members.get_mut(principal_id) {
+                entry.role = requested_role;
+            }
+            state.channel.updated_at_ms = now_ms();
+            return Ok(state
+                .members
+                .get(principal_id)
+                .cloned()
+                .unwrap_or(previous));
         }
         let configured_limit = self.inner.config.max_members_for_mode(mode);
         let effective_limit = state.channel.max_members.min(configured_limit);
@@ -948,8 +993,15 @@ impl DataTransferRuntime {
                 "channel owner cannot be removed".into(),
             ));
         }
-        if !is_self && !caller_role.can_manage_members() {
-            return Err(DataTransferError::AccessDenied);
+        if !is_self {
+            if !caller_role.can_manage_members() {
+                return Err(DataTransferError::AccessDenied);
+            }
+            if target.role == DataMemberRole::Publisher
+                && caller_role != DataMemberRole::Owner
+            {
+                return Err(DataTransferError::AccessDenied);
+            }
         }
         state.members.remove(principal_id);
         state.cursors.remove(principal_id);
@@ -1012,6 +1064,11 @@ impl DataTransferRuntime {
         self.verify_scope(&state.channel, caller)?;
         let caller_role = member_role(&state.members, caller.principal_id.as_str())?;
         let channel_snapshot = state.channel.clone();
+        let scope_metrics = self.inner.metrics_for(
+            &caller.tenant_id,
+            &caller.organization_id,
+            &caller.principal_id,
+        );
         if !caller_role.can_publish(channel_snapshot.mode) {
             return Err(DataTransferError::AccessDenied);
         }
@@ -1045,8 +1102,7 @@ impl DataTransferRuntime {
             && let Some(existing_seq) = state.dedup.get(key).copied()
             && let Some(existing) = state.log.iter().find(|message| message.seq == existing_seq)
         {
-            self.inner
-                .metrics
+            scope_metrics
                 .total_duplicates
                 .fetch_add(1, Ordering::Relaxed);
             return Ok(PublishOutcome {
@@ -1071,8 +1127,7 @@ impl DataTransferRuntime {
                     )
                 });
             if let Err(retry_after_ms) = bucket.try_acquire(Instant::now()) {
-                self.inner
-                    .metrics
+                scope_metrics
                     .total_rate_limited
                     .fetch_add(1, Ordering::Relaxed);
                 return Err(DataTransferError::RateLimited { retry_after_ms });
@@ -1134,10 +1189,10 @@ impl DataTransferRuntime {
         }
         let trimmed_messages = trim_log(
             &mut state,
-            &self.inner.metrics,
+            scope_metrics.as_ref(),
             channel_snapshot.max_retained_messages,
         );
-        self.prune_expired_front(&mut state, now);
+        self.prune_expired_front(&mut state, now, scope_metrics.as_ref());
 
         let shared_message = Arc::new(message.clone());
         let mut delivered_links = 0usize;
@@ -1169,33 +1224,28 @@ impl DataTransferRuntime {
             match entry.value().sender.enqueue(tier, delivery) {
                 LinkEnqueueOutcome::Accepted => {
                     delivered_links += 1;
-                    self.inner
-                        .metrics
+                    scope_metrics
                         .total_deliveries
                         .fetch_add(1, Ordering::Relaxed);
                 }
                 LinkEnqueueOutcome::AcceptedWithDrop => {
                     delivered_links += 1;
                     dropped_links += 1;
-                    self.inner
-                        .metrics
+                    scope_metrics
                         .total_deliveries
                         .fetch_add(1, Ordering::Relaxed);
-                    self.inner
-                        .metrics
+                    scope_metrics
                         .total_realtime_dropped
                         .fetch_add(1, Ordering::Relaxed);
                 }
                 LinkEnqueueOutcome::Dropped => {
                     dropped_links += 1;
                     if tier == DataDeliveryTier::Realtime {
-                        self.inner
-                            .metrics
+                        scope_metrics
                             .total_realtime_dropped
                             .fetch_add(1, Ordering::Relaxed);
                     } else {
-                        self.inner
-                            .metrics
+                        scope_metrics
                             .total_backpressure_dropped
                             .fetch_add(1, Ordering::Relaxed);
                     }
@@ -1203,12 +1253,10 @@ impl DataTransferRuntime {
                 LinkEnqueueOutcome::Closed => {}
             }
         }
-        self.inner
-            .metrics
+        scope_metrics
             .total_messages_published
             .fetch_add(1, Ordering::Relaxed);
-        self.inner
-            .metrics
+        scope_metrics
             .total_message_bytes
             .fetch_add(message.payload.len() as u64, Ordering::Relaxed);
         Ok(PublishOutcome {
@@ -1229,11 +1277,11 @@ impl DataTransferRuntime {
     ) -> DataTransferResult<PullOutcome> {
         validate_caller(caller)?;
         validate_identifier("channelId", channel_id)?;
-        let limit = limit.unwrap_or(100);
-        if limit == 0 || limit > 500 {
-            return Err(DataTransferError::InvalidRequest(
-                "limit must be between 1 and 500".into(),
-            ));
+        let limit = limit.unwrap_or(DEFAULT_PAGE_SIZE);
+        if limit == 0 || limit > MAX_PAGE_SIZE {
+            return Err(DataTransferError::InvalidRequest(format!(
+                "limit must be between 1 and {MAX_PAGE_SIZE}"
+            )));
         }
         let cell = self.channel_cell(channel_id)?;
         let state = lock_channel(cell.as_ref())?;
@@ -1389,61 +1437,57 @@ impl DataTransferRuntime {
                     .unwrap_or(0)
             })
             .sum();
-        DataTransferStats {
+        let mut stats = DataTransferStats {
             channel_count: self.inner.channels.len() as u64,
             active_link_count: self.inner.links.len() as u64,
-            total_channels_created: self
-                .inner
-                .metrics
-                .total_channels_created
-                .load(Ordering::Relaxed),
-            total_channels_deleted: self
-                .inner
-                .metrics
-                .total_channels_deleted
-                .load(Ordering::Relaxed),
-            total_messages_published: self
-                .inner
-                .metrics
-                .total_messages_published
-                .load(Ordering::Relaxed),
-            total_message_bytes: self
-                .inner
-                .metrics
-                .total_message_bytes
-                .load(Ordering::Relaxed),
-            total_deliveries: self
-                .inner
-                .metrics
-                .total_deliveries
-                .load(Ordering::Relaxed),
-            total_realtime_dropped: self
-                .inner
-                .metrics
-                .total_realtime_dropped
-                .load(Ordering::Relaxed),
-            total_backpressure_dropped: self
-                .inner
-                .metrics
-                .total_backpressure_dropped
-                .load(Ordering::Relaxed),
-            total_rate_limited: self
-                .inner
-                .metrics
-                .total_rate_limited
-                .load(Ordering::Relaxed),
-            total_duplicates: self
-                .inner
-                .metrics
-                .total_duplicates
-                .load(Ordering::Relaxed),
-            total_trimmed_messages: self
-                .inner
-                .metrics
-                .total_trimmed_messages
-                .load(Ordering::Relaxed),
             pending_messages,
+            ..DataTransferStats::default()
+        };
+        for entry in self.inner.scope_metrics.iter() {
+            accumulate_metrics(&mut stats, entry.value().as_ref());
         }
+        stats
+    }
+
+    /// Returns runtime statistics scoped to the verified caller's tenant,
+    /// organization, and principal membership. Cross-tenant, cross-organization,
+    /// and other principals' activity is never included.
+    pub fn stats_for_caller(
+        &self,
+        caller: &DataCaller,
+    ) -> DataTransferResult<DataTransferStats> {
+        validate_caller(caller)?;
+        let mut stats = DataTransferStats::default();
+        for entry in self.inner.channels.iter() {
+            let state = lock_channel(entry.value().as_ref())?;
+            if state.channel.tenant_id == caller.tenant_id
+                && state.channel.organization_id == caller.organization_id
+                && state.members.contains_key(caller.principal_id.as_str())
+            {
+                stats.channel_count += 1;
+                stats.pending_messages += state.log.len() as u64;
+            }
+        }
+        stats.active_link_count = self
+            .inner
+            .links
+            .iter()
+            .filter(|entry| {
+                let key = entry.key();
+                key.tenant_id == caller.tenant_id
+                    && key.organization_id == caller.organization_id
+                    && key.principal_id == caller.principal_id
+            })
+            .count() as u64;
+        let key = (
+            caller.tenant_id.clone(),
+            caller.organization_id.clone(),
+            caller.principal_id.clone(),
+        );
+        if let Some(metrics) = self.inner.scope_metrics.get(&key) {
+            accumulate_metrics(&mut stats, metrics.as_ref());
+        }
+        Ok(stats)
     }
 
     pub fn channel_latest_seq(
@@ -1477,7 +1521,12 @@ impl DataTransferRuntime {
         }
     }
 
-    fn prune_expired_front(&self, state: &mut ChannelState, now: u64) {
+    fn prune_expired_front(
+        &self,
+        state: &mut ChannelState,
+        now: u64,
+        metrics: &Metrics,
+    ) {
         while let Some(front) = state.log.front() {
             if front
                 .expires_at_ms
@@ -1485,8 +1534,7 @@ impl DataTransferRuntime {
             {
                 if let Some(removed) = state.log.pop_front() {
                     state.trimmed_through_seq = state.trimmed_through_seq.max(removed.seq);
-                    self.inner
-                        .metrics
+                    metrics
                         .total_trimmed_messages
                         .fetch_add(1, Ordering::Relaxed);
                 }
@@ -1551,6 +1599,22 @@ fn role_rank(role: DataMemberRole) -> u8 {
         DataMemberRole::Member => 2,
         DataMemberRole::Subscriber => 3,
     }
+}
+
+fn accumulate_metrics(stats: &mut DataTransferStats, metrics: &Metrics) {
+    stats.total_channels_created += metrics.total_channels_created.load(Ordering::Relaxed);
+    stats.total_channels_deleted += metrics.total_channels_deleted.load(Ordering::Relaxed);
+    stats.total_messages_published +=
+        metrics.total_messages_published.load(Ordering::Relaxed);
+    stats.total_message_bytes += metrics.total_message_bytes.load(Ordering::Relaxed);
+    stats.total_deliveries += metrics.total_deliveries.load(Ordering::Relaxed);
+    stats.total_realtime_dropped += metrics.total_realtime_dropped.load(Ordering::Relaxed);
+    stats.total_backpressure_dropped +=
+        metrics.total_backpressure_dropped.load(Ordering::Relaxed);
+    stats.total_rate_limited += metrics.total_rate_limited.load(Ordering::Relaxed);
+    stats.total_duplicates += metrics.total_duplicates.load(Ordering::Relaxed);
+    stats.total_trimmed_messages +=
+        metrics.total_trimmed_messages.load(Ordering::Relaxed);
 }
 
 fn trim_log(state: &mut ChannelState, metrics: &Metrics, max_retained: usize) -> usize {
