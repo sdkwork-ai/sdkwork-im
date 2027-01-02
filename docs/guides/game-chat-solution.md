@@ -221,6 +221,33 @@ or environment is not visible from another. Chat inside a cloud game room uses
 the existing client conversation message endpoints with the room's
 `conversationId`.
 
+### 4.6 Voice Chat And Call Signaling
+
+Game voice communication follows the SDKWork ownership boundary:
+
+- **Voice messages** are durable conversation media messages with
+  `message_type = voice`; clients upload audio through the composed Drive
+  uploader and reference the returned Drive node. IM stores, orders, pages, and
+  moderates the message timeline; retention and playback use the same history
+  cursor contract.
+- **Live voice/video calls** use IM call signaling (`calls.sessions.create`,
+  `invite`, `accept`, `reject`, `end`, `signals.list/create`, and
+  `credentials.create/refresh`). IM owns session state, signaling events,
+  authorization, and RTC participant credential issuance. Media capture,
+  codec, device, and provider runtime come from `sdkwork-rtc` only; do not
+  ship an RTC media SDK inside `sdkwork-im`.
+- All 9 generated language SDKs expose the same call-signaling operations. The
+  TypeScript consumer facade adds `client.calls.start()`, `invite()`,
+  `accept()`, `reject()`, `end()`, `sendSignal()`, `listSignals()`,
+  `issueParticipantCredential()`, `refreshParticipantCredential()`, and
+  `subscribe()` for incoming call state. PC `CallService` and H5 `VoiceCall` /
+  `VideoCall` surfaces already use this signaling contract with a `voice` mode
+  that publishes audio only.
+- Multi-provider / multi-voice-engine selection is a `sdkwork-rtc` provider
+  concern (for example Volcengine and other approved providers); game code
+  chooses the provider through that SDK rather than calling provider HTTP/Web
+  RTC endpoints directly from `sdkwork-im`.
+
 ## 5. Security, Moderation, And Abuse Controls
 
 - **Authentication/authorization**: every room and data call resolves verified

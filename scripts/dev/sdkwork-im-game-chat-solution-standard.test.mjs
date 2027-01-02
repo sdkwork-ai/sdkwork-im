@@ -384,6 +384,7 @@ for (const section of [
   'rate limit',
   'Reconnect',
   'High-Concurrency',
+  'Voice chat',
 ]) {
   assert.match(gameGuide, new RegExp(section, 'iu'), `game guide must cover ${section}`);
 }

@@ -143,6 +143,21 @@ Flutter composed SDK exports `createImGameQuickChatMessage`,
 `postGameMove`. Game data channel profiles remain available through the same
 composed facade (`ImDataGameProfile` / `resolveImDataGameProfile`).
 
+## Voice Calls And Voice Messages
+
+All generated language SDKs expose the IM call-signaling operations under
+`calls.sessions.*` (create, retrieve, invite, accept, reject, end, signals
+list/create, participant credential issue/refresh). The
+`/im/v3/api/chat/conversations/{conversationId}/messages` message API carries
+voice messages as media messages; audio uploads use the composed Drive uploader.
+
+The TypeScript consumer facade exposes `client.calls.start/invite/accept/reject/
+end/sendSignal/listSignals/issueParticipantCredential/refreshParticipantCredential/
+subscribe`. Media runtime (capture, codecs, device mixing, voice engines and
+provider selection) is owned by `sdkwork-rtc`; `sdkwork-im` must not bundle or
+reimplement an RTC/voice provider SDK. See `docs/guides/game-chat-solution.md`
+section 4.6 for the game voice integration model.
+
 ## Recovery Baseline
 
 The realtime compatibility matrix for `sdkwork-im-sdk` is part of this SDK
