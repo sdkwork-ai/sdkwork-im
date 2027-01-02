@@ -112,6 +112,7 @@ impl FragmentReassembler {
             max_pending_bytes: max_pending_bytes.max(1),
             max_pending_byte_budget: max_pending_byte_budget.max(1),
             message_timeout,
+            current_bytes: 0,
         }
     }
 
