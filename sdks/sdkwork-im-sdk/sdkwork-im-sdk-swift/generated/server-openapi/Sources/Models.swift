@@ -2882,6 +2882,69 @@ public struct CloudUpdateConversationRequest: Codable {
     }
 }
 
+public struct CloudCreateGameRoomRequest: Codable {
+    public let gameId: String?
+    public let name: String?
+    public let ownerUserId: String?
+    public let memberUserIds: [String]?
+    public let maxMembers: String?
+    public let metadata: [String: Any]?
+
+
+    public init(gameId: String? = nil, name: String? = nil, ownerUserId: String? = nil, memberUserIds: [String]? = nil, maxMembers: String? = nil, metadata: [String: Any]? = nil) {
+        self.gameId = gameId
+        self.name = name
+        self.ownerUserId = ownerUserId
+        self.memberUserIds = memberUserIds
+        self.maxMembers = maxMembers
+        self.metadata = metadata
+    }
+}
+
+public struct CloudUpdateGameRoomRequest: Codable {
+    public let name: String?
+    public let maxMembers: String?
+    public let metadata: [String: Any]?
+
+
+    public init(name: String? = nil, maxMembers: String? = nil, metadata: [String: Any]? = nil) {
+        self.name = name
+        self.maxMembers = maxMembers
+        self.metadata = metadata
+    }
+}
+
+public struct CloudGameRoom: Codable {
+    public let roomId: String?
+    public let conversationId: String?
+    public let gameId: String?
+    public let name: String?
+    public let ownerUserId: String?
+    public let status: String?
+    public let memberCount: String?
+    public let maxMembers: String?
+    public let metadata: [String: Any]?
+    public let createdAt: String?
+    public let updatedAt: String?
+    public let dissolvedAt: String?
+
+
+    public init(roomId: String? = nil, conversationId: String? = nil, gameId: String? = nil, name: String? = nil, ownerUserId: String? = nil, status: String? = nil, memberCount: String? = nil, maxMembers: String? = nil, metadata: [String: Any]? = nil, createdAt: String? = nil, updatedAt: String? = nil, dissolvedAt: String? = nil) {
+        self.roomId = roomId
+        self.conversationId = conversationId
+        self.gameId = gameId
+        self.name = name
+        self.ownerUserId = ownerUserId
+        self.status = status
+        self.memberCount = memberCount
+        self.maxMembers = maxMembers
+        self.metadata = metadata
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.dissolvedAt = dissolvedAt
+    }
+}
+
 public struct CloudConversation: Codable {
     public let conversationId: String?
     public let conversationType: String?
@@ -5086,6 +5149,97 @@ public struct CloudClientSessionsRevokeResponse: Codable {
 }
 
 public struct CloudClientLogoutResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudGameRoomsListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudGameRoomsCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudGameRoomsRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudGameRoomsUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientGameRoomsListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientGameRoomsJoinResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct CloudClientGameRoomsLeaveResponse: Codable {
     public let code: Int?
     public let data: Any?
     public let traceId: String?

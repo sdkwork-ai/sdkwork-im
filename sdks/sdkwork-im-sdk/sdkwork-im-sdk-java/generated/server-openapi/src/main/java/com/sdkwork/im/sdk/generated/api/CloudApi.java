@@ -247,6 +247,63 @@ public class CloudApi {
         return client.convertValue(raw, new TypeReference<CloudClientLogoutResponse>() {});
     }
 
+    /** List application game rooms */
+    public CloudGameRoomsListResponse gameRoomsList(Integer pageSize, String cursor, String status) throws Exception {
+        String query = buildQueryString(List.of(
+            new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            new QueryParameterSpec("cursor", cursor, "form", true, false, null),
+            new QueryParameterSpec("status", status, "form", true, false, null)
+        ));
+        Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/cloud/game_rooms"), query));
+        return client.convertValue(raw, new TypeReference<CloudGameRoomsListResponse>() {});
+    }
+
+    /** Create an application game room */
+    public CloudGameRoomsCreateResponse201 gameRoomsCreate(CloudCreateGameRoomRequest body) throws Exception {
+        Object raw = client.post(ApiPaths.imPath("/cloud/game_rooms"), body, null, null, "application/json");
+        return client.convertValue(raw, new TypeReference<CloudGameRoomsCreateResponse201>() {});
+    }
+
+    /** Retrieve an application game room */
+    public CloudGameRoomsRetrieveResponse gameRoomsRetrieve(String roomId) throws Exception {
+        Object raw = client.get(ApiPaths.imPath("/cloud/game_rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + ""));
+        return client.convertValue(raw, new TypeReference<CloudGameRoomsRetrieveResponse>() {});
+    }
+
+    /** Update an application game room */
+    public CloudGameRoomsUpdateResponse gameRoomsUpdate(String roomId, CloudUpdateGameRoomRequest body) throws Exception {
+        Object raw = client.patch(ApiPaths.imPath("/cloud/game_rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + ""), body, null, null, "application/json");
+        return client.convertValue(raw, new TypeReference<CloudGameRoomsUpdateResponse>() {});
+    }
+
+    /** Dissolve an application game room */
+    public Void gameRoomsDelete(String roomId) throws Exception {
+        client.delete(ApiPaths.imPath("/cloud/game_rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + ""));
+        return null;
+    }
+
+    /** List active application game rooms */
+    public CloudClientGameRoomsListResponse clientGameRoomsList(Integer pageSize, String cursor) throws Exception {
+        String query = buildQueryString(List.of(
+            new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            new QueryParameterSpec("cursor", cursor, "form", true, false, null)
+        ));
+        Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/cloud/client/game_rooms"), query));
+        return client.convertValue(raw, new TypeReference<CloudClientGameRoomsListResponse>() {});
+    }
+
+    /** Join a game room */
+    public CloudClientGameRoomsJoinResponse clientGameRoomsJoin(String roomId) throws Exception {
+        Object raw = client.post(ApiPaths.imPath("/cloud/client/game_rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + "/join"), null);
+        return client.convertValue(raw, new TypeReference<CloudClientGameRoomsJoinResponse>() {});
+    }
+
+    /** Leave a game room */
+    public CloudClientGameRoomsLeaveResponse clientGameRoomsLeave(String roomId) throws Exception {
+        Object raw = client.post(ApiPaths.imPath("/cloud/client/game_rooms/" + serializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false)) + "/leave"), null);
+        return client.convertValue(raw, new TypeReference<CloudClientGameRoomsLeaveResponse>() {});
+    }
+
     private record PathParameterSpec(String name, String style, boolean explode) {}
 
     private static String serializePathParameter(Object value, PathParameterSpec spec) {

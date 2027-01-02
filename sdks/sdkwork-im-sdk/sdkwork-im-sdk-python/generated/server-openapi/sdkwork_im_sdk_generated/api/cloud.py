@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Optional
 from ..http_client import HttpClient
-from ..models import CloudAddMembersRequest, CloudClientConversationsDissolveResponse, CloudClientConversationsLeaveResponse, CloudClientConversationsListResponse, CloudClientConversationsPreferencesUpdateResponse, CloudClientConversationsReadResponse, CloudClientConversationsRetrieveResponse, CloudClientConversationsTransferResponse, CloudClientConversationsUpdateResponse, CloudClientDirectConversationsCreateResponse201, CloudClientGroupConversationsCreateResponse201, CloudClientLogoutResponse, CloudClientMeDevicesListResponse, CloudClientMembersCreateResponse201, CloudClientMembersListResponse, CloudClientMembersUpdateResponse, CloudClientMeRetrieveResponse, CloudClientMessagesCreateResponse201, CloudClientMessagesListResponse, CloudClientMessagesRecallResponse, CloudClientMessagesUpdateResponse, CloudClientSessionsRevokeResponse, CloudClientSyncListResponse, CloudConversationPreferencesRequest, CloudConversationsRetrieveResponse, CloudCreateDirectConversationRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudEditMessageRequest, CloudGroupsCreateResponse201, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMessagesCreateResponse201, CloudMessagesListResponse, CloudSendMessageRequest, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageRetrieveResponse, CloudUsersCreateResponse201, CloudUsersListResponse, CloudUsersRetrieveResponse, CloudUsersTokensCreateResponse201, CloudUsersUpdateResponse
+from ..models import CloudAddMembersRequest, CloudClientConversationsDissolveResponse, CloudClientConversationsLeaveResponse, CloudClientConversationsListResponse, CloudClientConversationsPreferencesUpdateResponse, CloudClientConversationsReadResponse, CloudClientConversationsRetrieveResponse, CloudClientConversationsTransferResponse, CloudClientConversationsUpdateResponse, CloudClientDirectConversationsCreateResponse201, CloudClientGameRoomsJoinResponse, CloudClientGameRoomsLeaveResponse, CloudClientGameRoomsListResponse, CloudClientGroupConversationsCreateResponse201, CloudClientLogoutResponse, CloudClientMeDevicesListResponse, CloudClientMembersCreateResponse201, CloudClientMembersListResponse, CloudClientMembersUpdateResponse, CloudClientMeRetrieveResponse, CloudClientMessagesCreateResponse201, CloudClientMessagesListResponse, CloudClientMessagesRecallResponse, CloudClientMessagesUpdateResponse, CloudClientSessionsRevokeResponse, CloudClientSyncListResponse, CloudConversationPreferencesRequest, CloudConversationsRetrieveResponse, CloudCreateDirectConversationRequest, CloudCreateGameRoomRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudEditMessageRequest, CloudGameRoomsCreateResponse201, CloudGameRoomsListResponse, CloudGameRoomsRetrieveResponse, CloudGameRoomsUpdateResponse, CloudGroupsCreateResponse201, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMessagesCreateResponse201, CloudMessagesListResponse, CloudSendMessageRequest, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateGameRoomRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageRetrieveResponse, CloudUsersCreateResponse201, CloudUsersListResponse, CloudUsersRetrieveResponse, CloudUsersTokensCreateResponse201, CloudUsersUpdateResponse
 
 def _append_query_string(path: str, raw_query_string: str) -> str:
     query = raw_query_string.lstrip('?')
@@ -195,6 +195,7 @@ class CloudApi:
         self.cloud_groups = CloudCloudGroupsApi(client)
         self.cloud_usage = CloudCloudUsageApi(client)
         self.cloud_client = CloudCloudClientApi(client)
+        self.cloud_game_rooms = CloudCloudGameRoomsApi(client)
 
 
 class CloudCloudUsersApi:
@@ -307,6 +308,7 @@ class CloudCloudClientApi:
         self.sync = CloudCloudClientSyncApi(client)
         self.me_devices = CloudCloudClientMeDevicesApi(client)
         self.sessions = CloudCloudClientSessionsApi(client)
+        self.game_rooms = CloudCloudClientGameRoomsApi(client)
 
 
     def logout(self) -> CloudClientLogoutResponse:
@@ -492,3 +494,58 @@ class CloudCloudClientSessionsApi:
     def revoke(self, session_id: str) -> CloudClientSessionsRevokeResponse:
         """Revoke a user session"""
         return self._client.post(f"/im/v3/api/cloud/client/sessions/{serialize_path_parameter(session_id, {'name': 'sessionId', 'style': 'simple', 'explode': False})}/revoke")
+
+class CloudCloudClientGameRoomsApi:
+    """cloud cloud.cloud_client.game_rooms API client."""
+
+    def __init__(self, client: HttpClient):
+        self._client = client
+
+
+    def list(self, page_size: Optional[int] = None, cursor: Optional[str] = None) -> CloudClientGameRoomsListResponse:
+        """List active application game rooms"""
+        query = build_query_string([
+            {'name': 'page_size', 'value': page_size, 'style': 'form', 'explode': True, 'allow_reserved': False},
+            {'name': 'cursor', 'value': cursor, 'style': 'form', 'explode': True, 'allow_reserved': False},
+        ])
+        return self._client.get(_append_query_string(f"/im/v3/api/cloud/client/game_rooms", query))
+
+    def join(self, room_id: str) -> CloudClientGameRoomsJoinResponse:
+        """Join a game room"""
+        return self._client.post(f"/im/v3/api/cloud/client/game_rooms/{serialize_path_parameter(room_id, {'name': 'roomId', 'style': 'simple', 'explode': False})}/join")
+
+    def leave(self, room_id: str) -> CloudClientGameRoomsLeaveResponse:
+        """Leave a game room"""
+        return self._client.post(f"/im/v3/api/cloud/client/game_rooms/{serialize_path_parameter(room_id, {'name': 'roomId', 'style': 'simple', 'explode': False})}/leave")
+
+class CloudCloudGameRoomsApi:
+    """cloud cloud.cloud_game_rooms API client."""
+
+    def __init__(self, client: HttpClient):
+        self._client = client
+
+
+    def list(self, page_size: Optional[int] = None, cursor: Optional[str] = None, status: Optional[str] = None) -> CloudGameRoomsListResponse:
+        """List application game rooms"""
+        query = build_query_string([
+            {'name': 'page_size', 'value': page_size, 'style': 'form', 'explode': True, 'allow_reserved': False},
+            {'name': 'cursor', 'value': cursor, 'style': 'form', 'explode': True, 'allow_reserved': False},
+            {'name': 'status', 'value': status, 'style': 'form', 'explode': True, 'allow_reserved': False},
+        ])
+        return self._client.get(_append_query_string(f"/im/v3/api/cloud/game_rooms", query))
+
+    def create(self, body: CloudCreateGameRoomRequest) -> CloudGameRoomsCreateResponse201:
+        """Create an application game room"""
+        return self._client.post(f"/im/v3/api/cloud/game_rooms", json=body)
+
+    def retrieve(self, room_id: str) -> CloudGameRoomsRetrieveResponse:
+        """Retrieve an application game room"""
+        return self._client.get(f"/im/v3/api/cloud/game_rooms/{serialize_path_parameter(room_id, {'name': 'roomId', 'style': 'simple', 'explode': False})}")
+
+    def update(self, room_id: str, body: CloudUpdateGameRoomRequest) -> CloudGameRoomsUpdateResponse:
+        """Update an application game room"""
+        return self._client.patch(f"/im/v3/api/cloud/game_rooms/{serialize_path_parameter(room_id, {'name': 'roomId', 'style': 'simple', 'explode': False})}", json=body)
+
+    def delete(self, room_id: str) -> None:
+        """Dissolve an application game room"""
+        return self._client.delete(f"/im/v3/api/cloud/game_rooms/{serialize_path_parameter(room_id, {'name': 'roomId', 'style': 'simple', 'explode': False})}")

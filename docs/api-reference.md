@@ -14,17 +14,17 @@ the contract authority; SDK-family OpenAPI under `sdks/` is a deterministic mate
 
 | Surface | Prefix | Operations | Authored authority | SDK authority | SDK family |
 | --- | --- | ---: | --- | --- | --- |
-| Open API | `/im/v3/api` | 185 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
+| Open API | `/im/v3/api` | 193 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
 | App API | `/app/v3/api` | 24 | `apis/app-api/communication/sdkwork-im-app-api.openapi.yaml` | `sdks/sdkwork-im-app-sdk/openapi/sdkwork-im-app-api.openapi.yaml` | `sdkwork-im-app-sdk` |
 | Backend API | `/backend/v3/api` | 72 | `apis/backend-api/communication/sdkwork-im-backend-api.openapi.yaml` | `sdks/sdkwork-im-backend-sdk/openapi/sdkwork-im-backend-api.openapi.yaml` | `sdkwork-im-backend-sdk` |
-| **Total** | - | **281** | - | - | - |
+| **Total** | - | **289** | - | - | - |
 
 ## Operation Inventory
 
 Each row is extracted from the authored OpenAPI `paths` object. Method, path, and `operationId`
 are public contract identifiers and must change at the OpenAPI source before this file is regenerated.
 
-### Open API (185)
+### Open API (193)
 
 | Method | Path | operationId |
 | --- | --- | --- |
@@ -115,6 +115,9 @@ are public contract identifiers and must change at the OpenAPI source before thi
 | `POST` | `/im/v3/api/cloud/client/conversations/{conversationId}/transfer` | `cloudClient.conversations.transfer` |
 | `POST` | `/im/v3/api/cloud/client/conversations/direct` | `cloudClient.directConversations.create` |
 | `POST` | `/im/v3/api/cloud/client/conversations/groups` | `cloudClient.groupConversations.create` |
+| `GET` | `/im/v3/api/cloud/client/game_rooms` | `cloudClient.gameRooms.list` |
+| `POST` | `/im/v3/api/cloud/client/game_rooms/{roomId}/join` | `cloudClient.gameRooms.join` |
+| `POST` | `/im/v3/api/cloud/client/game_rooms/{roomId}/leave` | `cloudClient.gameRooms.leave` |
 | `POST` | `/im/v3/api/cloud/client/logout` | `cloudClient.logout` |
 | `GET` | `/im/v3/api/cloud/client/me` | `cloudClient.me.retrieve` |
 | `GET` | `/im/v3/api/cloud/client/me/devices` | `cloudClient.meDevices.list` |
@@ -125,6 +128,11 @@ are public contract identifiers and must change at the OpenAPI source before thi
 | `GET` | `/im/v3/api/cloud/conversations/{conversationId}/messages` | `cloudMessages.list` |
 | `POST` | `/im/v3/api/cloud/conversations/{conversationId}/messages` | `cloudMessages.create` |
 | `POST` | `/im/v3/api/cloud/conversations/groups` | `cloudGroups.create` |
+| `GET` | `/im/v3/api/cloud/game_rooms` | `cloudGameRooms.list` |
+| `POST` | `/im/v3/api/cloud/game_rooms` | `cloudGameRooms.create` |
+| `GET` | `/im/v3/api/cloud/game_rooms/{roomId}` | `cloudGameRooms.retrieve` |
+| `PATCH` | `/im/v3/api/cloud/game_rooms/{roomId}` | `cloudGameRooms.update` |
+| `DELETE` | `/im/v3/api/cloud/game_rooms/{roomId}` | `cloudGameRooms.delete` |
 | `GET` | `/im/v3/api/cloud/usage` | `cloudUsage.retrieve` |
 | `GET` | `/im/v3/api/cloud/users` | `cloudUsers.list` |
 | `POST` | `/im/v3/api/cloud/users` | `cloudUsers.create` |

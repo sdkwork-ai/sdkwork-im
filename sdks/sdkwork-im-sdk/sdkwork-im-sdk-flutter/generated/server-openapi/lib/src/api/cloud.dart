@@ -353,6 +353,85 @@ class CloudApi {
       return map == null ? null : CloudClientLogoutResponse.fromJson(map);
     })();
   }
+
+  /// List application game rooms
+  Future<CloudGameRoomsListResponse?> gameRoomsList([int? pageSize, String? cursor, String? status]) async {
+    final query = buildQueryString([
+      QueryParameterSpec('page_size', pageSize, 'form', true, false, null),
+      QueryParameterSpec('cursor', cursor, 'form', true, false, null),
+      QueryParameterSpec('status', status, 'form', true, false, null)
+    ]);
+    final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.imPath('/cloud/game_rooms'), query));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CloudGameRoomsListResponse.fromJson(map);
+    })();
+  }
+
+  /// Create an application game room
+  Future<CloudGameRoomsCreateResponse201?> gameRoomsCreate(CloudCreateGameRoomRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.post(ApiPaths.imPath('/cloud/game_rooms'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CloudGameRoomsCreateResponse201.fromJson(map);
+    })();
+  }
+
+  /// Retrieve an application game room
+  Future<CloudGameRoomsRetrieveResponse?> gameRoomsRetrieve(String roomId) async {
+    final response = await _client.get(ApiPaths.imPath('/cloud/game_rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CloudGameRoomsRetrieveResponse.fromJson(map);
+    })();
+  }
+
+  /// Update an application game room
+  Future<CloudGameRoomsUpdateResponse?> gameRoomsUpdate(String roomId, CloudUpdateGameRoomRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.patch(ApiPaths.imPath('/cloud/game_rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CloudGameRoomsUpdateResponse.fromJson(map);
+    })();
+  }
+
+  /// Dissolve an application game room
+  Future<void> gameRoomsDelete(String roomId) async {
+    await _client.delete(ApiPaths.imPath('/cloud/game_rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}'));
+  }
+
+  /// List active application game rooms
+  Future<CloudClientGameRoomsListResponse?> clientGameRoomsList([int? pageSize, String? cursor]) async {
+    final query = buildQueryString([
+      QueryParameterSpec('page_size', pageSize, 'form', true, false, null),
+      QueryParameterSpec('cursor', cursor, 'form', true, false, null)
+    ]);
+    final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.imPath('/cloud/client/game_rooms'), query));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CloudClientGameRoomsListResponse.fromJson(map);
+    })();
+  }
+
+  /// Join a game room
+  Future<CloudClientGameRoomsJoinResponse?> clientGameRoomsJoin(String roomId) async {
+    final response = await _client.post(ApiPaths.imPath('/cloud/client/game_rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}/join'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CloudClientGameRoomsJoinResponse.fromJson(map);
+    })();
+  }
+
+  /// Leave a game room
+  Future<CloudClientGameRoomsLeaveResponse?> clientGameRoomsLeave(String roomId) async {
+    final response = await _client.post(ApiPaths.imPath('/cloud/client/game_rooms/${serializePathParameter(roomId, const PathParameterSpec('roomId', 'simple', false))}/leave'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CloudClientGameRoomsLeaveResponse.fromJson(map);
+    })();
+  }
 }
 
 class PathParameterSpec {

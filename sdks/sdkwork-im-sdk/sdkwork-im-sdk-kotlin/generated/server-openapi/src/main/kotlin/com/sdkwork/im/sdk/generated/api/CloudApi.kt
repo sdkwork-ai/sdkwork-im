@@ -240,6 +240,62 @@ class CloudApi(private val client: HttpClient) {
         return client.convertValue(raw, object : TypeReference<CloudClientLogoutResponse>() {})
     }
 
+    /** List application game rooms */
+    suspend fun gameRoomsList(pageSize: Int? = null, cursor: String? = null, status: String? = null): CloudGameRoomsListResponse? {
+        val query = buildQueryString(listOf(
+            QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            QueryParameterSpec("cursor", cursor, "form", true, false, null),
+            QueryParameterSpec("status", status, "form", true, false, null)
+        ))
+        val raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/cloud/game_rooms"), query))
+        return client.convertValue(raw, object : TypeReference<CloudGameRoomsListResponse>() {})
+    }
+
+    /** Create an application game room */
+    suspend fun gameRoomsCreate(body: CloudCreateGameRoomRequest): CloudGameRoomsCreateResponse201? {
+        val raw = client.post(ApiPaths.imPath("/cloud/game_rooms"), body, null, null, "application/json")
+        return client.convertValue(raw, object : TypeReference<CloudGameRoomsCreateResponse201>() {})
+    }
+
+    /** Retrieve an application game room */
+    suspend fun gameRoomsRetrieve(roomId: String): CloudGameRoomsRetrieveResponse? {
+        val raw = client.get(ApiPaths.imPath("/cloud/game_rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}"))
+        return client.convertValue(raw, object : TypeReference<CloudGameRoomsRetrieveResponse>() {})
+    }
+
+    /** Update an application game room */
+    suspend fun gameRoomsUpdate(roomId: String, body: CloudUpdateGameRoomRequest): CloudGameRoomsUpdateResponse? {
+        val raw = client.patch(ApiPaths.imPath("/cloud/game_rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}"), body, null, null, "application/json")
+        return client.convertValue(raw, object : TypeReference<CloudGameRoomsUpdateResponse>() {})
+    }
+
+    /** Dissolve an application game room */
+    suspend fun gameRoomsDelete(roomId: String): Unit {
+        client.delete(ApiPaths.imPath("/cloud/game_rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}"))
+    }
+
+    /** List active application game rooms */
+    suspend fun clientGameRoomsList(pageSize: Int? = null, cursor: String? = null): CloudClientGameRoomsListResponse? {
+        val query = buildQueryString(listOf(
+            QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            QueryParameterSpec("cursor", cursor, "form", true, false, null)
+        ))
+        val raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/cloud/client/game_rooms"), query))
+        return client.convertValue(raw, object : TypeReference<CloudClientGameRoomsListResponse>() {})
+    }
+
+    /** Join a game room */
+    suspend fun clientGameRoomsJoin(roomId: String): CloudClientGameRoomsJoinResponse? {
+        val raw = client.post(ApiPaths.imPath("/cloud/client/game_rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}/join"), null)
+        return client.convertValue(raw, object : TypeReference<CloudClientGameRoomsJoinResponse>() {})
+    }
+
+    /** Leave a game room */
+    suspend fun clientGameRoomsLeave(roomId: String): CloudClientGameRoomsLeaveResponse? {
+        val raw = client.post(ApiPaths.imPath("/cloud/client/game_rooms/${serializePathParameter(roomId, PathParameterSpec("roomId", "simple", false))}/leave"), null)
+        return client.convertValue(raw, object : TypeReference<CloudClientGameRoomsLeaveResponse>() {})
+    }
+
     private data class PathParameterSpec(val name: String, val style: String, val explode: Boolean)
 
     private fun serializePathParameter(value: Any?, spec: PathParameterSpec): String {

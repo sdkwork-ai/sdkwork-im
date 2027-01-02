@@ -1,8 +1,86 @@
 import { imApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CloudAddMembersRequest, CloudConversation, CloudConversationPreferences, CloudConversationPreferencesRequest, CloudCreateDirectConversationRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudDevice, CloudEditMessageRequest, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMember, CloudMessage, CloudSendMessageRequest, CloudSyncEvent, CloudToken, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser, PageInfo } from '../types';
+import type { CloudAddMembersRequest, CloudConversation, CloudConversationPreferences, CloudConversationPreferencesRequest, CloudCreateDirectConversationRequest, CloudCreateGameRoomRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudDevice, CloudEditMessageRequest, CloudGameRoom, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMember, CloudMessage, CloudSendMessageRequest, CloudSyncEvent, CloudToken, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateGameRoomRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser, PageInfo } from '../types';
 
+
+export interface CloudCloudGameRoomsListParams {
+  pageSize?: number;
+  cursor?: string;
+  status?: 'active' | 'dissolved';
+}
+
+export class CloudCloudGameRoomsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** List application game rooms */
+  async list(params?: CloudCloudGameRoomsListParams, requestOptions?: ApiRequestOptions): Promise<{ items: CloudGameRoom[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'status', value: params?.status, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: CloudGameRoom[]; pageInfo: PageInfo; }>(appendQueryString(imApiPath(`/cloud/game_rooms`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+
+/** Create an application game room */
+  async create(body: CloudCreateGameRoomRequest, requestOptions?: ApiRequestOptions): Promise<CloudGameRoom> {
+    return this.client.request<CloudGameRoom>(imApiPath(`/cloud/game_rooms`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+
+/** Retrieve an application game room */
+  async retrieve(roomId: string, requestOptions?: ApiRequestOptions): Promise<CloudGameRoom> {
+    return this.client.request<CloudGameRoom>(imApiPath(`/cloud/game_rooms/${serializePathParameter(roomId, { name: 'roomId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Update an application game room */
+  async update(roomId: string, body: CloudUpdateGameRoomRequest, requestOptions?: ApiRequestOptions): Promise<CloudGameRoom> {
+    return this.client.request<CloudGameRoom>(imApiPath(`/cloud/game_rooms/${serializePathParameter(roomId, { name: 'roomId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PATCH' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+
+/** Dissolve an application game room */
+  async delete(roomId: string, requestOptions?: ApiRequestOptions): Promise<void> {
+    return this.client.request<void>(imApiPath(`/cloud/game_rooms/${serializePathParameter(roomId, { name: 'roomId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'DELETE' as any });
+  }
+}
+
+export interface CloudCloudClientGameRoomsListParams {
+  pageSize?: number;
+  cursor?: string;
+}
+
+export class CloudCloudClientGameRoomsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** List active application game rooms */
+  async list(params?: CloudCloudClientGameRoomsListParams, requestOptions?: ApiRequestOptions): Promise<{ items: CloudGameRoom[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: CloudGameRoom[]; pageInfo: PageInfo; }>(appendQueryString(imApiPath(`/cloud/client/game_rooms`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+
+/** Join a game room */
+  async join(roomId: string, requestOptions?: ApiRequestOptions): Promise<CloudGameRoom> {
+    return this.client.request<CloudGameRoom>(imApiPath(`/cloud/client/game_rooms/${serializePathParameter(roomId, { name: 'roomId', style: 'simple', explode: false })}/join`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Leave a game room */
+  async leave(roomId: string, requestOptions?: ApiRequestOptions): Promise<CloudGameRoom> {
+    return this.client.request<CloudGameRoom>(imApiPath(`/cloud/client/game_rooms/${serializePathParameter(roomId, { name: 'roomId', style: 'simple', explode: false })}/leave`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
+  }
+}
 
 export class CloudCloudClientSessionsApi {
   private client: HttpClient;
@@ -260,6 +338,7 @@ export class CloudCloudClientApi {
   public readonly sync: CloudCloudClientSyncApi;
   public readonly meDevices: CloudCloudClientMeDevicesApi;
   public readonly sessions: CloudCloudClientSessionsApi;
+  public readonly gameRooms: CloudCloudClientGameRoomsApi;
 
   constructor(client: HttpClient) {
     this.client = client;
@@ -272,6 +351,7 @@ export class CloudCloudClientApi {
     this.sync = new CloudCloudClientSyncApi(client);
     this.meDevices = new CloudCloudClientMeDevicesApi(client);
     this.sessions = new CloudCloudClientSessionsApi(client);
+    this.gameRooms = new CloudCloudClientGameRoomsApi(client);
   }
 
 
@@ -423,6 +503,7 @@ export class CloudApi {
   public readonly cloudGroups: CloudCloudGroupsApi;
   public readonly cloudUsage: CloudCloudUsageApi;
   public readonly cloudClient: CloudCloudClientApi;
+  public readonly cloudGameRooms: CloudCloudGameRoomsApi;
 
   constructor(client: HttpClient) {
     this.cloudUsers = new CloudCloudUsersApi(client);
@@ -431,6 +512,7 @@ export class CloudApi {
     this.cloudGroups = new CloudCloudGroupsApi(client);
     this.cloudUsage = new CloudCloudUsageApi(client);
     this.cloudClient = new CloudCloudClientApi(client);
+    this.cloudGameRooms = new CloudCloudGameRoomsApi(client);
   }
 
 }
