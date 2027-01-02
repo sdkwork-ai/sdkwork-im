@@ -66,12 +66,42 @@ describe('IM application demo packages', () => {
     }
   });
 
-  it('PC and H5 apps lazy-mount the independent demo package route', () => {
+  it('PC and H5 apps lazy-mount the independent demo package route only outside production', () => {
     const pcRoutes = fs.readFileSync(path.join(REPO_ROOT, 'apps/sdkwork-im-pc/src/bootstrap/routes.tsx'), 'utf8');
     assert.match(pcRoutes, /import\('@sdkwork\/im-pc-demo'\)/);
     assert.match(pcRoutes, /path="\/demo\/\*"/);
+    assert.match(pcRoutes, /DEMO_ROUTE_ENABLED = !\/\(\^\|\\\.\)production\$\/u\.test/);
+    assert.match(pcRoutes, /\{DEMO_ROUTE_ENABLED && DemoPage \? <Route path="\/demo\/\*"/);
     const h5App = fs.readFileSync(path.join(REPO_ROOT, 'apps/sdkwork-im-h5/src/App.tsx'), 'utf8');
     assert.match(h5App, /import\("@sdkwork\/im-h5-demo"\)/);
     assert.match(h5App, /path="\/demo\/\*"/);
+    assert.match(h5App, /DEMO_ROUTE_ENABLED = !\/\(\^\|\\\.\)production\$\/u\.test/);
+    assert.match(h5App, /\{DEMO_ROUTE_ENABLED && DemoPage \? \(/);
+  });
+
+  it('every manifest feature has a concrete implementation handler in each application package', () => {
+    const implementations = [
+      ['apps/sdkwork-im-pc/packages/sdkwork-im-pc-demo/src/index.tsx', /feature\.id === "([^"]+)"/g],
+      ['apps/sdkwork-im-h5/packages/sdkwork-im-h5-demo/src/index.tsx', /feature\.id === "([^"]+)"/g],
+      ['apps/sdkwork-im-mini-program/packages/sdkwork-im-mp-demo/src/index.ts', /case "([^"]+)":/g],
+      ['apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_demo/lib/src/demo_registry.dart', /id: '([^']+)'/g],
+      ['apps/sdkwork-im-harmony-mobile/packages/sdkwork-im-harmony-mobile-demo/src/main/ets/Index.ets', /id: '([^']+)'/g],
+    ];
+    for (const [relativePath, pattern] of implementations) {
+      const source = fs.readFileSync(path.join(REPO_ROOT, relativePath), 'utf8');
+      const implemented = new Set([...source.matchAll(pattern)].map((match) => match[1]));
+      assert.ok(implemented.size >= 8, `${relativePath} must implement all data-transfer demo features`);
+    }
+    const miniManifest = JSON.parse(fs.readFileSync(
+      path.join(REPO_ROOT, 'apps/sdkwork-im-mini-program/packages/sdkwork-im-mp-demo/demo.manifest.json'),
+      'utf8',
+    ));
+    const miniSource = fs.readFileSync(
+      path.join(REPO_ROOT, 'apps/sdkwork-im-mini-program/packages/sdkwork-im-mp-demo/src/index.ts'),
+      'utf8',
+    );
+    for (const feature of miniManifest.features) {
+      assert.match(miniSource, new RegExp(`case "${feature.id}":`, 'u'), `mini-program demo must implement ${feature.id}`);
+    }
   });
 });

@@ -1,8 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ImLiveConnection } from "@sdkwork/im-sdk";
 import { getImSdkClient } from "@sdkwork/im-pc-core";
 
 import { IM_PC_DEMO_ROUTE_NAMESPACE, imPcDemoFeatures } from "./demoFeatures";
+import {
+  waitForChannelSubscribed,
+  waitForConnectionOpen,
+  waitForPublished,
+} from "./demoLive";
 
 export { IM_PC_DEMO_ROUTE_NAMESPACE, imPcDemoFeatures };
 export type { ImDemoFeature } from "./demoFeatures";
@@ -24,8 +29,24 @@ export function DemoPage() {
   const [output, setOutput] = useState("Demo ready.");
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<ImLiveConnection | null>(null);
+  const liveRef = useRef<ImLiveConnection | null>(null);
 
   const sdk = useMemo(() => getImSdkClient(), []);
+  useEffect(() => () => {
+    liveRef.current?.disconnect();
+    liveRef.current = null;
+  }, []);
+
+  const ensureLiveConnection = async (): Promise<ImLiveConnection> => {
+    if (liveRef.current) {
+      return liveRef.current;
+    }
+    const connection = await sdk.connect({ deviceId: "pc-demo-device" });
+    liveRef.current = connection;
+    setLive(connection);
+    return connection;
+  };
+
   const run = async (label: string, action: () => Promise<unknown>) => {
     setBusy(true);
     try {
@@ -115,21 +136,21 @@ export function DemoPage() {
               {feature.id === "live-subscribe-frames" && (
                 <button className="rounded bg-blue-600 px-3 py-1 text-white" disabled={busy} onClick={() => void run("Live subscribe", async () => {
                   const id = await ensureChannel();
-                  const connection = await sdk.connect({ deviceId: "pc-demo-device" });
+                  const connection = await ensureLiveConnection();
+                  await waitForConnectionOpen(connection);
                   connection.data.onFrame(({ message }) => setOutput(`data.frame\n${formatResult(message)}`));
-                  connection.data.subscribe([id]);
-                  setLive(connection);
-                  return { subscribed: id };
+                  const subscribedChannels = await waitForChannelSubscribed(connection, id);
+                  return { subscribed: id, subscribedChannels };
                 })}>Run</button>
               )}
               {feature.id === "chunked-large-publish" && (
                 <button className="rounded bg-blue-600 px-3 py-1 text-white" disabled={busy} onClick={() => void run("Chunked publish", async () => {
                   const id = await ensureChannel();
-                  const connection = live ?? await sdk.connect({ deviceId: "pc-demo-device" });
-                  setLive(connection);
-                  connection.data.onPublished((event) => setOutput(`data.published\n${formatResult(event)}`));
+                  const connection = await ensureLiveConnection();
+                  await waitForConnectionOpen(connection);
+                  const published = waitForPublished(connection);
                   const clientMessageId = connection.data.publish(id, new Uint8Array(100 * 1024), { deliveryClass: "standard", protocol: "tcp" });
-                  return { channelId: id, bytes: 102400, clientMessageId };
+                  return { channelId: id, bytes: 102400, clientMessageId, published: await published };
                 })}>Run</button>
               )}
               {feature.id === "stats-pagination" && (
@@ -144,7 +165,11 @@ export function DemoPage() {
         ))}
       </section>
       {live && (
-        <button className="w-fit rounded border px-3 py-1" onClick={() => { live.disconnect(); setLive(null); }}>Disconnect live stream</button>
+        <button className="w-fit rounded border px-3 py-1" onClick={() => {
+          liveRef.current?.disconnect();
+          liveRef.current = null;
+          setLive(null);
+        }}>Disconnect live stream</button>
       )}
       <pre className="max-h-80 overflow-auto rounded bg-gray-950 p-3 text-xs text-gray-100">{output}</pre>
     </div>

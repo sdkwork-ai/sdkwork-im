@@ -16,5 +16,5 @@ caller-scoped stats/pagination.
 ## Verification
 
 ```bash
-node ../../../../scripts/dev/check-im-app-demos.test.mjs
+node ../../../../scripts/dev/sdkwork-im-app-demos.test.mjs
 ```

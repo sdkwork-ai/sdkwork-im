@@ -47,8 +47,11 @@ subscribe/frames, chunked large publish, and caller-scoped stats/pagination.
   the app's core SDK ports.
 
 Production builds must not mount demo routes or include `production` in a manifest's
-`enabledByDefaultIn`; the validator enforces the manifest rule and the application bootstrap
-keeps demo routes out of the default production route graph.
+`enabledByDefaultIn`; the validator enforces the manifest rule and the PC/H5 bootstraps gate the
+lazy demo route on the Vite runtime mode so `*.production` builds never import the demo chunk.
+The mini-program demo service resolves the shared `@sdkwork/im-mp-core` SDK client and waits for
+the live stream open/subscribed/published events with bounded timeouts instead of assuming an
+optimistic send.
 
 ## Scaffolding Another Application Or Feature
 
@@ -73,6 +76,7 @@ From the repository root:
 
 ```bash
 node --test scripts/dev/sdkwork-im-app-demos.test.mjs
+node --test apps/sdkwork-im-mini-program/tests/mini-program-demo-service.test.mjs
 node ../sdkwork-specs/tools/check-app-demo-standard.mjs --root .
 node ../sdkwork-specs/tools/check-app-demo-standard.mjs --root . --feature channel-direct
 node scripts/dev/sdkwork-im-component-spec-consistency.test.mjs

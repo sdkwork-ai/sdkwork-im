@@ -17,4 +17,5 @@ enable the demo package explicitly for development, test, staging, or demo build
 
 ```bash
 node ../../../../scripts/dev/sdkwork-im-app-demos.test.mjs
+node --test ../../tests/mini-program-demo-service.test.mjs
 ```

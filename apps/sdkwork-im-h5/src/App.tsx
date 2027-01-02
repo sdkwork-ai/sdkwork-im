@@ -7,9 +7,12 @@ import { resolveConfiguredImH5ModuleIds } from "./bootstrap/composition";
 
 export { IM_APP_HOME_PATH };
 
-const DemoPage = lazy(() =>
-  import("@sdkwork/im-h5-demo").then((module) => ({ default: module.DemoPage })),
-);
+const DEMO_ROUTE_ENABLED = !/(^|\.)production$/u.test(String(import.meta.env.MODE ?? ""));
+const DemoPage = DEMO_ROUTE_ENABLED
+  ? lazy(() =>
+    import("@sdkwork/im-h5-demo").then((module) => ({ default: module.DemoPage })),
+  )
+  : null;
 
 export default function App() {
   const moduleIds = resolveConfiguredImH5ModuleIds();
@@ -18,14 +21,16 @@ export default function App() {
     <HashRouter>
       <AuthGate>
         <ImH5Shell moduleIds={moduleIds}>
-          <Route
-            path="/demo/*"
-            element={
-              <Suspense fallback={null}>
-                <DemoPage />
-              </Suspense>
-            }
-          />
+          {DEMO_ROUTE_ENABLED && DemoPage ? (
+            <Route
+              path="/demo/*"
+              element={
+                <Suspense fallback={null}>
+                  <DemoPage />
+                </Suspense>
+              }
+            />
+          ) : null}
         </ImH5Shell>
       </AuthGate>
     </HashRouter>
