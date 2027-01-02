@@ -43,8 +43,11 @@ and SDK generation with the rest of IM.
   Publishers may add, adjust, or remove `member`/`subscriber` entries, but cannot
   alter or remove the owner or peer publishers. Owners may manage any non-owner
   member.
-- Channel creation supports idempotent direct lookup; acknowledgement cursors are
-  monotonic and clamped to the latest channel sequence.
+- Channel creation supports idempotent direct lookup, serialized per canonical direct
+  key so concurrent creates from either peer converge on one channel; acknowledgement
+  cursors are monotonic and clamped to the latest channel sequence.
+- Node-wide channel capacity is reserved atomically; concurrent creates across
+  tenants cannot exceed `SDKWORK_IM_DATA_MAX_TOTAL_CHANNELS`.
 - Publishing is idempotent per `(senderPrincipalId, clientMessageId)` within retained
   message history.
 - Payload sizes are bounded by tier, channel, and node caps (`413` when exceeded).

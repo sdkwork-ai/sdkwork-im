@@ -340,6 +340,7 @@ struct DataTransferRuntimeInner {
     rate_buckets: DashMap<String, TokenBucket>,
     next_link_generation: AtomicU64,
     scope_metrics: DashMap<MetricsScopeKey, Arc<Metrics>>,
+    direct_channel_locks: Vec<Mutex<()>>,
 }
 
 impl DataTransferRuntimeInner {
@@ -380,6 +381,7 @@ impl DataTransferRuntime {
                 rate_buckets: DashMap::new(),
                 next_link_generation: AtomicU64::new(1),
                 scope_metrics: DashMap::new(),
+                direct_channel_locks: (0..64).map(|_| Mutex::new(())).collect(),
             }),
         }
     }
@@ -459,18 +461,30 @@ impl DataTransferRuntime {
             None
         };
 
-        if let Some(key) = direct_key.as_deref()
-            && let Some(existing_id) = self.inner.direct_channels.get(key)
-        {
-            if let Some(cell) = self.inner.channels.get(existing_id.value().as_str()) {
-                let state = lock_channel(cell.value())?;
-                self.verify_scope(&state.channel, caller)?;
-                return Ok(CreateChannelOutcome {
-                    channel: state.channel.clone(),
-                    created: false,
-                });
+        let _direct_guard = match direct_key.as_deref() {
+            Some(key) => {
+                let shard = direct_key_shard(key, self.inner.direct_channel_locks.len());
+                let guard = self.inner.direct_channel_locks[shard]
+                    .lock()
+                    .map_err(|_| {
+                        DataTransferError::Internal(
+                            "direct channel creation lock poisoned".into(),
+                        )
+                    })?;
+                if let Some(existing_id) = self.inner.direct_channels.get(key)
+                    && let Some(cell) = self.inner.channels.get(existing_id.value().as_str())
+                {
+                    let state = lock_channel(cell.value())?;
+                    self.verify_scope(&state.channel, caller)?;
+                    return Ok(CreateChannelOutcome {
+                        channel: state.channel.clone(),
+                        created: false,
+                    });
+                }
+                Some(guard)
             }
-        }
+            None => None,
+        };
 
         let max_members_limit = self.inner.config.max_members_for_mode(request.mode);
         let max_members = match request.max_members {
@@ -559,16 +573,24 @@ impl DataTransferRuntime {
                 "tenant channel limit reached",
             ));
         }
-        let total_now = self.inner.total_channels.load(Ordering::Relaxed);
-        if total_now >= self.inner.config.max_total_channels {
-            return Err(DataTransferError::CapacityExceeded(
-                "node channel limit reached",
-            ));
+        let mut total_now = self.inner.total_channels.load(Ordering::Relaxed);
+        loop {
+            if total_now >= self.inner.config.max_total_channels {
+                return Err(DataTransferError::CapacityExceeded(
+                    "node channel limit reached",
+                ));
+            }
+            match self.inner.total_channels.compare_exchange_weak(
+                total_now,
+                total_now + 1,
+                Ordering::AcqRel,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => break,
+                Err(actual) => total_now = actual,
+            }
         }
         *tenant_count += 1;
-        self.inner
-            .total_channels
-            .fetch_add(1, Ordering::Relaxed);
 
         let now_ms = now_ms();
         let channel_id = generate_id("dch");
@@ -773,6 +795,17 @@ impl DataTransferRuntime {
                 return Err(DataTransferError::AccessDenied);
             }
             state.channel.clone()
+        };
+        let _direct_guard = match channel.direct_key.as_deref() {
+            Some(key) => {
+                let shard = direct_key_shard(key, self.inner.direct_channel_locks.len());
+                Some(self.inner.direct_channel_locks[shard].lock().map_err(|_| {
+                    DataTransferError::Internal(
+                        "direct channel creation lock poisoned".into(),
+                    )
+                })?)
+            }
+            None => None,
         };
         self.inner.channels.remove(channel_id);
         if let Some(key) = channel.direct_key.as_deref() {
@@ -1734,6 +1767,15 @@ fn validate_metadata(metadata: &BTreeMap<String, String>) -> DataTransferResult<
         }
     }
     Ok(())
+}
+
+fn direct_key_shard(key: &str, shard_count: usize) -> usize {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in key.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    (hash as usize) % shard_count.max(1)
 }
 
 fn encode_member_cursor(role: DataMemberRole, principal_id: &str) -> String {

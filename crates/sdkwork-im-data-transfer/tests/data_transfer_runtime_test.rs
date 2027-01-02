@@ -1282,3 +1282,74 @@ fn member_list_paginates_by_role_then_principal_with_opaque_cursor() {
         .list_members(&owner, channel_id.as_str(), None, Some(201))
         .is_err());
 }
+
+#[test]
+fn concurrent_direct_channel_creation_is_idempotent() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let mut handles = Vec::new();
+    for worker in 0..16u32 {
+        let runtime = runtime.clone();
+        handles.push(std::thread::spawn(move || {
+            let (caller_id, peer_id) = if worker % 2 == 0 {
+                ("alice", "bob")
+            } else {
+                ("bob", "alice")
+            };
+            let caller = caller(caller_id);
+            let outcome = runtime
+                .create_channel(
+                    &caller,
+                    CreateChannelRequest {
+                        mode: DataChannelMode::Direct,
+                        direct_peer_principal_id: Some(peer_id.into()),
+                        delivery_class: Some(DataDeliveryTier::Realtime),
+                        ..CreateChannelRequest::default()
+                    },
+                )
+                .expect("concurrent direct create");
+            (outcome.channel.channel_id, outcome.created)
+        }));
+    }
+    let mut results = Vec::new();
+    for handle in handles {
+        results.push(handle.join().expect("join direct creator"));
+    }
+    let channel_id = results[0].0.clone();
+    assert!(results.iter().all(|(id, _)| id == &channel_id));
+    assert_eq!(results.iter().filter(|(_, created)| *created).count(), 1);
+    let stats = runtime.stats();
+    assert_eq!(stats.channel_count, 1);
+    assert_eq!(stats.total_channels_created, 1);
+}
+
+#[test]
+fn node_channel_capacity_reservation_is_atomic_under_concurrency() {
+    let runtime = DataTransferRuntime::new(DataTransferConfig {
+        max_total_channels: 5,
+        publish_rate_per_second: 10_000.0,
+        publish_burst: 20_000.0,
+        ..DataTransferConfig::default()
+    });
+    let mut handles = Vec::new();
+    for index in 0..20u32 {
+        let runtime = runtime.clone();
+        handles.push(std::thread::spawn(move || {
+            let caller = caller_on(&format!("tenant-{index}"), "0", "owner");
+            runtime.create_channel(&caller, CreateChannelRequest::default())
+        }));
+    }
+    let mut created = 0usize;
+    let mut capacity_errors = 0usize;
+    for handle in handles {
+        match handle.join().expect("join creator") {
+            Ok(_) => created += 1,
+            Err(DataTransferError::CapacityExceeded(_)) => capacity_errors += 1,
+            Err(other) => panic!("unexpected create error: {other}"),
+        }
+    }
+    assert_eq!(created, 5);
+    assert_eq!(capacity_errors, 15);
+    let stats = runtime.stats();
+    assert_eq!(stats.channel_count, 5);
+    assert_eq!(stats.total_channels_created, 5);
+}
