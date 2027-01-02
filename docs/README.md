@@ -76,6 +76,7 @@ or `changelogs/`.
 
 - [IM Cloud developer quickstart](guides/im-cloud-quickstart.md)
 - [IM Cloud multi-tenant SDK integration](guides/im-cloud-sdk-integration.md)
+- [IM data transfer developer guide](guides/im-data-transfer.md)
 - [Public documentation site](sites/README.md)
 - [Operations manual](operations/OPERATIONS_MANUAL.md)
 - [Disaster recovery](operations/DISASTER_RECOVERY.md)

@@ -1,0 +1,149 @@
+# IM Data Transfer Contract
+
+Status: active
+Owner: `im-platform`
+Surface: `/im/v3/api/data/*`, CCP data business commands (`cc.data.*`), UDP data datagrams
+Component authority: `crates/sdkwork-im-data-transfer/specs/component.spec.json`
+
+## 1. Purpose
+
+Sdkwork IM owns a generic, tiered data transfer plane for realtime application state,
+game synchronization, device telemetry, and low-priority bulk payloads. It is an IM
+capability and shares authentication, tenant/organization isolation, transport links,
+and SDK generation with the rest of IM.
+
+## 2. Delivery Tiers
+
+| Tier | Semantics | Default protocol | Default TTL | Default payload limit | Default retention |
+| --- | --- | --- | --- | --- | --- |
+| `realtime` | Best-effort, low latency, drop-oldest per link, no mandatory ACK | `udp` | 5 s | 32 KiB | 256 messages |
+| `standard` | Reliable ordered, retention, ACK cursor, pull recovery | `tcp` | 1 h | 1 MiB | 2,000 messages |
+| `bulk` | Low-priority store-and-forward, isolated link lane, larger payloads | `tcp` | 24 h | 4 MiB | 2,000 messages |
+
+- `http` is rejected for `realtime`.
+- Channel policy declares `allowedProtocols`; `data` publish requests are validated
+  against the channel protocol list and tier compatibility.
+- Each link has isolated bounded lanes: `realtime` (drop-oldest), `standard`
+  (drop-newest), `bulk` (drop-newest). A bulk burst cannot evict or starve realtime
+  frames. Consumers drain realtime first, then standard, then bulk.
+
+## 3. Channel Model
+
+| Mode | Membership | Publish authorization |
+| --- | --- | --- |
+| `direct` | Fixed pair of principals; idempotent canonical key per tenant/organization | Either member |
+| `group` | Owner-managed member set, bounded by `maxMembers` | Owner, publisher, member |
+| `broadcast` | Owner plus subscribers who may self-join as `subscriber` | Owner or publisher only |
+
+- Every operation is bound to the verified caller tenant and organization.
+- Cross-tenant and cross-organization identifiers resolve as `data_channel_not_found`.
+- Non-member access fails with `data_channel_access_denied` (`403`).
+- Channel creation supports idempotent direct lookup; acknowledgement cursors are
+  monotonic and clamped to the latest channel sequence.
+- Publishing is idempotent per `(senderPrincipalId, clientMessageId)` within retained
+  message history.
+- Payload sizes are bounded by tier, channel, and node caps (`413` when exceeded).
+- Each channel retains a bounded log; trimming advances `trimmedThroughSeq`.
+
+## 4. HTTP Contract
+
+Authority: `apis/open-api/im/sdkwork-im-im.openapi.yaml` (`data` tag).
+
+| Method | Path | operationId | Success |
+| --- | --- | --- | --- |
+| GET | `/im/v3/api/data/channels` | `data.channels.list` | `200` cursor page |
+| POST | `/im/v3/api/data/channels` | `data.channels.create` | `201` item |
+| GET | `/im/v3/api/data/channels/{channelId}` | `data.channels.retrieve` | `200` item |
+| PATCH | `/im/v3/api/data/channels/{channelId}` | `data.channels.update` | `200` item |
+| DELETE | `/im/v3/api/data/channels/{channelId}` | `data.channels.delete` | `204` |
+| GET | `/im/v3/api/data/channels/{channelId}/members` | `data.channels.members.list` | `200` page |
+| POST | `/im/v3/api/data/channels/{channelId}/members` | `data.channels.members.create` | `201` item |
+| DELETE | `/im/v3/api/data/channels/{channelId}/members/{principalId}` | `data.channels.members.delete` | `204` |
+| GET | `/im/v3/api/data/channels/{channelId}/messages` | `data.channels.messages.list` | `200` cursor page |
+| POST | `/im/v3/api/data/channels/{channelId}/messages` | `data.channels.messages.create` | `201` item |
+| POST | `/im/v3/api/data/channels/{channelId}/ack` | `data.channels.ack` | `200` item |
+| GET | `/im/v3/api/data/stats` | `data.stats.retrieve` | `200` item |
+
+All JSON responses use the SDKWork response envelope. All `u64`/`int64` wire fields
+(`ttlMs`, `maxPayloadBytes`, `createdAtMs`, `updatedAtMs`, `seq`, `payloadBytes`,
+`checksum`, counters) are decimal strings and generated SDKs preserve them as strings.
+Payloads are base64-encoded strings so arbitrary binary data is supported.
+List endpoints use opaque cursor pagination with `page_size`.
+
+## 5. CCP And UDP Wire Contract
+
+Business schemas:
+
+| Direction | Kind | Schema | Payload `type` |
+| --- | --- | --- | --- |
+| Client -> server | `cmd` | `cc.data.subscribe.v1` | `data.subscribe` |
+| Client -> server | `cmd` | `cc.data.publish.v1` | `data.publish` |
+| Client -> server | `cmd` | `cc.data.pull.v1` | `data.pull` |
+| Client -> server | `ack` | `cc.data.ack.v1` | `data.ack` |
+| Server -> client | `evt` | `cc.data.subscribed.v1` | `data.subscribed` |
+| Server -> client | `evt` | `cc.data.published.v1` | `data.published` |
+| Server -> client | `evt` | `cc.data.frame.v1` | `data.frame` |
+| Server -> client | `evt` | `cc.data.window.v1` | `data.window` |
+| Server -> client | `evt` | `cc.data.fragment.v1` | `data.fragment` |
+| Server -> client | `ack` | `cc.data.acked.v1` | `data.acked` |
+| Server -> client | `error` | `cc.data.error.v1` | `error` |
+
+- Stream links (WebSocket, TCP, QUIC) reuse the authenticated CCP session and push
+  `data.frame` frames to subscribed links.
+- UDP uses the existing `ccp/udp/1` CCP envelope. After full IAM dual-token
+  verification in `auth_bind`, the server returns `udp_session_token` and
+  `udp_session_ttl_secs` in `auth_ok`; subsequent UDP data datagrams include
+  `dataSessionToken`.
+- UDP pushes are fragmented at `SDKWORK_IM_DATA_UDP_FRAGMENT_PAYLOAD_BYTES` with
+  message metadata, fragment index/count, total bytes, and FNV-1a checksum.
+- Fragment reassembly is bounded by pending message count, byte budget, per-fragment
+  size, and timeout; corruption, conflicting metadata, and oversized assemblies are
+  rejected with `data_fragment_invalid`.
+
+## 6. Reliability, Backpressure, And Security
+
+- Per-principal token buckets enforce `publish_rate_per_second` and `publish_burst`;
+  rate-limited requests fail with `data_rate_limited` and `retryAfterMs` (CCP) or
+  `429` (HTTP).
+- `realtime` overflow evicts the oldest queued frame and increments
+  `total_realtime_dropped`; `standard`/`bulk` overflow drops the incoming frame and
+  increments `total_backpressure_dropped`.
+- Delivered messages remain recoverable through cursor pull and ACK while retained.
+- Channel TTL expiry hides expired messages from pull and advances the pull cursor.
+- Every channel read/write validates tenant, organization, membership, and role.
+- Bearer tokens are never echoed in data payloads or logs; UDP session tokens are
+  opaque random values with bounded TTL.
+
+## 7. SDK Surface
+
+- Nine generated transport SDKs expose the 12 HTTP operations via a `data` API
+  family.
+- The TypeScript composed SDK exposes `client.data` for channel/member/message
+  management and `client.connect().data` for live CCP data commands, including
+  binary payload encoding, UDP token propagation, fragment reassembly, and event
+  subscriptions (`onFrame`, `onPublished`, `onWindow`, `onAcked`, `onSubscribed`,
+  `onError`).
+
+## 8. Configuration
+
+Environment variables (all optional, conservative defaults):
+
+- `SDKWORK_IM_DATA_MAX_CHANNELS_PER_TENANT`
+- `SDKWORK_IM_DATA_MAX_TOTAL_CHANNELS`
+- `SDKWORK_IM_DATA_MAX_PAYLOAD_BYTES_REALTIME|STANDARD|BULK`
+- `SDKWORK_IM_DATA_TTL_MS_REALTIME|STANDARD|BULK`
+- `SDKWORK_IM_DATA_RETAINED_REALTIME|STANDARD|BULK`
+- `SDKWORK_IM_DATA_MAX_MEMBERS_DIRECT|GROUP|BROADCAST`
+- `SDKWORK_IM_DATA_PUBLISH_RATE_PER_SECOND`
+- `SDKWORK_IM_DATA_PUBLISH_BURST`
+- `SDKWORK_IM_DATA_LINK_QUEUE_CAPACITY`
+- `SDKWORK_IM_DATA_UDP_FRAGMENT_PAYLOAD_BYTES`
+- `SDKWORK_IM_REALTIME_UDP_DATA_SESSION_TTL_SECS`
+
+## 9. Persistence Boundary
+
+The runtime keeps channel state, retained messages, ACK cursors, and active links in
+process memory for the current standalone gateway. Durable PostgreSQL channel
+persistence requires a reviewed schema migration under `database/` before enabling
+cross-restart or multi-node channel authority; until then clients use cursor pull
+and ACK semantics within the retained window.

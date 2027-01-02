@@ -1,0 +1,130 @@
+# IM Data Transfer Developer Guide
+
+This guide explains how to use the Sdkwork IM tiered data transfer capability for
+low-latency game state synchronization, reliable application data, and bulk payload
+delivery.
+
+## Delivery Tiers
+
+| Tier | Use when | Protocol hint | Delivery behavior |
+| --- | --- | --- | --- |
+| `realtime` | Player position, input, presence, fast-changing state | `udp` | Best-effort, low latency, drop-oldest per link queue |
+| `standard` | Match events, game actions, reliable state changes | `tcp` or `websocket` | Reliable, retained, pull + ACK recovery |
+| `bulk` | Large snapshots, logs, background assets | `tcp` or `http` | Low priority, flow-controlled, isolated from realtime |
+
+Realtime frames are delivered ahead of standard and bulk frames. A bulk burst never
+evicts realtime frames because each link has separate bounded realtime, standard, and
+bulk lanes.
+
+## Channel Modes
+
+- `direct`: one-to-one channel between two principals. Creating the same pair twice
+  returns the existing channel.
+- `group`: owner-managed membership with owner, publisher, member, and subscriber
+  roles. Any member can publish.
+- `broadcast`: subscribers self-join; only owner/publisher roles can publish.
+
+## HTTP Quick Start
+
+```bash
+BASE=http://127.0.0.1:28080
+# All protected endpoints require the standard IM dual-token headers.
+
+# Create a direct realtime channel to peer user 2
+curl -X POST "$BASE/im/v3/api/data/channels" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -H "Access-Token: $ACCESS_TOKEN" \
+  -d '{
+    "mode": "direct",
+    "directPeerPrincipalId": "2",
+    "deliveryClass": "realtime",
+    "allowedProtocols": ["udp", "tcp"],
+    "ttlMs": "15000"
+  }'
+
+# Publish a binary payload (base64)
+curl -X POST "$BASE/im/v3/api/data/channels/$CHANNEL_ID/messages" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -H "Access-Token: $ACCESS_TOKEN" \
+  -d '{"clientMessageId":"move-1","deliveryClass":"realtime","protocol":"udp","payload":"cG9zaXRpb246MTIsMjA="}'
+
+# Pull retained messages after a cursor, then ACK
+curl "$BASE/im/v3/api/data/channels/$CHANNEL_ID/messages?page_size=50" \
+  -H "Authorization: Bearer $AUTH_TOKEN" -H "Access-Token: $ACCESS_TOKEN"
+curl -X POST "$BASE/im/v3/api/data/channels/$CHANNEL_ID/ack" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $AUTH_TOKEN" -H "Access-Token: $ACCESS_TOKEN" \
+  -d '{"ackedSeq":"1"}'
+```
+
+All int64 fields (`seq`, `ackedSeq`, `ttlMs`, `maxPayloadBytes`, timestamps, checksums,
+and stats counters) are transmitted as decimal strings.
+
+## TypeScript SDK
+
+```ts
+import { ImSdkClient } from '@sdkwork/im-sdk';
+
+const sdk = new ImSdkClient({
+  apiBaseUrl: 'https://im.example.com',
+  authToken: process.env.IM_AUTH_TOKEN,
+  accessToken: process.env.IM_ACCESS_TOKEN,
+});
+
+// Channel management
+const channel = await sdk.data.createGroupChannel('match-room-1', {
+  deliveryClass: 'standard',
+  allowedProtocols: ['tcp', 'websocket', 'udp'],
+});
+await sdk.data.addMember(channel.channelId, { principalId: 'player-2', role: 'member' });
+
+// Publish bytes over HTTP
+const result = await sdk.data.publishBytes(channel.channelId, new Uint8Array([1, 2, 3]), {
+  deliveryClass: 'standard',
+  protocol: 'tcp',
+});
+
+// Live connection over WebSocket/TCP/UDP with automatic fragment reassembly
+const live = await sdk.connect({
+  transport: 'websocket', // or 'tcp' / 'udp' on Node runtimes
+  deviceId: 'device-1',
+});
+live.data.onFrame(({ message }) => {
+  console.log('seq', message.seq, 'bytes', message.payloadBytes);
+});
+live.data.subscribe([channel.channelId]);
+const clientMessageId = live.data.publish(
+  channel.channelId,
+  new Uint8Array([10, 20, 30]),
+  { deliveryClass: 'realtime', protocol: 'udp', ttlMs: 5000 },
+);
+live.data.pull(channel.channelId, '0', 100);
+live.data.ack(channel.channelId, '1');
+```
+
+UDP sessions automatically receive a short-lived `udp_session_token` from the CCP
+`auth_ok` frame; the composed SDK includes it on subsequent UDP data commands and
+reassembles `data.fragment` frames.
+
+## Error Codes
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `data_channel_not_found` | 404 | Channel absent or outside caller tenant/organization |
+| `data_channel_access_denied` | 403 | Caller lacks channel role or membership |
+| `data_channel_mode_invalid` | 400 | Operation not supported by direct/group/broadcast mode |
+| `data_request_invalid` | 400 | Invalid payload, protocol, tier, or cursor |
+| `data_payload_too_large` | 413 | Payload exceeds tier or channel limit |
+| `data_rate_limited` | 429 | Publish rate exceeded, retry later |
+| `data_capacity_exceeded` | 503 | Tenant/node/member channel capacity reached |
+| `data_fragment_invalid` | 400 | Malformed/rejected fragment reassembly |
+
+## Operational Statistics
+
+`GET /im/v3/api/data/stats` returns channel and active link counts plus published,
+message byte, delivered, realtime dropped, backpressure dropped, rate limited,
+duplicate, trimmed, and pending message counters. Use `total_realtime_dropped` to
+monitor best-effort realtime shedding and `total_backpressure_dropped` for reliable
+tier pressure.

@@ -160,6 +160,8 @@ the Discovery control plane as shipped or required runtime authority.
   public ingress ownership.
 - [`im-member-capability.spec.json`](./im-member-capability.spec.json): member and
   authorization capability boundaries.
+- [`IM_DATA_TRANSFER_SPEC.md`](./IM_DATA_TRANSFER_SPEC.md): tiered data channel,
+  CCP/UDP wire, SDK, security, and configuration contract.
 
 ## Canonical Standards
 
