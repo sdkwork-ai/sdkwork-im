@@ -376,7 +376,27 @@ async fn data_channel_http_direct_group_and_broadcast_lifecycle() {
 #[tokio::test]
 async fn data_channel_publish_rate_limit_returns_retry_after_header() {
     let _env = test_env::dev_test_environment();
+    let previous_rate = std::env::var("SDKWORK_IM_DATA_PUBLISH_RATE_PER_SECOND").ok();
+    let previous_burst = std::env::var("SDKWORK_IM_DATA_PUBLISH_BURST").ok();
+    // SAFETY: this test holds the process-wide dev test environment lock and
+    // restores the variables immediately after building the app.
+    #[allow(unsafe_code)]
+    unsafe {
+        std::env::set_var("SDKWORK_IM_DATA_PUBLISH_RATE_PER_SECOND", "0.001");
+        std::env::set_var("SDKWORK_IM_DATA_PUBLISH_BURST", "1");
+    }
     let app = session_gateway::build_app();
+    #[allow(unsafe_code)]
+    unsafe {
+        match previous_rate {
+            Some(value) => std::env::set_var("SDKWORK_IM_DATA_PUBLISH_RATE_PER_SECOND", value),
+            None => std::env::remove_var("SDKWORK_IM_DATA_PUBLISH_RATE_PER_SECOND"),
+        }
+        match previous_burst {
+            Some(value) => std::env::set_var("SDKWORK_IM_DATA_PUBLISH_BURST", value),
+            None => std::env::remove_var("SDKWORK_IM_DATA_PUBLISH_BURST"),
+        }
+    }
     let (status, created) = send(
         &app,
         request(
@@ -399,7 +419,7 @@ async fn data_channel_publish_rate_limit_returns_retry_after_header() {
         .to_owned();
 
     let mut limited = None;
-    for index in 0..2_000u32 {
+    for index in 0..8u32 {
         let request = request(
             "POST",
             &format!("/im/v3/api/data/channels/{channel_id}/messages"),
