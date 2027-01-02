@@ -27,6 +27,8 @@ pub struct DataTransferConfig {
     pub udp_fragment_payload_bytes: usize,
     pub max_dedup_entries_per_channel: usize,
     pub max_queued_messages_per_channel: usize,
+    pub max_rate_limit_buckets: usize,
+    pub max_metric_scopes: usize,
 }
 
 impl Default for DataTransferConfig {
@@ -54,6 +56,8 @@ impl Default for DataTransferConfig {
             udp_fragment_payload_bytes: 1_024,
             max_dedup_entries_per_channel: 4_096,
             max_queued_messages_per_channel: 8_192,
+            max_rate_limit_buckets: 50_000,
+            max_metric_scopes: 50_000,
         }
     }
 }
@@ -123,6 +127,13 @@ impl DataTransferConfig {
             config.udp_fragment_payload_bytes,
         )
         .clamp(256, 16 * 1024);
+        config.max_rate_limit_buckets = env_usize(
+            "SDKWORK_IM_DATA_MAX_RATE_LIMIT_BUCKETS",
+            config.max_rate_limit_buckets,
+        )
+        .max(1);
+        config.max_metric_scopes =
+            env_usize("SDKWORK_IM_DATA_MAX_METRIC_SCOPES", config.max_metric_scopes).max(1);
         config
     }
 

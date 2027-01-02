@@ -316,8 +316,8 @@ impl TokenBucket {
     }
 }
 
-#[derive(Default)]
 struct Metrics {
+    last_activity_ms: AtomicU64,
     total_channels_created: AtomicU64,
     total_channels_deleted: AtomicU64,
     total_messages_published: AtomicU64,
@@ -328,6 +328,24 @@ struct Metrics {
     total_rate_limited: AtomicU64,
     total_duplicates: AtomicU64,
     total_trimmed_messages: AtomicU64,
+}
+
+impl Default for Metrics {
+    fn default() -> Self {
+        Self {
+            last_activity_ms: AtomicU64::new(0),
+            total_channels_created: AtomicU64::new(0),
+            total_channels_deleted: AtomicU64::new(0),
+            total_messages_published: AtomicU64::new(0),
+            total_message_bytes: AtomicU64::new(0),
+            total_deliveries: AtomicU64::new(0),
+            total_realtime_dropped: AtomicU64::new(0),
+            total_backpressure_dropped: AtomicU64::new(0),
+            total_rate_limited: AtomicU64::new(0),
+            total_duplicates: AtomicU64::new(0),
+            total_trimmed_messages: AtomicU64::new(0),
+        }
+    }
 }
 
 type MetricsScopeKey = (String, String, String);
@@ -352,14 +370,46 @@ impl DataTransferRuntimeInner {
         organization_id: &str,
         principal_id: &str,
     ) -> Arc<Metrics> {
-        self.scope_metrics
-            .entry((
-                tenant_id.to_owned(),
-                organization_id.to_owned(),
-                principal_id.to_owned(),
-            ))
+        let key = (
+            tenant_id.to_owned(),
+            organization_id.to_owned(),
+            principal_id.to_owned(),
+        );
+        let now = now_ms();
+        if let Some(metrics) = self.scope_metrics.get(&key) {
+            metrics
+                .value()
+                .last_activity_ms
+                .store(now, Ordering::Relaxed);
+            return Arc::clone(metrics.value());
+        }
+        if self.scope_metrics.len() >= self.config.max_metric_scopes {
+            self.evict_scope_metrics();
+        }
+        let metrics = self
+            .scope_metrics
+            .entry(key)
             .or_insert_with(|| Arc::new(Metrics::default()))
-            .clone()
+            .value()
+            .clone();
+        metrics
+            .last_activity_ms
+            .store(now, Ordering::Relaxed);
+        metrics
+    }
+
+    fn evict_scope_metrics(&self) {
+        let max_entries = self.config.max_metric_scopes.max(1);
+        let remove_count = (max_entries / 10).max(1);
+        let mut candidates: Vec<(MetricsScopeKey, u64)> = self
+            .scope_metrics
+            .iter()
+            .map(|entry| (entry.key().clone(), entry.value().last_activity_ms.load(Ordering::Relaxed)))
+            .collect();
+        candidates.sort_by_key(|(_, activity)| *activity);
+        for (key, _) in candidates.into_iter().take(remove_count) {
+            self.scope_metrics.remove(&key);
+        }
     }
 }
 
@@ -1208,6 +1258,12 @@ impl DataTransferRuntime {
 
         let bucket_key = format!("{}:{}", caller.tenant_id, caller.principal_id);
         {
+            if !self.inner.rate_buckets.contains_key(&bucket_key)
+                && self.inner.rate_buckets.len()
+                    >= self.inner.config.max_rate_limit_buckets
+            {
+                self.evict_rate_limit_buckets();
+            }
             let mut bucket = self
                 .inner
                 .rate_buckets
@@ -1585,6 +1641,31 @@ impl DataTransferRuntime {
             accumulate_metrics(&mut stats, metrics.as_ref());
         }
         Ok(stats)
+    }
+
+    /// Number of active per-principal publish rate-limit buckets.
+    pub fn rate_limit_bucket_count(&self) -> usize {
+        self.inner.rate_buckets.len()
+    }
+
+    /// Number of active per-caller cumulative metric scopes.
+    pub fn metric_scope_count(&self) -> usize {
+        self.inner.scope_metrics.len()
+    }
+
+    fn evict_rate_limit_buckets(&self) {
+        let max_entries = self.inner.config.max_rate_limit_buckets.max(1);
+        let remove_count = (max_entries / 10).max(1);
+        let mut candidates: Vec<(String, Instant)> = self
+            .inner
+            .rate_buckets
+            .iter()
+            .map(|entry| (entry.key().clone(), entry.value().last_refill))
+            .collect();
+        candidates.sort_by_key(|(_, last_refill)| *last_refill);
+        for (key, _) in candidates.into_iter().take(remove_count) {
+            self.inner.rate_buckets.remove(&key);
+        }
     }
 
     pub fn channel_latest_seq(

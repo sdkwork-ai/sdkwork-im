@@ -132,6 +132,11 @@ up to the configured bulk payload cap).
 
 ## Operational Statistics
 
+Per-principal rate-limit buckets and cumulative metric scopes are bounded maps
+(`SDKWORK_IM_DATA_MAX_RATE_LIMIT_BUCKETS` and `SDKWORK_IM_DATA_MAX_METRIC_SCOPES`,
+default 50,000 each); least-recently-used entries are evicted in batches under
+budget pressure.
+
 `GET /im/v3/api/data/stats` returns channel and active link counts plus published,
 message byte, delivered, realtime dropped, backpressure dropped, rate limited,
 duplicate, trimmed, and pending message counters. Statistics are scoped to the

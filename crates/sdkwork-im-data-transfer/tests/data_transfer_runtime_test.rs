@@ -1446,3 +1446,72 @@ fn identifiers_and_subscription_fanout_are_bounded() {
         .expect_err("subscription fanout must be bounded");
     assert!(matches!(error, DataTransferError::InvalidRequest(_)));
 }
+
+#[test]
+fn runtime_rate_buckets_and_metric_scopes_are_bounded() {
+    let runtime = DataTransferRuntime::new(DataTransferConfig {
+        max_rate_limit_buckets: 3,
+        max_metric_scopes: 2,
+        publish_rate_per_second: 10_000.0,
+        publish_burst: 20_000.0,
+        ..DataTransferConfig::default()
+    });
+    let owner = caller("owner");
+    let channel_id = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Standard),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("channel")
+        .channel
+        .channel_id;
+    let members = ["m1", "m2", "m3"];
+    for principal in members {
+        runtime
+            .add_member(&owner, channel_id.as_str(), principal, "user", None)
+            .expect("add member");
+    }
+    runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                payload: b"owner".to_vec(),
+                ..base_publish()
+            },
+        )
+        .expect("owner publish");
+    for (index, principal) in members.iter().enumerate() {
+        let member = caller(principal);
+        runtime
+            .publish(
+                &member,
+                channel_id.as_str(),
+                PublishRequest {
+                    client_message_id: Some(format!("bounded-{index}")),
+                    payload: vec![index as u8; 8],
+                    ..base_publish()
+                },
+            )
+            .expect("member publish");
+        assert!(runtime.rate_limit_bucket_count() <= 3);
+        assert!(runtime.metric_scope_count() <= 2);
+    }
+    // The evicted owner scope must still be usable after budget pressure.
+    runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                payload: b"owner-again".to_vec(),
+                ..base_publish()
+            },
+        )
+        .expect("owner publish after eviction");
+    assert!(runtime.rate_limit_bucket_count() <= 3);
+    assert!(runtime.metric_scope_count() <= 2);
+}

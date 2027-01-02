@@ -166,7 +166,13 @@ Environment variables (all optional, conservative defaults):
 - `SDKWORK_IM_DATA_PUBLISH_BURST`
 - `SDKWORK_IM_DATA_LINK_QUEUE_CAPACITY`
 - `SDKWORK_IM_DATA_UDP_FRAGMENT_PAYLOAD_BYTES`
+- `SDKWORK_IM_DATA_MAX_RATE_LIMIT_BUCKETS` (default 50,000)
+- `SDKWORK_IM_DATA_MAX_METRIC_SCOPES` (default 50,000)
 - `SDKWORK_IM_REALTIME_UDP_DATA_SESSION_TTL_SECS`
+
+Per-principal rate-limit buckets and cumulative metric scopes are bounded maps: when
+a map reaches its configured cap, the least-recently-used entries are evicted in
+batches so long-lived gateways do not accumulate unbounded per-principal state.
 
 ## 9. Persistence Boundary
 
