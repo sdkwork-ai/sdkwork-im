@@ -780,7 +780,7 @@ impl CloudService {
                 &(members.len() as i32),
                 &(max_members as i32),
                 &settings,
-                actor_id,
+                &actor_id,
             ],
         )?;
         tx.execute(
