@@ -189,8 +189,7 @@ class ImIamRuntime {
     ImAppSession? initialSession,
   }) {
     final env = resolveEnvironment();
-    final normalizedBaseUrl =
-        env.iamAppApiBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    final normalizedBaseUrl = env.iamAppApiBaseUrl.trim();
     if (normalizedBaseUrl.isEmpty) {
       throw StateError(
         'SDKWORK_IAM_APP_API_BASE_URL is not configured for this build.',

@@ -42,6 +42,7 @@ are pushed from the address book.
 ## Features
 
 - Direct SDKWork IAM sign-in through `sdkwork_iam_flutter_mobile_auth` and `sdkwork_iam_app_sdk`: password and verification-code login, registration, password reset, account-context selection, and session-aware IM Cloud client tokens (no Appbase redirect or development-credential form)
+- Cloud profiles resolve the IM HTTP/WebSocket surface from the platform API gateway (`SDKWORK_IM_PLATFORM_API_GATEWAY_HTTP_URL`) and IAM app-api origin (`SDKWORK_IAM_APP_API_BASE_URL`), matching the PC/H5 runtime resolution instead of pinning requests to the web application edge
 - Inbox via `im_sdk_generated` `chat.inboxList(20, null)`
 - Conversation timeline and text send via REST (`conversationsMessagesList`, `conversationsMessagesCreate`)
 - WebSocket CCP live updates via `im_sdk_composed` `connect()`:

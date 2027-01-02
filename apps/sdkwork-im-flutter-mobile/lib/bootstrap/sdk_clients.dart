@@ -25,6 +25,9 @@ ImSdkClients createSdkClients({ImAppSession? session}) {
   final bundle = createImSdkClient(
     applicationPublicHttpUrl: env.applicationPublicHttpUrl,
     applicationPublicWebSocketUrl: env.applicationPublicWebSocketUrl,
+    // The resolved environment already prefers the platform API gateway for
+    // cloud profiles; chat media/Drive clients use the same `ImSdkClients`
+    // public HTTP base below.
     accessToken: activeSession?.accessToken ??
         (env.accessToken.isEmpty ? null : env.accessToken),
     authToken: activeSession?.authToken,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sdkwork_iam_flutter_mobile_auth/sdkwork_iam_flutter_mobile_auth.dart';
 import 'package:sdkwork_im_flutter_mobile/app_auth_gate.dart';
+import 'package:sdkwork_im_flutter_mobile/bootstrap/environment.dart';
 import 'package:sdkwork_im_flutter_mobile/bootstrap/iam_runtime.dart';
 
 import 'support/fake_iam_auth.dart';
@@ -87,6 +88,61 @@ void main() {
       expect(config.codeLoginEnabled, isFalse);
       expect(config.registerEnabled, isFalse);
       expect(config.recoveryEnabled, isTrue);
+    });
+  });
+
+  group('Cloud runtime endpoint resolution', () {
+    test('prefers the platform API gateway over the application edge', () {
+      expect(
+        resolveImHttpApiBaseUrl(
+          platformApiGatewayHttpUrl: 'https://api-test.aidaxuesheng.com/',
+          applicationPublicHttpUrl: 'https://aidaxuesheng.com',
+        ),
+        'https://api-test.aidaxuesheng.com',
+      );
+      expect(
+        resolveImHttpApiBaseUrl(
+          platformApiGatewayHttpUrl: '',
+          applicationPublicHttpUrl: 'http://127.0.0.1:18089/',
+        ),
+        'http://127.0.0.1:18089',
+      );
+    });
+
+    test('derives the WebSocket origin only when no explicit value exists', () {
+      expect(
+        resolveImWebSocketBaseUrl(
+          explicitWebSocketUrl: 'wss://api-test.sdkwork.com',
+          httpApiBaseUrl: 'https://api-test.aidaxuesheng.com',
+        ),
+        'wss://api-test.sdkwork.com',
+      );
+      expect(
+        resolveImWebSocketBaseUrl(
+          explicitWebSocketUrl: '',
+          httpApiBaseUrl: 'https://api-test.aidaxuesheng.com',
+        ),
+        'wss://api-test.aidaxuesheng.com',
+      );
+    });
+
+    test('resolves the IAM app-api base with gateway fallback', () {
+      expect(
+        resolveIamAppApiBaseUrl(
+          iamAppApiBaseUrl: 'https://api-test.aidaxuesheng.com',
+          platformApiGatewayHttpUrl: 'https://api-test.aidaxuesheng.com',
+          applicationPublicHttpUrl: 'https://aidaxuesheng.com',
+        ),
+        'https://api-test.aidaxuesheng.com',
+      );
+      expect(
+        resolveIamAppApiBaseUrl(
+          iamAppApiBaseUrl: '',
+          platformApiGatewayHttpUrl: 'https://api-test.aidaxuesheng.com',
+          applicationPublicHttpUrl: 'https://aidaxuesheng.com',
+        ),
+        'https://api-test.aidaxuesheng.com',
+      );
     });
   });
 
