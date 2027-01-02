@@ -232,6 +232,13 @@
       "tokenSecret": "SDKWORK_RELEASE_TOKEN"
     },
     {
+      "id": "sdkwork-open-libs",
+      "repository": "sdkwork-ai/sdkwork-open-libs",
+      "ref": "main",
+      "refInput": "SDKWORK_OPEN_LIBS_REF",
+      "tokenSecret": "SDKWORK_RELEASE_TOKEN"
+    },
+    {
       "id": "sdkwork-order",
       "repository": "sdkwork-ai/sdkwork-order",
       "ref": "main",

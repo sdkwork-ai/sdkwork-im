@@ -226,6 +226,8 @@ sdkwork_im_keyset_cursor = { path = "crates/sdkwork-im-keyset-cursor", package =
 sdkwork_im_realtime_api_paths = { path = "crates/sdkwork-im-realtime-api-paths", package = "sdkwork-im-realtime-api-paths" }
 sdkwork_im_websocket_auth_gate = { path = "crates/sdkwork-im-websocket-auth-gate", package = "sdkwork-im-websocket-auth-gate" }
 sdkwork_utils_rust = { path = "../sdkwork-utils/packages/sdkwork-utils-rust", package = "sdkwork-utils-rust" }
+sdkwork-open-apple = { path = "../sdkwork-open-libs/crates/sdkwork-open-apple" }
+sdkwork-open-google = { path = "../sdkwork-open-libs/crates/sdkwork-open-google" }
 # sdkwork-discovery is deferred until hosted gRPC RPC service processes ship (ADR-20260619).
 sdkwork_iam_web_adapter = { path = "../sdkwork-iam/crates/sdkwork-iam-web-adapter", package = "sdkwork-iam-web-adapter" }
 sdkwork_iam_bootstrap = { path = "../sdkwork-iam/crates/sdkwork-iam-bootstrap", package = "sdkwork-iam-bootstrap" }

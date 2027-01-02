@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
@@ -5,40 +6,41 @@ function quotePowerShellLiteral(value) {
   return `'${String(value).replaceAll("'", "''")}'`;
 }
 
-function pnpmExecutable(platform = process.platform, execPath = process.execPath) {
-  return platform === 'win32' ? execPath : 'pnpm';
-}
-
-function pnpmArgumentPrefix({
-  platform = process.platform,
-  execPath = process.execPath,
-} = {}) {
-  if (platform !== 'win32') {
-    return [];
-  }
-
-  const normalizedExecPath = path.normalize(execPath);
-  return [path.join(path.dirname(normalizedExecPath), 'node_modules', 'pnpm', 'bin', 'pnpm.cjs')];
+function resolveWindowsPnpmLauncher(execPath = process.execPath) {
+  const nodeDir = path.dirname(path.normalize(execPath));
+  const candidates = [
+    path.join(nodeDir, 'node_modules', 'pnpm', 'pnpm.exe'),
+    path.join(nodeDir, 'node_modules', 'pnpm', 'bin', 'pnpm.cjs'),
+    path.join(nodeDir, 'pnpm.cmd'),
+    path.join(nodeDir, 'pnpm.exe'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate))
+    ?? path.join(nodeDir, 'node_modules', 'pnpm', 'pnpm.exe');
 }
 
 function windowsPnpmLauncherArgs(stepArgs = [], options = {}) {
-  const command = pnpmExecutable('win32', options.execPath);
-  const commandArgs = [
-    ...pnpmArgumentPrefix({
-      platform: 'win32',
-      execPath: options.execPath,
-    }),
-    ...stepArgs,
-  ];
-  const commandLine = ['&', quotePowerShellLiteral(command), ...commandArgs.map(quotePowerShellLiteral)].join(' ');
-
-  return [
-    '-NoProfile',
-    '-ExecutionPolicy',
-    'Bypass',
-    '-Command',
-    commandLine,
-  ];
+  const launcher = resolveWindowsPnpmLauncher(options.execPath);
+  if (launcher.toLowerCase().endsWith('.cmd')) {
+    const commandLine = [
+      '&',
+      quotePowerShellLiteral(launcher),
+      ...stepArgs.map(quotePowerShellLiteral),
+    ].join(' ');
+    return {
+      command: 'powershell.exe',
+      args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', commandLine],
+    };
+  }
+  if (launcher.toLowerCase().endsWith('.cjs') || launcher.toLowerCase().endsWith('.mjs')) {
+    return {
+      command: options.execPath,
+      args: [launcher, ...stepArgs],
+    };
+  }
+  return {
+    command: launcher,
+    args: stepArgs,
+  };
 }
 
 export function pnpmProcessSpec(stepArgs = [], {
@@ -46,14 +48,11 @@ export function pnpmProcessSpec(stepArgs = [], {
   execPath = process.execPath,
 } = {}) {
   if (platform === 'win32') {
-    return {
-      command: 'powershell.exe',
-      args: windowsPnpmLauncherArgs(stepArgs, { execPath }),
-    };
+    return windowsPnpmLauncherArgs(stepArgs, { execPath });
   }
 
   return {
-    command: pnpmExecutable(platform, execPath),
+    command: 'pnpm',
     args: stepArgs,
   };
 }

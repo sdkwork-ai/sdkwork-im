@@ -104,7 +104,7 @@ assert.equal(
 );
 assert.match(
   [calls[0].command, ...calls[0].args].join(' '),
-  /pnpm(?:\.cjs)?['"]?\s+['"]?install|pnpm(?:\.cmd)?\s+install/u,
+  /pnpm(?:\.(?:cjs|mjs|cmd|exe))?['"]?\s+['"]?install/u,
   'sdkwork ui runtime dependency preparation must run pnpm install',
 );
 assert.ok(

@@ -29,6 +29,7 @@ const expectedDependencyIds = [
   'sdkwork-kernel',
   'sdkwork-aiot',
   'sdkwork-notary',
+  'sdkwork-open-libs',
   'sdkwork-knowledgebase',
   'sdkwork-sdk-commons',
   'sdkwork-sdk-generator',

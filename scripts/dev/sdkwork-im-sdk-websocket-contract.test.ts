@@ -61,6 +61,21 @@ if (process.env[tsxReentryEnv] !== '1') {
   process.exit(result.status ?? (result.signal ? 1 : 0));
 }
 
+async function waitForCondition(
+  predicate: () => boolean,
+  description: string,
+  timeoutMs = 1000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.ok(predicate(), `timed out waiting for ${description}`);
+}
+
 type FakeWebSocketEventName = 'close' | 'error' | 'message' | 'open';
 
 class FakeWebSocket implements ImWebSocketLike {
@@ -1229,7 +1244,10 @@ async function main(): Promise<void> {
       sessionId: 'session-1',
       deviceId: 'heartbeat-device-1',
     });
-    await new Promise((resolve) => setTimeout(resolve, 12));
+    await waitForCondition(
+      () => heartbeatSocket.sent.slice(3).some((frame) => parseCcpControlType(frame) === 'heartbeat'),
+      'CCP heartbeat frame after opening',
+    );
     assert.equal(
       heartbeatSocket.sent.slice(3).some((frame) => parseCcpControlType(frame) === 'heartbeat'),
       true,
@@ -1290,7 +1308,10 @@ async function main(): Promise<void> {
       sessionId: 'session-1',
       deviceId: 'stale-heartbeat-device-1',
     });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await waitForCondition(
+      () => staleHeartbeatStates.includes('closed'),
+      'stale heartbeat timeout closed state',
+    );
     assert.deepEqual(staleHeartbeatStates, ['connecting', 'open', 'error', 'closed']);
     assert.deepEqual(staleHeartbeatErrors[0], {
       code: 'websocket_heartbeat_timeout',
@@ -1466,7 +1487,10 @@ async function main(): Promise<void> {
     const connectTimeoutErrors: unknown[] = [];
     connectTimeoutConnection.lifecycle.onStateChange((state) => connectTimeoutStates.push(state.status));
     connectTimeoutConnection.lifecycle.onError((error) => connectTimeoutErrors.push(error));
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(
+      () => connectTimeoutStates.includes('error'),
+      'connection timeout error state',
+    );
 
     assert.deepEqual(connectTimeoutStates, ['connecting', 'error']);
     assert.deepEqual(connectTimeoutErrors, [
@@ -1680,7 +1704,10 @@ async function main(): Promise<void> {
     timeoutAuthConnection.lifecycle.onStateChange((state) => timeoutBrowserStates.push(state.status));
     timeoutAuthConnection.lifecycle.onError((error) => timeoutBrowserErrors.push(error));
     timeoutBrowserSocket.open();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(
+      () => timeoutBrowserStates.includes('closed'),
+      'browser auth timeout closed state',
+    );
 
     assert.deepEqual(timeoutBrowserStates, ['connecting', 'error', 'closed']);
     assert.equal(timeoutBrowserErrors.length, 1, 'browser auth timeout must notify lifecycle error handlers');

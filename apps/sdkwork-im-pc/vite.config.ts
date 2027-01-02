@@ -195,7 +195,10 @@ const authRuntimePcReactSourceRoot = path.resolve(
   repoRoot,
   '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src',
 );
-const authRuntimePcReactEntry = path.resolve(authRuntimePcReactSourceRoot, 'index.ts');
+const authRuntimePcReactEntry = path.resolve(
+  repoRoot,
+  '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src/index.ts',
+);
 const authPcReactAuthEntry = path.resolve(
   repoRoot,
   '../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src/auth.ts',

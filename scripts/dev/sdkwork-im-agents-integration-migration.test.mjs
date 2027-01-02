@@ -44,19 +44,39 @@ test('IM Agents integration schema is baseline-owned and IM-owned', () => {
 });
 
 test('new IM migration rollback metadata matches paired files', () => {
-  // DATABASE_FRAMEWORK_SPEC 7.1: a .down.sql is optional and allowed only
+  // DATABASE_FRAMEWORK_SPEC 7.1/7.2: a .down.sql is optional and allowed only
   // for a tested, bounded, data-preserving reversal that declares
   // `reversible: true` + `rollback: down-migration`. Irreversible or lossy
   // migrations declare `reversible: false` with a forward-fix / restore
-  // strategy and must not ship a misleading down migration.
+  // strategy and must not ship a misleading down migration. Historical
+  // migrations are immutable and may carry corrected metadata in the
+  // `migrations/postgres/metadata.json` sidecar.
   const files = readdirSync(migrationRoot);
+  const sidecarPath = path.join(migrationRoot, 'metadata.json');
+  const sidecar = files.includes('metadata.json')
+    ? JSON.parse(readFileSync(sidecarPath, 'utf8'))
+    : null;
+  assert.equal(sidecar?.kind, 'sdkwork.database.migration-metadata');
+  assert.equal(sidecar?.sourcePolicy, 'historical-immutable');
+  const sidecarMigrations = sidecar?.migrations ?? {};
   for (const upName of files.filter(
     (fileName) => /^(?:000[5-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})_.*\.up\.sql$/u.test(fileName),
   )) {
     const downName = upName.replace(/\.up\.sql$/u, '.down.sql');
     const upSource = readFileSync(path.join(migrationRoot, upName), 'utf8');
-    const reversible = /^-- reversible:\s*(\S+)\s*$/mu.exec(upSource)?.[1];
-    const rollback = /^-- rollback:\s*(.+?)\s*$/mu.exec(upSource)?.[1] ?? '';
+    const correction = sidecarMigrations[upName];
+    if (correction !== undefined) {
+      assert.equal(typeof correction, 'object');
+      assert.notEqual(correction, null);
+      assert.ok(
+        typeof correction.correctionReason === 'string' && correction.correctionReason.trim().length > 0,
+        `${upName} sidecar correction must declare correctionReason`,
+      );
+    }
+    const reversible = correction?.reversible
+      ?? /^-- reversible:\s*(\S+)\s*$/mu.exec(upSource)?.[1];
+    const rollback = correction?.rollback
+      ?? /^-- rollback:\s*(.+?)\s*$/mu.exec(upSource)?.[1] ?? '';
     const hasDown = files.includes(downName);
     if (hasDown) {
       assert.equal(

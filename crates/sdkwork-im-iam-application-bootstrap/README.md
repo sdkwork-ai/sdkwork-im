@@ -12,7 +12,7 @@ sdkwork-iam/crates/sdkwork-iam-embedded-application-bootstrap
 
 Standalone IM embeds IAM locally, so the gateway calls `ensure_im_tenant_application_runtime_from_env` after IAM schema bootstrap and before credential-entry routes go live.
 
-`ensure_im_tenant_application_runtime_from_env` resolves the IM repository app root through `resolve_im_repo_root()` and calls `ensure_tenant_application_from_app_root_with_env_and_fallback`. The existing-pool entrypoint calls `ensure_tenant_applications_from_app_root_on_pool`. Both shared paths discover the repository manifest and direct manifest-bearing `apps/*` roots. The adapter must not use `ensure_tenant_application_from_app_root_with_env`, which silently skips provisioning when `SDKWORK_*_APP_ROOT` is unset.
+`ensure_im_tenant_application_runtime_from_env` resolves the IM repository app root through `resolve_im_repo_root()` and calls `ensure_tenant_application_from_app_root_with_env_and_fallback`. The existing-pool entrypoint calls `ensure_installations_from_app_root_on_pool`. Both shared paths discover the repository manifest and direct manifest-bearing `apps/*` roots. The adapter must not use `ensure_tenant_application_from_app_root_with_env`, which silently skips provisioning when `SDKWORK_*_APP_ROOT` is unset.
 
 ## Runtime identities
 

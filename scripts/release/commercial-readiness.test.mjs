@@ -40,6 +40,7 @@ test('commercial readiness checks cover the verified frontend and backend gate c
       'production-security-standard',
       'app-context-module-standard',
       'im-sdk-flutter-composed-test',
+      'flutter-mobile-pub-get',
       'flutter-mobile-analyze',
       'flutter-mobile-test',
       'pc-e2e-smoke',

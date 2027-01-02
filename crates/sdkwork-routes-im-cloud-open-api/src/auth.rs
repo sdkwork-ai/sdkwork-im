@@ -28,6 +28,14 @@ impl ImCloudOpenApiResolver {
 
 #[async_trait]
 impl WebRequestContextResolver for ImCloudOpenApiResolver {
+    fn uses_verified_signatures(&self) -> bool {
+        true
+    }
+
+    fn uses_custom_dual_token_credentials(&self) -> bool {
+        true
+    }
+
     async fn resolve_api_key(&self, raw_api_key: &str) -> Result<WebRequestPrincipal, WebFrameworkError> {
         let service = self.service.clone();
         let raw = raw_api_key.to_owned();

@@ -52,6 +52,10 @@ export function resolveFlutterExecutable(platform = process.platform) {
   return platform === 'win32' ? 'flutter.bat' : 'flutter';
 }
 
+export function resolveDartExecutable(platform = process.platform) {
+  return platform === 'win32' ? 'dart.bat' : 'dart';
+}
+
 export function shouldUseShellForCommand(command, platform = process.platform) {
   const normalized = String(command ?? '').trim();
   return platform === 'win32' && /\.(cmd|bat)$/i.test(normalized);
@@ -63,6 +67,7 @@ export function buildCommercialReadinessChecks({
 } = {}) {
   const pnpmExecutable = resolvePnpmExecutable(platform);
   const flutterExecutable = resolveFlutterExecutable(platform);
+  const dartExecutable = resolveDartExecutable(platform);
   const nodeExecutable = process.execPath;
   const pnpmRuntimeEnv = {
     CI: 'true',
@@ -161,18 +166,25 @@ export function buildCommercialReadinessChecks({
       args: ['test'],
     },
     {
+      id: 'flutter-mobile-pub-get',
+      label: 'Sdkwork IM Flutter mobile dependency resolution',
+      cwd: path.join(repoRoot, 'apps', 'sdkwork-im-flutter-mobile'),
+      command: dartExecutable,
+      args: ['pub', 'get', '--enforce-lockfile'],
+    },
+    {
       id: 'flutter-mobile-analyze',
       label: 'Sdkwork IM Flutter mobile analyze',
       cwd: path.join(repoRoot, 'apps', 'sdkwork-im-flutter-mobile'),
       command: flutterExecutable,
-      args: ['analyze', '--no-fatal-infos'],
+      args: ['analyze', '--no-pub', '--no-fatal-infos'],
     },
     {
       id: 'flutter-mobile-test',
       label: 'Sdkwork IM Flutter mobile widget tests',
       cwd: path.join(repoRoot, 'apps', 'sdkwork-im-flutter-mobile'),
       command: flutterExecutable,
-      args: ['test'],
+      args: ['test', '--no-pub'],
     },
     {
       id: 'pc-e2e-smoke',

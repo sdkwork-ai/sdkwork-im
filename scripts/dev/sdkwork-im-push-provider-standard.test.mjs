@@ -26,7 +26,7 @@ assert.match(
 );
 assert.match(
   fcmSource,
-  /FCM_LEGACY_URL/u,
+  /FCM_LEGACY_(?:SEND_)?URL/u,
   'FCM adapter must implement legacy HTTP transport when server key is configured',
 );
 assert.match(

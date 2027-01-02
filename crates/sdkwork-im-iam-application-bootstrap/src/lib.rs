@@ -4,8 +4,8 @@ use std::path::PathBuf;
 
 use sdkwork_iam_embedded_application_bootstrap::{
     EmbeddedApplicationBootstrapOptions,
-    ensure_tenant_application_from_app_root_with_env_and_fallback,
-    ensure_tenant_applications_from_app_root_on_pool, resolve_application_app_root,
+    ensure_installations_from_app_root_on_pool,
+    ensure_tenant_application_from_app_root_with_env_and_fallback, resolve_application_app_root,
 };
 use sqlx::PgPool;
 
@@ -18,7 +18,7 @@ pub async fn ensure_im_tenant_application_runtime(
         environment: environment.to_owned(),
         ..EmbeddedApplicationBootstrapOptions::default()
     };
-    ensure_tenant_applications_from_app_root_on_pool(pg, app_root.as_path(), &options, None, &[])
+    ensure_installations_from_app_root_on_pool(pg, app_root.as_path(), &options, None, &[])
         .await
 }
 

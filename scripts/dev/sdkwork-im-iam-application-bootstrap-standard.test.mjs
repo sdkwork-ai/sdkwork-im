@@ -51,7 +51,7 @@ const databaseHostSource = read('crates/sdkwork-iam-database-host/src/lib.rs', i
 
 assert.match(
   bootstrapSource,
-  /ensure_tenant_applications_from_app_root_on_pool\(/u,
+  /ensure_installations_from_app_root_on_pool\(/u,
   'IM adapter must delegate existing-pool provisioning to shared application-root discovery.',
 );
 

@@ -9,12 +9,16 @@ const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 
 test('sdkwork im sdk websocket contract runs from the node entrypoint', () => {
   ensureImSdkGeneratedTransportBuilt({ quiet: true });
-  const result = spawnSync(process.execPath, ['scripts/dev/sdkwork-im-sdk-websocket-contract.test.ts'], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-    shell: false,
-    windowsHide: process.platform === 'win32',
-  });
+  const result = spawnSync(
+    process.execPath,
+    ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'scripts/dev/sdkwork-im-sdk-websocket-contract.test.ts'],
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      shell: false,
+      windowsHide: process.platform === 'win32',
+    },
+  );
 
   assert.equal(
     result.status,

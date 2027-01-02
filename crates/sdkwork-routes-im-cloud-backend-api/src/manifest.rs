@@ -11,6 +11,9 @@ use crate::paths;
 
 pub const API_SURFACE: &str = "backend-api";
 
+const CONTROL_READ: &str = "control.read";
+const CONTROL_WRITE: &str = "control.write";
+
 const fn route(
     method: HttpMethod,
     path: &'static str,
@@ -45,5 +48,21 @@ pub const ROUTES: &[HttpRoute] = &[
 ];
 
 pub fn route_manifest() -> HttpRouteManifest {
-    HttpRouteManifest::new(ROUTES)
+    // IM Cloud console management is a privileged control surface. Require the
+    // same control-plane permission scope as the console route guard and the
+    // other backend management modules (control.read for reads, control.write
+    // for mutations) so the backend API cannot be called by an arbitrary
+    // tenant member who bypasses the frontend guard.
+    let routes = ROUTES
+        .iter()
+        .map(|route| {
+            let permission = if route.method == HttpMethod::Get {
+                CONTROL_READ
+            } else {
+                CONTROL_WRITE
+            };
+            route.with_required_permission(permission)
+        })
+        .collect::<Vec<_>>();
+    HttpRouteManifest::new(&routes)
 }
