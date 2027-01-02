@@ -1925,7 +1925,10 @@ mod tests {
             assert_eq!(subscribed.schema, "cc.data.subscribed.v1");
         }
 
-        let payload = sdkwork_utils_rust::base64_encode(b"udp-position-42");
+        let large_payload: Vec<u8> = (0..3_000u32)
+            .map(|value| (value % 251) as u8)
+            .collect();
+        let payload = sdkwork_utils_rust::base64_encode(large_payload.as_slice());
         let client_one_publish = encode_udp_business_datagram(
             "cc.data.publish.v1",
             "cmd",
@@ -1948,15 +1951,44 @@ mod tests {
             serde_json::from_str(published.payload.as_str()).expect("published json");
         assert_eq!(published_payload["message"]["seq"], "1");
 
-        let pushed = recv_udp_envelope(&client_two).await;
-        assert_eq!(pushed.schema, "cc.data.fragment.v1");
-        let pushed_payload: Value =
-            serde_json::from_str(pushed.payload.as_str()).expect("fragment json");
-        assert_eq!(pushed_payload["channelId"], channel.channel_id);
-        assert_eq!(pushed_payload["seq"], "1");
-        assert_eq!(pushed_payload["payload"], payload);
-        assert_eq!(pushed_payload["fragmentCount"], 1);
-
+        let mut fragments: Vec<(u32, Value)> = Vec::new();
+        let mut expected_count = 0u32;
+        loop {
+            let pushed = recv_udp_envelope(&client_two).await;
+            assert_eq!(pushed.schema, "cc.data.fragment.v1");
+            let pushed_payload: Value =
+                serde_json::from_str(pushed.payload.as_str()).expect("fragment json");
+            assert_eq!(pushed_payload["channelId"], channel.channel_id);
+            assert_eq!(pushed_payload["seq"], "1");
+            if expected_count == 0 {
+                expected_count = pushed_payload["fragmentCount"]
+                    .as_u64()
+                    .expect("fragment count") as u32;
+                assert!(expected_count > 1, "large udp payload must fragment");
+            }
+            let index = pushed_payload["fragmentIndex"]
+                .as_u64()
+                .expect("fragment index") as u32;
+            fragments.push((index, pushed_payload));
+            if fragments.len() == expected_count as usize {
+                break;
+            }
+        }
+        fragments.sort_by_key(|(index, _)| *index);
+        let mut reassembled = Vec::new();
+        for (expected_index, (index, fragment)) in fragments.iter().enumerate() {
+            assert_eq!(*index as usize, expected_index);
+            let chunk = sdkwork_utils_rust::base64_decode(
+                fragment["payload"].as_str().expect("fragment payload"),
+            )
+            .expect("fragment base64");
+            reassembled.extend_from_slice(chunk.as_slice());
+        }
+        assert_eq!(reassembled, large_payload);
+        let expected_checksum =
+            sdkwork_im_data_transfer::fragment::payload_checksum(large_payload.as_slice())
+                .to_string();
+        assert_eq!(fragments[0].1["checksum"].as_str(), Some(expected_checksum.as_str()));
         server.abort();
     }
 

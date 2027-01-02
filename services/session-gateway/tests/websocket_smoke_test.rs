@@ -402,29 +402,36 @@ async fn assert_ccp_overload_disconnect(socket: &mut RealtimeWsSocket) {
 async fn test_realtime_websocket_data_channel_subscribe_publish_pull_ack() {
     let _env = test_env::dev_test_environment();
     let app = build_permissive_realtime_app();
+    let http_data_request = |method: &str, uri: &str, user: &str, body: Option<serde_json::Value>| {
+        let builder = Request::builder()
+            .method(method)
+            .uri(uri)
+            .with_dual_token_tenant("100001")
+            .with_dual_token_user(user)
+            .with_dual_token_actor_kind("user")
+            .with_dual_token_session(format!("s_{user}"))
+            .with_dual_token_device(format!("d_{user}"));
+        match body {
+            Some(body) => builder
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .expect("data request"),
+            None => builder.body(Body::empty()).expect("data request"),
+        }
+    };
     let create_response = app
         .clone()
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/im/v3/api/data/channels")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("1")
-                .with_dual_token_actor_kind("user")
-                .with_dual_token_session("s_pad")
-                .with_dual_token_device("d_pad")
-                .header("content-type", "application/json")
-                .body(Body::from(
-                    json!({
-                        "name": "ws-data",
-                        "mode": "group",
-                        "deliveryClass": "standard",
-                        "allowedProtocols": ["websocket", "tcp"]
-                    })
-                    .to_string(),
-                ))
-                .expect("create request"),
-        )
+        .oneshot(http_data_request(
+            "POST",
+            "/im/v3/api/data/channels",
+            "1",
+            Some(json!({
+                "name": "ws-data",
+                "mode": "group",
+                "deliveryClass": "standard",
+                "allowedProtocols": ["websocket", "tcp"]
+            })),
+        ))
         .await
         .expect("create response");
     assert_eq!(create_response.status(), StatusCode::CREATED);
@@ -440,7 +447,19 @@ async fn test_realtime_websocket_data_channel_subscribe_publish_pull_ack() {
         .as_str()
         .expect("channel id")
         .to_owned();
+    let add_member_response = app
+        .clone()
+        .oneshot(http_data_request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/members"),
+            "1",
+            Some(json!({ "principalId": "2", "role": "member" })),
+        ))
+        .await
+        .expect("member response");
+    assert_eq!(add_member_response.status(), StatusCode::CREATED);
 
+    let http_app = app.clone();
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("listener should bind");
@@ -467,6 +486,31 @@ async fn test_realtime_websocket_data_channel_subscribe_publish_pull_ack() {
     assert_eq!(subscribed["type"], "data.subscribed");
     assert_eq!(subscribed["channels"][0]["channelId"], channel_id);
 
+    // Cross-principal publish through HTTP must be pushed to the subscribed websocket link.
+    let push_payload = sdkwork_utils_rust::base64_encode(b"ws-push-frame");
+    let push_response = http_app
+        .clone()
+        .oneshot(http_data_request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/messages"),
+            "2",
+            Some(json!({
+                "clientMessageId": "ws-push-1",
+                "deliveryClass": "standard",
+                "protocol": "websocket",
+                "payload": push_payload
+            })),
+        ))
+        .await
+        .expect("push publish response");
+    assert_eq!(push_response.status(), StatusCode::CREATED);
+    let pushed_envelope = decode_ccp_envelope(next_message(&mut socket).await);
+    assert_eq!(pushed_envelope.schema, "cc.data.frame.v1");
+    let pushed_payload = envelope_payload_json(&pushed_envelope);
+    assert_eq!(pushed_payload["type"], "data.frame");
+    assert_eq!(pushed_payload["frame"]["payload"], push_payload);
+    assert_eq!(pushed_payload["frame"]["clientMessageId"], "ws-push-1");
+
     let payload = sdkwork_utils_rust::base64_encode(b"ws-data-frame");
     send_ccp_business_command(
         &mut socket,
@@ -483,7 +527,7 @@ async fn test_realtime_websocket_data_channel_subscribe_publish_pull_ack() {
     .await;
     let published = next_ccp_business_payload(&mut socket).await;
     assert_eq!(published["type"], "data.published");
-    assert_eq!(published["message"]["seq"], "1");
+    assert_eq!(published["message"]["seq"], "2");
     assert_eq!(published["message"]["payload"], payload);
 
     send_ccp_business_command(
@@ -499,9 +543,9 @@ async fn test_realtime_websocket_data_channel_subscribe_publish_pull_ack() {
     .await;
     let window = next_ccp_business_payload(&mut socket).await;
     assert_eq!(window["type"], "data.window");
-    assert_eq!(window["items"].as_array().expect("items").len(), 1);
-    assert_eq!(window["items"][0]["messageId"], published["message"]["messageId"]);
-    assert_eq!(window["nextAfterSeq"], "1");
+    assert_eq!(window["items"].as_array().expect("items").len(), 2);
+    assert_eq!(window["items"][1]["messageId"], published["message"]["messageId"]);
+    assert_eq!(window["nextAfterSeq"], "2");
 
     send_ccp_business_frame(
         &mut socket,
@@ -510,13 +554,13 @@ async fn test_realtime_websocket_data_channel_subscribe_publish_pull_ack() {
         json!({
             "type": "data.ack",
             "channelId": channel_id,
-            "ackedSeq": "1"
+            "ackedSeq": "2"
         }),
     )
     .await;
     let acked = next_ccp_business_payload(&mut socket).await;
     assert_eq!(acked["type"], "data.acked");
-    assert_eq!(acked["ackedSeq"], "1");
+    assert_eq!(acked["ackedSeq"], "2");
 
     handle.abort();
 }
