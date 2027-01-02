@@ -87,8 +87,37 @@ syncing the committed changes; results are appended below after execution.
 ```bash
 cargo test -p sdkwork-im-data-transfer
 cargo test -p sdkwork-comms-conversation-service --test room_flow_test
-cargo test -p im-domain-core room
+cargo test -p sdkwork-comms-conversation-service --lib room_rate_limiter
+cargo test -p sdkwork-comms-conversation-service --test conversation_flow_test room
+cargo test -p im-domain-core
+cargo check -p session-gateway
+cargo test -p session-gateway --test websocket_smoke_test
 node scripts/dev/sdkwork-im-room-capability-standard.test.mjs
 node scripts/dev/sdkwork-im-pc-room-create-boundary.test.mjs
 node scripts/dev/sdkwork-im-game-chat-solution-standard.test.mjs
+node sdks/test/verify-im-v3-sdk-family-contract.test.mjs
+node ../sdkwork-specs/tools/check-api-operation-patterns.mjs --workspace .
+node ../sdkwork-specs/tools/check-api-response-envelope.mjs --workspace .
+node ../sdkwork-specs/tools/check-pagination.mjs --workspace .
+pnpm run check:pnpm-script-standard
 ```
+
+Recorded results on the remote host (Ubuntu 26.04, Rust 1.99.1, Node 24.22.0):
+
+- `sdkwork-im-data-transfer`: 30/30 integration tests passed, including the
+  new subscriber-index fanout regression; 0 failed.
+- `sdkwork-comms-conversation-service` `room_flow_test`: 4/4 passed (game
+  create/enter/post, custom capacity enforcement, live and game rate-limit
+  bursts).
+- `sdkwork-comms-conversation-service` rate-limiter unit tests: 2/2 passed.
+- `conversation_flow_test room`: 2/2 passed; normalized writer coverage intact.
+- `im-domain-core`: all unit/integration/doc tests passed.
+- `session-gateway` check passed; `websocket_smoke_test`: 27/27 passed.
+- Static room/game/SDK-family/API/pagination/pnpm-script validators passed.
+- IM SDK family regenerated (all 9 language transports) for optional
+  `conversationId` and optional `maxMembers`; generator family verification
+  passed.
+- Remote verification used local OpenSSL development headers extracted without
+  sudo (`OPENSSL_DIR` under the build user's home) because the host had runtime
+  `libssl3t64` but not `libssl-dev`; no repository change depends on that host
+  path.

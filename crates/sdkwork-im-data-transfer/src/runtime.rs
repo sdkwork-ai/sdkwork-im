@@ -87,16 +87,6 @@ struct LinkSender {
     shared: Arc<LinkQueueShared>,
 }
 
-impl LinkSender {
-    fn enqueue(
-        &self,
-        tier: DataDeliveryTier,
-        delivery: DataDelivery,
-    ) -> LinkEnqueueOutcome {
-        enqueue_shared(self.shared.as_ref(), tier, delivery)
-    }
-}
-
 fn enqueue_shared(
     shared: &LinkQueueShared,
     tier: DataDeliveryTier,
