@@ -1699,6 +1699,7 @@ async fn dispatch_create_room(
             conversation_id,
             room_id.clone(),
             room_kind,
+            None,
         )?;
         let binding = blocking_state
             .rpc_runtime()
