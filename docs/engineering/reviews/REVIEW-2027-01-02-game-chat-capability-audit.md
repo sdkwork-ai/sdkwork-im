@@ -236,6 +236,20 @@ commits (`git pull --ff-only origin main` on
 - H5 chat service unit suite (`apps/sdkwork-im-h5` via `run-tsx-cli.mjs
   --test packages/sdkwork-im-h5-chat/src/services/ChatService.test.ts`):
   30 passed, 0 failed, including the two game `DataPart` mapping regressions.
+- TypeScript consumer SDK (`sdkwork-im-sdk-typescript`): `tsc -p tsconfig.json`
+  compiled on the remote build host; `node --test tests/rooms.test.mjs
+  tests/cloud-module.test.mjs` passed 7/7, covering room lifecycle/messages,
+  game DataPart helpers, IM Cloud game room server/client lifecycle, and
+  credential routing.
+- `node sdks/sdkwork-im-sdk/bin/verify-sdk.mjs`: **SDK family verification
+  passed** across all 9 language transports.
+- `node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .`: **SDK
+  documentation check passed** after syncing generated capability index and
+  language READMEs (`sync-sdk-docs.mjs --apply`).
+- Flutter composed SDK game-chat helper tests (`test/game_chat_helpers_test.dart`)
+  passed 2/2 on the local Flutter toolchain; the remote build host has no
+  Flutter/Dart toolchain, so the remote regression for that file is the static
+  boundary contract and SDK family verification.
 - `node docs/sites/scripts/docs-verify.mjs`: passed (`18 source API pages, 111
   operation pages, 111 sidebar entries, SDK documentation contract pages`).
 - `node ../sdkwork-specs/tools/check-api-operation-patterns.mjs --workspace .`:
