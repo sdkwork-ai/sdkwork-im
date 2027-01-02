@@ -62,9 +62,10 @@ impl CloudModerationRuntime {
         use im_domain_core::moderation::{
             KeywordModerationProvider, MessageModerationProvider,
         };
+        let provider: Option<Arc<dyn MessageModerationProvider>> =
+            KeywordModerationProvider::from_env().map(Arc::new);
         Self {
-            provider: KeywordModerationProvider::from_env()
-                .map(|provider| Arc::new(provider) as Arc<dyn MessageModerationProvider>),
+            provider,
             audit_sink: Arc::new(CloudModerationAuditSink),
         }
     }
@@ -148,7 +149,7 @@ impl CloudService {
             provider_request_id: decision.provider_request_id.clone(),
             score_millis: decision.score_millis,
             reason_code: decision.reason_code.clone(),
-            content_sha256: sdkwork_utils_rust::sha256_hash(request.content.as_str()),
+            content_sha256: sdkwork_utils_rust::sha256_hash(request.content.as_bytes()),
             occurred_at: chrono::Utc::now().to_rfc3339(),
         };
         self.moderation
