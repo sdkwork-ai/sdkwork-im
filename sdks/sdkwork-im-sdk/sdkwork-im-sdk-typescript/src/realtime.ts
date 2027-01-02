@@ -19,9 +19,11 @@ import {
   isCcpHelloAckEnvelope,
   isCcpSessionResumedEnvelope,
   resolveCcpAuthBindContext,
+  resolveCcpAuthOkUdpSessionToken,
   unwrapInboundRealtimeFrame,
 } from './ccp-wire.js';
 import { IM_REALTIME_WS } from './realtime-api-paths.js';
+import { createImDataStream, type ImDataStream } from './data-stream.js';
 import type { ImTransportConnection } from './transport.js';
 
 export { IM_CCP_WEBSOCKET_SUBPROTOCOL } from './ccp-wire.js';
@@ -90,6 +92,7 @@ export interface ImLiveConnectionState {
 }
 
 export interface ImLiveConnection {
+  data: ImDataStream;
   disconnect(code?: number, reason?: string): void;
   events: {
     onConversation(
@@ -1152,6 +1155,18 @@ export function createImLiveConnection({
     ? { accessToken: credentials.accessToken, authToken: credentials.authToken }
     : undefined;
   let connectionPhase: ImRealtimeConnectionPhase = frameAuthRequired ? 'gateway_auth' : 'ccp_hello_ack';
+  let udpDataSessionToken: string | undefined;
+  const dataStream = createImDataStream({
+    send: (schema, kind, payload) => {
+      if (socket.readyState !== SOCKET_OPEN_STATE) {
+        return;
+      }
+      socket.send(encodeCcpBusinessFrame(schema, kind, payload, ccpBinding));
+    },
+    isReady: () => connectionPhase === 'ready' && socket.readyState === SOCKET_OPEN_STATE,
+    getUdpSessionToken: () => udpDataSessionToken,
+    isUdpTransport: () => transport?.kind === 'udp',
+  });
   let authTimeout: ReturnType<typeof setTimeout> | undefined;
   let connectionTimeout: ReturnType<typeof setTimeout> | undefined;
   let currentState: ImLiveConnectionState = { status: 'connecting' };
@@ -1349,6 +1364,7 @@ export function createImLiveConnection({
     emitState({ status: 'open' });
     startHeartbeat();
     flushSubscriptionSync();
+    dataStream.markReady();
   };
 
   const flushSubscriptionSync = (): void => {
@@ -1465,6 +1481,7 @@ export function createImLiveConnection({
     }
     if (connectionPhase === 'ccp_auth_ok') {
       if (isCcpAuthOkEnvelope(raw)) {
+        udpDataSessionToken = resolveCcpAuthOkUdpSessionToken(raw);
         beginSessionResumeIfNeeded();
         return;
       }
@@ -1488,6 +1505,10 @@ export function createImLiveConnection({
     }
     const inboundFrame = unwrapInboundRealtimeFrame(raw);
     if (isRealtimeHeartbeatControlFrame(inboundFrame)) {
+      return;
+    }
+    const dataRecord = parseRealtimeControlFrame(raw);
+    if (dataRecord && dataStream.handleInboundFrame(dataRecord)) {
       return;
     }
     const controlError = parseRealtimeControlError(inboundFrame);
@@ -1549,6 +1570,7 @@ export function createImLiveConnection({
   });
 
   return {
+    data: dataStream,
     disconnect(code = 1000, reason = 'client disconnect') {
       clearConnectionTimeout();
       clearAuthTimeout();

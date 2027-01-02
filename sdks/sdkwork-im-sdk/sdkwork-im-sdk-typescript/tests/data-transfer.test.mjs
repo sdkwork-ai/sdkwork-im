@@ -1,0 +1,232 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  ImDataModule,
+  decodeDataPayload,
+  encodeDataPayload,
+} from '../dist/data-module.js';
+import { createImDataStream } from '../dist/data-stream.js';
+import {
+  encodeCcpBusinessFrame,
+  resolveCcpAuthOkUdpSessionToken,
+} from '../dist/ccp-wire.js';
+
+function fnv1a64(bytes) {
+  const prime = 0x100000001b3n;
+  const mask = 0xffffffffffffffffn;
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
+    hash = (hash * prime) & mask;
+  }
+  return hash.toString();
+}
+
+describe('data transfer SDK module', () => {
+  it('encodes and decodes binary payloads', () => {
+    const bytes = Uint8Array.from([0, 1, 2, 127, 128, 255]);
+    const encoded = encodeDataPayload(bytes);
+    assert.deepEqual(decodeDataPayload(encoded), bytes);
+    assert.deepEqual(decodeDataPayload(encodeDataPayload('hello')), new TextEncoder().encode('hello'));
+  });
+
+  it('wraps generated data channel operations with string int64 fields', async () => {
+    const calls = [];
+    const port = {
+      channels: {
+        list: async (params) => { calls.push(['list', params]); return { items: [], pageInfo: { mode: 'cursor', hasMore: false } }; },
+        create: async (body) => { calls.push(['create', body]); return { channelId: 'dch_1', ...body }; },
+        retrieve: async (channelId) => { calls.push(['retrieve', channelId]); return { channelId }; },
+        update: async (channelId, body) => { calls.push(['update', channelId, body]); return { channelId }; },
+        delete: async (channelId) => { calls.push(['delete', channelId]); },
+        ack: async (channelId, body) => { calls.push(['ack', channelId, body]); return { channelId, ackedSeq: body.ackedSeq, trimmedThroughSeq: '0' }; },
+        members: {
+          list: async (channelId) => { calls.push(['members.list', channelId]); return { items: [], pageInfo: { mode: 'cursor', hasMore: false } }; },
+          create: async (channelId, body) => { calls.push(['members.create', channelId, body]); return { channelId, principalId: body.principalId, principalKind: 'user', role: body.role ?? 'member', joinedAtMs: '0' }; },
+          delete: async (channelId, principalId) => { calls.push(['members.delete', channelId, principalId]); },
+        },
+        messages: {
+          list: async (channelId, params) => { calls.push(['messages.list', channelId, params]); return { channelId, items: [], pageInfo: { mode: 'cursor', hasMore: false }, trimmedThroughSeq: '0', ackedSeq: '0' }; },
+          create: async (channelId, body) => { calls.push(['messages.create', channelId, body]); return { duplicate: false, deliveredLinks: '0', droppedLinks: '0', message: {} }; },
+        },
+      },
+      stats: {
+        retrieve: async () => ({ channelCount: '1' }),
+      },
+    };
+    const module = new ImDataModule(port);
+    await module.createDirectChannel('peer-1', { deliveryClass: 'standard', ttlMs: 5000 });
+    assert.equal(calls.at(-1)[1].mode, 'direct');
+    assert.equal(calls.at(-1)[1].ttlMs, '5000');
+    await module.createBroadcastChannel('arena', { deliveryClass: 'realtime' });
+    assert.equal(calls.at(-1)[1].mode, 'broadcast');
+    await module.publishBytes('dch_1', 'hello', { ttlMs: 1500, clientMessageId: 'c1' });
+    assert.equal(calls.at(-1)[2].payload, encodeDataPayload('hello'));
+    assert.equal(calls.at(-1)[2].ttlMs, '1500');
+    await module.ack('dch_1', 7n);
+    assert.equal(calls.at(-1)[2].ackedSeq, '7');
+    await module.joinBroadcastChannel('dch_1', 'user-2');
+    assert.deepEqual(calls.at(-1)[2], { principalId: 'user-2', role: 'subscriber' });
+    assert.equal((await module.stats()).channelCount, '1');
+  });
+
+  it('resolves the UDP data session token from auth_ok', () => {
+    const envelope = encodeCcpBusinessFrame(
+      'cc.control.auth_ok.v1',
+      'control',
+      { type: 'auth_ok', data: { udp_session_token: 'udp_abc', udp_session_ttl_secs: 300 } },
+      'Udp1',
+    );
+    assert.equal(resolveCcpAuthOkUdpSessionToken(envelope), 'udp_abc');
+  });
+});
+
+describe('data stream client', () => {
+  it('flushes subscriptions after ready and sends normalized publish requests', () => {
+    const sent = [];
+    let ready = false;
+    let udpToken;
+    const stream = createImDataStream({
+      send: (schema, kind, payload) => sent.push({ schema, kind, payload }),
+      isReady: () => ready,
+      getUdpSessionToken: () => udpToken,
+      isUdpTransport: () => true,
+    });
+    stream.subscribe(['dch_a', 'dch_b', 'dch_a']);
+    assert.equal(sent.length, 0);
+    ready = true;
+    udpToken = 'udp_token_1';
+    stream.markReady();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].schema, 'cc.data.subscribe.v1');
+    assert.deepEqual(sent[0].payload.channelIds, ['dch_a', 'dch_b']);
+    assert.equal(sent[0].payload.dataSessionToken, 'udp_token_1');
+
+    const clientMessageId = stream.publish('dch_a', Uint8Array.from([1, 2, 3]), {
+      deliveryClass: 'realtime',
+      protocol: 'udp',
+      ttlMs: 1000,
+      contentType: 'application/octet-stream',
+    });
+    assert.ok(clientMessageId);
+    assert.equal(sent.at(-1).schema, 'cc.data.publish.v1');
+    assert.equal(sent.at(-1).payload.payload, encodeDataPayload(Uint8Array.from([1, 2, 3])));
+    assert.equal(sent.at(-1).payload.ttlMs, '1000');
+    assert.equal(sent.at(-1).payload.dataSessionToken, 'udp_token_1');
+
+    stream.pull('dch_a', 12, 50);
+    assert.equal(sent.at(-1).payload.afterSeq, '12');
+    stream.ack('dch_a', '13');
+    assert.equal(sent.at(-1).kind, 'ack');
+    assert.equal(sent.at(-1).payload.ackedSeq, '13');
+  });
+
+  it('dispatches data frames, windows, ack, published and error payloads', () => {
+    const stream = createImDataStream({
+      send: () => {},
+      isReady: () => true,
+      getUdpSessionToken: () => undefined,
+      isUdpTransport: () => false,
+    });
+    const frames = [];
+    const windows = [];
+    const published = [];
+    const errors = [];
+    stream.onFrame((event) => frames.push(event));
+    stream.onWindow((event) => windows.push(event));
+    stream.onPublished((event) => published.push(event));
+    stream.onError((event) => errors.push(event));
+
+    const message = {
+      messageId: 'msg_1',
+      channelId: 'dch_1',
+      seq: '5',
+      senderPrincipalId: 'user-1',
+      senderPrincipalKind: 'user',
+      deliveryClass: 'realtime',
+      protocol: 'udp',
+      priority: 0,
+      contentType: 'application/octet-stream',
+      payload: encodeDataPayload('tick'),
+      payloadBytes: '4',
+      createdAtMs: '100',
+      checksum: '1',
+    };
+    assert.equal(stream.handleInboundFrame({ type: 'data.frame', channelMode: 'group', frame: message }), true);
+    assert.equal(frames.length, 1);
+    assert.equal(frames[0].channelId, 'dch_1');
+    assert.equal(new TextDecoder().decode(decodeDataPayload(frames[0].message.payload)), 'tick');
+
+    stream.handleInboundFrame({ type: 'data.window', channelId: 'dch_1', items: [message], nextAfterSeq: '5', hasMore: false, trimmedThroughSeq: '0', ackedSeq: '0' });
+    assert.equal(windows.length, 1);
+    assert.equal(windows[0].items.length, 1);
+
+    stream.handleInboundFrame({ type: 'data.published', duplicate: false, deliveredLinks: '2', droppedLinks: '0', message });
+    assert.equal(published.length, 1);
+    assert.equal(published[0].deliveredLinks, '2');
+
+    stream.handleInboundFrame({ type: 'error', code: 'data_rate_limited', message: 'slow down', retryAfterMs: '50' });
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].code, 'data_rate_limited');
+
+    assert.equal(stream.handleInboundFrame({ type: 'event.window', window: { items: [] } }), false);
+  });
+
+  it('reassembles fragmented UDP frames out of order and validates checksum', () => {
+    const stream = createImDataStream({
+      send: () => {},
+      isReady: () => true,
+      getUdpSessionToken: () => undefined,
+      isUdpTransport: () => true,
+    });
+    const frames = [];
+    const errors = [];
+    stream.onFrame((event) => frames.push(event));
+    stream.onError((event) => errors.push(event));
+    const bytes = Uint8Array.from({ length: 2500 }, (_, index) => index % 251);
+    const chunks = [bytes.subarray(0, 1000), bytes.subarray(1000, 2000), bytes.subarray(2000, 2500)];
+    const checksum = fnv1a64(bytes);
+    const base = {
+      type: 'data.fragment',
+      channelId: 'dch_udp',
+      channelMode: 'group',
+      messageId: 'dmsg_frag',
+      seq: '9',
+      senderPrincipalId: 'player-1',
+      senderPrincipalKind: 'user',
+      deliveryClass: 'realtime',
+      protocol: 'udp',
+      priority: 0,
+      contentType: 'application/octet-stream',
+      createdAtMs: '1000',
+      totalBytes: bytes.length,
+      checksum,
+      fragmentCount: chunks.length,
+    };
+    for (const [index, chunk] of [chunks[2], chunks[0], chunks[1]].entries()) {
+      const originalIndex = [2, 0, 1][index];
+      stream.handleInboundFrame({
+        ...base,
+        fragmentIndex: originalIndex,
+        payload: encodeDataPayload(chunk),
+      });
+    }
+    assert.equal(errors.length, 0);
+    assert.equal(frames.length, 1);
+    assert.equal(frames[0].message.messageId, 'dmsg_frag');
+    assert.deepEqual(decodeDataPayload(frames[0].message.payload), bytes);
+    assert.equal(frames[0].message.payloadBytes, String(bytes.length));
+
+    stream.handleInboundFrame({
+      ...base,
+      messageId: 'dmsg_bad',
+      fragmentCount: 1,
+      fragmentIndex: 0,
+      totalBytes: 3,
+      checksum: '1',
+      payload: encodeDataPayload(Uint8Array.from([1, 2, 3])),
+    });
+    assert.equal(errors.at(-1).code, 'data_fragment_invalid');
+  });
+});

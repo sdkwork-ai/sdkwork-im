@@ -86,6 +86,7 @@ client.getHttpClient().setHeader("X-Custom-Header", "value");
 - `client.getChat()` - chat API
 - `client.getSpaces()` - spaces API
 - `client.getCloud()` - cloud API
+- `client.getData()` - data API
 
 ## Usage Examples
 
@@ -152,6 +153,14 @@ System.out.println(result);
 ```java
 // Retrieve the current application user
 CloudClientMeRetrieveResponse result = client.getCloud().clientMeRetrieve();
+System.out.println(result);
+```
+
+### data
+
+```java
+// Retrieve data transfer runtime statistics
+DataStatsRetrieveResponse result = client.getData().statsRetrieve();
 System.out.println(result);
 ```
 

@@ -10,6 +10,7 @@ public class SdkworkImClient {
     public let chat: ChatApi
     public let spaces: SpacesApi
     public let cloud: CloudApi
+    public let data: DataApi
 
     public init(baseURL: String) {
         self.httpClient = HttpClient(baseURL: baseURL)
@@ -20,6 +21,7 @@ public class SdkworkImClient {
         self.chat = ChatApi(client: httpClient)
         self.spaces = SpacesApi(client: httpClient)
         self.cloud = CloudApi(client: httpClient)
+        self.data = DataApi(client: httpClient)
     }
 
     public init(config: SdkConfig) {
@@ -31,6 +33,7 @@ public class SdkworkImClient {
         self.chat = ChatApi(client: httpClient)
         self.spaces = SpacesApi(client: httpClient)
         self.cloud = CloudApi(client: httpClient)
+        self.data = DataApi(client: httpClient)
     }
 
     public func setApiKey(_ apiKey: String) -> SdkworkImClient {

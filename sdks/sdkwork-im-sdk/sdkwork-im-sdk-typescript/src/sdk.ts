@@ -29,6 +29,7 @@ import {
   type ImWebSocketFactory,
 } from './realtime.js';
 import { ImCallsModule } from './calls-module.js';
+import { ImDataModule } from './data-module.js';
 import { composeSocialSurface } from './social-module.js';
 import type { ImTransportClientLike } from './transport-client-like.js';
 import type {
@@ -243,6 +244,7 @@ export class ImSdkClient {
   readonly messages: ImMessagesModule;
   readonly rooms: ImRoomsModule;
   readonly social: ImTransportClientLike['social'];
+  readonly data: ImDataModule;
 
   private readonly options: ImSdkClientOptions;
   private readonly transportClient: ImTransportClientLike;
@@ -260,6 +262,7 @@ export class ImSdkClient {
     this.messages = new ImMessagesModule(this.transportClient);
     this.conversations = new ImConversationsModule(this.transportClient);
     this.rooms = new ImRoomsModule(this.transportClient);
+    this.data = new ImDataModule(generatedClient.data);
     this.calls = new ImCallsModule(this.transportClient, {
       connect: (connectOptions) => this.connect(connectOptions),
     });

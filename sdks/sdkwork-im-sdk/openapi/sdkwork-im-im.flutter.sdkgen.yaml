@@ -13,6 +13,7 @@ tags:
   - name: chat
   - name: spaces
   - name: cloud
+  - name: data
 paths:
   /im/v3/api/presence/heartbeat:
     post:
@@ -10715,8 +10716,706 @@ paths:
       x-sdkwork-auth-mode: api-key-or-dual-token
       x-sdkwork-owner: sdkwork-im
       x-sdkwork-api-authority: sdkwork-im.im
+  /im/v3/api/data/channels:
+    get:
+      tags:
+        - data
+      operationId: data.channels.list
+      summary: List data channels visible to the caller with cursor pagination
+      parameters:
+        - $ref: '#/components/parameters/PageSizeQuery'
+        - $ref: '#/components/parameters/CursorQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DataChannelListData'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+    post:
+      tags:
+        - data
+      operationId: data.channels.create
+      summary: Create a direct, group, or broadcast data channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDataChannelRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required:
+                          - item
+                        properties:
+                          item:
+                            $ref: '#/components/schemas/DataChannelView'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: HTTP 409 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+  /im/v3/api/data/channels/{channelId}:
+    parameters:
+      - $ref: '#/components/parameters/DataChannelIdPath'
+    get:
+      tags:
+        - data
+      operationId: data.channels.retrieve
+      summary: Retrieve one data channel visible to the caller
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required:
+                          - item
+                        properties:
+                          item:
+                            $ref: '#/components/schemas/DataChannelView'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+    patch:
+      tags:
+        - data
+      operationId: data.channels.update
+      summary: Update data channel policy for the channel owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDataChannelRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required:
+                          - item
+                        properties:
+                          item:
+                            $ref: '#/components/schemas/DataChannelView'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+    delete:
+      tags:
+        - data
+      operationId: data.channels.delete
+      summary: Delete a data channel owned by the caller
+      responses:
+        '204':
+          description: No Content
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+  /im/v3/api/data/channels/{channelId}/members:
+    parameters:
+      - $ref: '#/components/parameters/DataChannelIdPath'
+    get:
+      tags:
+        - data
+      operationId: data.channels.members.list
+      summary: List members of a data channel
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DataMemberListData'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+    post:
+      tags:
+        - data
+      operationId: data.channels.members.create
+      summary: Add or join a data channel member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddDataMemberRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required:
+                          - item
+                        properties:
+                          item:
+                            $ref: '#/components/schemas/DataMemberView'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: HTTP 409 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+  /im/v3/api/data/channels/{channelId}/members/{principalId}:
+    parameters:
+      - $ref: '#/components/parameters/DataChannelIdPath'
+      - $ref: '#/components/parameters/DataPrincipalIdPath'
+    delete:
+      tags:
+        - data
+      operationId: data.channels.members.delete
+      summary: Remove a member from a data channel or leave it
+      responses:
+        '204':
+          description: No Content
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+  /im/v3/api/data/channels/{channelId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/DataChannelIdPath'
+    get:
+      tags:
+        - data
+      operationId: data.channels.messages.list
+      summary: Pull retained data channel messages after a cursor
+      parameters:
+        - $ref: '#/components/parameters/PageSizeQuery'
+        - $ref: '#/components/parameters/CursorQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DataMessageListData'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+    post:
+      tags:
+        - data
+      operationId: data.channels.messages.create
+      summary: Publish a data message to a channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishDataMessageRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required:
+                          - item
+                        properties:
+                          item:
+                            $ref: '#/components/schemas/DataPublishResultView'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: HTTP 413 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: HTTP 429 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+  /im/v3/api/data/channels/{channelId}/ack:
+    parameters:
+      - $ref: '#/components/parameters/DataChannelIdPath'
+    post:
+      tags:
+        - data
+      operationId: data.channels.ack
+      summary: Acknowledge delivered data channel messages through a sequence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AckDataMessagesRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required:
+                          - item
+                        properties:
+                          item:
+                            $ref: '#/components/schemas/DataAckView'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
+  /im/v3/api/data/stats:
+    get:
+      tags:
+        - data
+      operationId: data.stats.retrieve
+      summary: Retrieve data transfer runtime statistics
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SdkWorkApiResponse'
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required:
+                          - item
+                        properties:
+                          item:
+                            $ref: '#/components/schemas/DataTransferStatsView'
+        '400':
+          description: HTTP 400 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: HTTP 401 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: HTTP 403 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: HTTP 404 problem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+        - ApiKey: []
+        - AuthToken: []
+          AccessToken: []
+      x-sdkwork-request-context: WebRequestContext
+      x-sdkwork-api-surface: open-api
+      x-sdkwork-route-auth: api-key-or-dual-token
+      x-sdkwork-auth-mode: api-key-or-dual-token
+      x-sdkwork-owner: sdkwork-im
+      x-sdkwork-api-authority: sdkwork-im.im
 components:
   parameters:
+    DataChannelIdPath:
+      name: channelId
+      in: path
+      required: true
+      schema:
+        type: string
+    DataPrincipalIdPath:
+      name: principalId
+      in: path
+      required: true
+      schema:
+        type: string
     BlockIdPath:
       name: blockId
       in: path
@@ -13343,6 +14042,556 @@ components:
           minimum: 0
       required:
         - delivered
+    DataPageInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - mode
+        - hasMore
+      properties:
+        mode:
+          type: string
+          enum:
+            - cursor
+        nextCursor:
+          type:
+            - string
+            - 'null'
+        hasMore:
+          type: boolean
+    DataChannelView:
+      type: object
+      additionalProperties: false
+      required:
+        - channelId
+        - tenantId
+        - organizationId
+        - mode
+        - deliveryClass
+        - allowedProtocols
+        - maxMembers
+        - maxPayloadBytes
+        - ttlMs
+        - maxRetainedMessages
+        - createdBy
+        - createdAtMs
+        - updatedAtMs
+      properties:
+        channelId:
+          type: string
+        tenantId:
+          type: string
+        organizationId:
+          type: string
+        name:
+          type:
+            - string
+            - 'null'
+        mode:
+          type: string
+          enum:
+            - direct
+            - group
+            - broadcast
+        deliveryClass:
+          type: string
+          enum:
+            - realtime
+            - standard
+            - bulk
+        allowedProtocols:
+          type: array
+          items:
+            type: string
+            enum:
+              - udp
+              - tcp
+              - quic
+              - websocket
+              - http
+        maxMembers:
+          type: integer
+          format: int32
+          minimum: 1
+        maxPayloadBytes:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        ttlMs:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        maxRetainedMessages:
+          type: integer
+          format: int32
+          minimum: 1
+        createdBy:
+          type: string
+        createdAtMs:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        updatedAtMs:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    DataChannelListData:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - pageInfo
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataChannelView'
+        pageInfo:
+          $ref: '#/components/schemas/DataPageInfo'
+    DataMemberView:
+      type: object
+      additionalProperties: false
+      required:
+        - channelId
+        - principalId
+        - principalKind
+        - role
+        - joinedAtMs
+      properties:
+        channelId:
+          type: string
+        principalId:
+          type: string
+        principalKind:
+          type: string
+        role:
+          type: string
+          enum:
+            - owner
+            - publisher
+            - member
+            - subscriber
+        joinedAtMs:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+    DataMemberListData:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - pageInfo
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataMemberView'
+        pageInfo:
+          $ref: '#/components/schemas/DataPageInfo'
+    DataMessageView:
+      type: object
+      additionalProperties: false
+      required:
+        - messageId
+        - channelId
+        - seq
+        - senderPrincipalId
+        - senderPrincipalKind
+        - deliveryClass
+        - protocol
+        - priority
+        - contentType
+        - payload
+        - payloadBytes
+        - createdAtMs
+        - checksum
+      properties:
+        messageId:
+          type: string
+        channelId:
+          type: string
+        seq:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        senderPrincipalId:
+          type: string
+        senderPrincipalKind:
+          type: string
+        senderDeviceId:
+          type:
+            - string
+            - 'null'
+        clientMessageId:
+          type:
+            - string
+            - 'null'
+        deliveryClass:
+          type: string
+          enum:
+            - realtime
+            - standard
+            - bulk
+        protocol:
+          type: string
+          enum:
+            - udp
+            - tcp
+            - quic
+            - websocket
+            - http
+        priority:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 255
+        contentType:
+          type: string
+        payload:
+          type: string
+          description: Base64-encoded binary payload.
+        payloadBytes:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        createdAtMs:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        expiresAtMs:
+          type:
+            - string
+            - 'null'
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        checksum:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+    DataPublishResultView:
+      type: object
+      additionalProperties: false
+      required:
+        - duplicate
+        - deliveredLinks
+        - droppedLinks
+        - message
+      properties:
+        duplicate:
+          type: boolean
+        deliveredLinks:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        droppedLinks:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        message:
+          $ref: '#/components/schemas/DataMessageView'
+    DataMessageListData:
+      type: object
+      additionalProperties: false
+      required:
+        - channelId
+        - items
+        - pageInfo
+        - trimmedThroughSeq
+        - ackedSeq
+      properties:
+        channelId:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataMessageView'
+        pageInfo:
+          $ref: '#/components/schemas/DataPageInfo'
+        trimmedThroughSeq:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        ackedSeq:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+    DataAckView:
+      type: object
+      additionalProperties: false
+      required:
+        - channelId
+        - ackedSeq
+        - trimmedThroughSeq
+      properties:
+        channelId:
+          type: string
+        ackedSeq:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        trimmedThroughSeq:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+    DataTransferStatsView:
+      type: object
+      additionalProperties: false
+      required:
+        - channelCount
+        - activeLinkCount
+        - totalChannelsCreated
+        - totalChannelsDeleted
+        - totalMessagesPublished
+        - totalMessageBytes
+        - totalDeliveries
+        - totalRealtimeDropped
+        - totalBackpressureDropped
+        - totalRateLimited
+        - totalDuplicates
+        - totalTrimmedMessages
+        - pendingMessages
+      properties:
+        channelCount:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        activeLinkCount:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalChannelsCreated:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalChannelsDeleted:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalMessagesPublished:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalMessageBytes:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalDeliveries:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalRealtimeDropped:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalBackpressureDropped:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalRateLimited:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalDuplicates:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        totalTrimmedMessages:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        pendingMessages:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+    CreateDataChannelRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        mode:
+          type: string
+          enum:
+            - direct
+            - group
+            - broadcast
+        deliveryClass:
+          type: string
+          enum:
+            - realtime
+            - standard
+            - bulk
+        allowedProtocols:
+          type: array
+          items:
+            type: string
+            enum:
+              - udp
+              - tcp
+              - quic
+              - websocket
+              - http
+        directPeerPrincipalId:
+          type: string
+        directPeerPrincipalKind:
+          type: string
+        maxMembers:
+          type: integer
+          format: int32
+          minimum: 1
+        maxPayloadBytes:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        ttlMs:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        maxRetainedMessages:
+          type: integer
+          format: int32
+          minimum: 1
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    UpdateDataChannelRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        deliveryClass:
+          type: string
+          enum:
+            - realtime
+            - standard
+            - bulk
+        allowedProtocols:
+          type: array
+          items:
+            type: string
+            enum:
+              - udp
+              - tcp
+              - quic
+              - websocket
+              - http
+        ttlMs:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        maxRetainedMessages:
+          type: integer
+          format: int32
+          minimum: 1
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    AddDataMemberRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - principalId
+      properties:
+        principalId:
+          type: string
+        principalKind:
+          type: string
+        role:
+          type: string
+          enum:
+            - owner
+            - publisher
+            - member
+            - subscriber
+    PublishDataMessageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - payload
+      properties:
+        clientMessageId:
+          type: string
+        deliveryClass:
+          type: string
+          enum:
+            - realtime
+            - standard
+            - bulk
+        protocol:
+          type: string
+          enum:
+            - udp
+            - tcp
+            - quic
+            - websocket
+            - http
+        priority:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 255
+        contentType:
+          type: string
+        payload:
+          type: string
+          description: Base64-encoded binary payload.
+        ttlMs:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
+        excludeDeviceId:
+          type: string
+    AckDataMessagesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - ackedSeq
+      properties:
+        ackedSeq:
+          type: string
+          format: int64
+          pattern: ^[0-9]+$
+          x-sdkwork-int64-string: true
     SdkWorkApiResponse:
       type: object
       additionalProperties: false

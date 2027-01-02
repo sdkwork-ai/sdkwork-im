@@ -120,6 +120,7 @@ function isImStandardPath(pathKey, prefix) {
     || route.startsWith('cloud/')
     || route.startsWith('calls/')
     || route.startsWith('presence/')
+    || route.startsWith('data/')
     || route.startsWith('realtime/')
     || route.startsWith('social/')
     || route.startsWith('spaces/')

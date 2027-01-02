@@ -17,6 +17,8 @@ export type {
 export { SdkworkImClient as GeneratedSdkworkImClient } from '../generated/server-openapi/dist/index.js';
 export * from './calls-module.js';
 export * from './cloud-module.js';
+export * from './data-module.js';
+export * from './data-stream.js';
 export * from './conversations-module.js';
 export * from './messages-module.js';
 export * from './rooms-module.js';

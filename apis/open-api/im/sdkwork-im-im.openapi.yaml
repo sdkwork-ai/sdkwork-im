@@ -14230,17 +14230,6 @@ components:
             $ref: '#/components/schemas/DataChannelView'
         pageInfo:
           $ref: '#/components/schemas/DataPageInfo'
-    DataChannelDeleteView:
-      type: object
-      additionalProperties: false
-      required:
-        - channelId
-        - deleted
-      properties:
-        channelId:
-          type: string
-        deleted:
-          type: boolean
     DataMemberView:
       type: object
       additionalProperties: false

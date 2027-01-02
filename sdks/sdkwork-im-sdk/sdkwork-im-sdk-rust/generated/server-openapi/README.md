@@ -66,6 +66,7 @@ client.set_header("X-Custom-Header", "value");
 - `client.chat()` - chat API
 - `client.spaces()` - spaces API
 - `client.cloud()` - cloud API
+- `client.data()` - data API
 
 ## Usage Examples
 
@@ -137,6 +138,14 @@ println!("{result:?}");
 ```rust
 // Retrieve the current application user
 let result = client.cloud().client_me_retrieve().await?;
+println!("{result:?}");
+```
+
+### data
+
+```rust
+// Retrieve data transfer runtime statistics
+let result = client.data().stats_retrieve().await?;
 println!("{result:?}");
 ```
 

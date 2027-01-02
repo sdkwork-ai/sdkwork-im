@@ -80,6 +80,7 @@ client.SetHeader("X-Custom-Header", "value")
 - `client.Chat` - chat API
 - `client.Spaces` - spaces API
 - `client.Cloud` - cloud API
+- `client.Data` - data API
 
 ## Usage Examples
 
@@ -167,6 +168,17 @@ fmt.Println(result)
 ```go
 // Retrieve the current application user
 result, err := client.Cloud.ClientMeRetrieve()
+if err != nil {
+    panic(err)
+}
+fmt.Println(result)
+```
+
+### data
+
+```go
+// Retrieve data transfer runtime statistics
+result, err := client.Data.StatsRetrieve()
 if err != nil {
     panic(err)
 }

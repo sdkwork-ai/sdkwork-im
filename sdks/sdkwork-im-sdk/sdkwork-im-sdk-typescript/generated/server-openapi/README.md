@@ -77,6 +77,7 @@ const client = new SdkworkImClient({
 - `client.chat` - chat API
 - `client.spaces` - spaces API
 - `client.cloud` - cloud API
+- `client.data` - data API
 
 ## Usage Examples
 
@@ -140,6 +141,13 @@ const result = await client.spaces.list(params);
 ```typescript
 // Retrieve the current application user
 const result = await client.cloud.cloudClient.me.retrieve();
+```
+
+### data
+
+```typescript
+// Retrieve data transfer runtime statistics
+const result = await client.data.stats.retrieve();
 ```
 
 ## Error Handling

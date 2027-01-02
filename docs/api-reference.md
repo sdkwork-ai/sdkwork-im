@@ -14,17 +14,17 @@ the contract authority; SDK-family OpenAPI under `sdks/` is a deterministic mate
 
 | Surface | Prefix | Operations | Authored authority | SDK authority | SDK family |
 | --- | --- | ---: | --- | --- | --- |
-| Open API | `/im/v3/api` | 168 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
+| Open API | `/im/v3/api` | 180 | `apis/open-api/im/sdkwork-im-im.openapi.yaml` | `sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml` | `sdkwork-im-sdk` |
 | App API | `/app/v3/api` | 24 | `apis/app-api/communication/sdkwork-im-app-api.openapi.yaml` | `sdks/sdkwork-im-app-sdk/openapi/sdkwork-im-app-api.openapi.yaml` | `sdkwork-im-app-sdk` |
 | Backend API | `/backend/v3/api` | 72 | `apis/backend-api/communication/sdkwork-im-backend-api.openapi.yaml` | `sdks/sdkwork-im-backend-sdk/openapi/sdkwork-im-backend-api.openapi.yaml` | `sdkwork-im-backend-sdk` |
-| **Total** | - | **264** | - | - | - |
+| **Total** | - | **276** | - | - | - |
 
 ## Operation Inventory
 
 Each row is extracted from the authored OpenAPI `paths` object. Method, path, and `operationId`
 are public contract identifiers and must change at the OpenAPI source before this file is regenerated.
 
-### Open API (168)
+### Open API (180)
 
 | Method | Path | operationId |
 | --- | --- | --- |
@@ -126,6 +126,18 @@ are public contract identifiers and must change at the OpenAPI source before thi
 | `GET` | `/im/v3/api/cloud/users/{userId}` | `cloudUsers.retrieve` |
 | `PATCH` | `/im/v3/api/cloud/users/{userId}` | `cloudUsers.update` |
 | `POST` | `/im/v3/api/cloud/users/{userId}/tokens` | `cloudUsers.tokens.create` |
+| `GET` | `/im/v3/api/data/channels` | `data.channels.list` |
+| `POST` | `/im/v3/api/data/channels` | `data.channels.create` |
+| `GET` | `/im/v3/api/data/channels/{channelId}` | `data.channels.retrieve` |
+| `PATCH` | `/im/v3/api/data/channels/{channelId}` | `data.channels.update` |
+| `DELETE` | `/im/v3/api/data/channels/{channelId}` | `data.channels.delete` |
+| `POST` | `/im/v3/api/data/channels/{channelId}/ack` | `data.channels.ack` |
+| `GET` | `/im/v3/api/data/channels/{channelId}/members` | `data.channels.members.list` |
+| `POST` | `/im/v3/api/data/channels/{channelId}/members` | `data.channels.members.create` |
+| `DELETE` | `/im/v3/api/data/channels/{channelId}/members/{principalId}` | `data.channels.members.delete` |
+| `GET` | `/im/v3/api/data/channels/{channelId}/messages` | `data.channels.messages.list` |
+| `POST` | `/im/v3/api/data/channels/{channelId}/messages` | `data.channels.messages.create` |
+| `GET` | `/im/v3/api/data/stats` | `data.stats.retrieve` |
 | `POST` | `/im/v3/api/presence/heartbeat` | `presence.heartbeat` |
 | `GET` | `/im/v3/api/presence/me` | `presence.me.retrieve` |
 | `GET` | `/im/v3/api/realtime/events` | `realtime.events.list` |

@@ -6277,6 +6277,1102 @@ class SignalTypingResult {
   }
 }
 
+class DataPageInfo {
+  final String mode;
+  final String? nextCursor;
+  final bool hasMore;
+
+  DataPageInfo({
+    required this.mode,
+    this.nextCursor,
+    required this.hasMore
+  });
+
+  factory DataPageInfo.fromJson(Map<String, dynamic> json) {
+    return DataPageInfo(
+      mode: (() {
+        final value = json['mode']?.toString();
+        if (value == null) {
+          throw FormatException('DataPageInfo.mode is required');
+        }
+        return value;
+      })(),
+      nextCursor: json['nextCursor']?.toString(),
+      hasMore: (() {
+        final value = json['hasMore'];
+        if (value is! bool) {
+          throw FormatException('DataPageInfo.hasMore is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'mode': mode,
+      'nextCursor': nextCursor,
+      'hasMore': hasMore,
+    };
+  }
+}
+
+class DataChannelView {
+  final String channelId;
+  final String tenantId;
+  final String organizationId;
+  final String? name;
+  final String mode;
+  final String deliveryClass;
+  final List<String> allowedProtocols;
+  final int maxMembers;
+  final String maxPayloadBytes;
+  final String ttlMs;
+  final int maxRetainedMessages;
+  final String createdBy;
+  final String createdAtMs;
+  final String updatedAtMs;
+  final Map<String, String>? metadata;
+
+  DataChannelView({
+    required this.channelId,
+    required this.tenantId,
+    required this.organizationId,
+    this.name,
+    required this.mode,
+    required this.deliveryClass,
+    required this.allowedProtocols,
+    required this.maxMembers,
+    required this.maxPayloadBytes,
+    required this.ttlMs,
+    required this.maxRetainedMessages,
+    required this.createdBy,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+    this.metadata
+  });
+
+  factory DataChannelView.fromJson(Map<String, dynamic> json) {
+    return DataChannelView(
+      channelId: (() {
+        final value = json['channelId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.channelId is required');
+        }
+        return value;
+      })(),
+      tenantId: (() {
+        final value = json['tenantId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.tenantId is required');
+        }
+        return value;
+      })(),
+      organizationId: (() {
+        final value = json['organizationId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.organizationId is required');
+        }
+        return value;
+      })(),
+      name: json['name']?.toString(),
+      mode: (() {
+        final value = json['mode']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.mode is required');
+        }
+        return value;
+      })(),
+      deliveryClass: (() {
+        final value = json['deliveryClass']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.deliveryClass is required');
+        }
+        return value;
+      })(),
+      allowedProtocols: (() {
+        final list = _sdkworkAsList(json['allowedProtocols']);
+        if (list == null) {
+          throw FormatException('DataChannelView.allowedProtocols is required');
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      maxMembers: (() {
+        final value = json['maxMembers'];
+        if (value is! int) {
+          throw FormatException('DataChannelView.maxMembers is required');
+        }
+        return value;
+      })(),
+      maxPayloadBytes: (() {
+        final value = json['maxPayloadBytes']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.maxPayloadBytes is required');
+        }
+        return value;
+      })(),
+      ttlMs: (() {
+        final value = json['ttlMs']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.ttlMs is required');
+        }
+        return value;
+      })(),
+      maxRetainedMessages: (() {
+        final value = json['maxRetainedMessages'];
+        if (value is! int) {
+          throw FormatException('DataChannelView.maxRetainedMessages is required');
+        }
+        return value;
+      })(),
+      createdBy: (() {
+        final value = json['createdBy']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.createdBy is required');
+        }
+        return value;
+      })(),
+      createdAtMs: (() {
+        final value = json['createdAtMs']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.createdAtMs is required');
+        }
+        return value;
+      })(),
+      updatedAtMs: (() {
+        final value = json['updatedAtMs']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelView.updatedAtMs is required');
+        }
+        return value;
+      })(),
+      metadata: (() {
+        final map = _sdkworkAsMap(json['metadata']);
+        if (map == null) {
+          return null;
+        }
+        final result = <String, String>{};
+        map.forEach((key, item) {
+          final deserialized = item?.toString();
+          if (deserialized is String) {
+            result[key] = deserialized;
+          }
+        });
+        return result;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'channelId': channelId,
+      'tenantId': tenantId,
+      'organizationId': organizationId,
+      'name': name,
+      'mode': mode,
+      'deliveryClass': deliveryClass,
+      'allowedProtocols': allowedProtocols.map((item) => item).toList(),
+      'maxMembers': maxMembers,
+      'maxPayloadBytes': maxPayloadBytes,
+      'ttlMs': ttlMs,
+      'maxRetainedMessages': maxRetainedMessages,
+      'createdBy': createdBy,
+      'createdAtMs': createdAtMs,
+      'updatedAtMs': updatedAtMs,
+      'metadata': metadata?.map((key, item) => MapEntry(key, item)),
+    };
+  }
+}
+
+class DataChannelListData {
+  final List<DataChannelView> items;
+  final DataPageInfo pageInfo;
+
+  DataChannelListData({
+    required this.items,
+    required this.pageInfo
+  });
+
+  factory DataChannelListData.fromJson(Map<String, dynamic> json) {
+    return DataChannelListData(
+      items: (() {
+        final list = _sdkworkAsList(json['items']);
+        if (list == null) {
+          throw FormatException('DataChannelListData.items is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : DataChannelView.fromJson(map);
+      })())
+            .whereType<DataChannelView>()
+            .toList();
+      })(),
+      pageInfo: (() {
+        final map = _sdkworkAsMap(json['pageInfo']);
+        if (map == null) {
+          throw FormatException('DataChannelListData.pageInfo is required');
+        }
+        return DataPageInfo.fromJson(map);
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'items': items.map((item) => item.toJson()).toList(),
+      'pageInfo': pageInfo.toJson(),
+    };
+  }
+}
+
+class DataMemberView {
+  final String channelId;
+  final String principalId;
+  final String principalKind;
+  final String role;
+  final String joinedAtMs;
+
+  DataMemberView({
+    required this.channelId,
+    required this.principalId,
+    required this.principalKind,
+    required this.role,
+    required this.joinedAtMs
+  });
+
+  factory DataMemberView.fromJson(Map<String, dynamic> json) {
+    return DataMemberView(
+      channelId: (() {
+        final value = json['channelId']?.toString();
+        if (value == null) {
+          throw FormatException('DataMemberView.channelId is required');
+        }
+        return value;
+      })(),
+      principalId: (() {
+        final value = json['principalId']?.toString();
+        if (value == null) {
+          throw FormatException('DataMemberView.principalId is required');
+        }
+        return value;
+      })(),
+      principalKind: (() {
+        final value = json['principalKind']?.toString();
+        if (value == null) {
+          throw FormatException('DataMemberView.principalKind is required');
+        }
+        return value;
+      })(),
+      role: (() {
+        final value = json['role']?.toString();
+        if (value == null) {
+          throw FormatException('DataMemberView.role is required');
+        }
+        return value;
+      })(),
+      joinedAtMs: (() {
+        final value = json['joinedAtMs']?.toString();
+        if (value == null) {
+          throw FormatException('DataMemberView.joinedAtMs is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'channelId': channelId,
+      'principalId': principalId,
+      'principalKind': principalKind,
+      'role': role,
+      'joinedAtMs': joinedAtMs,
+    };
+  }
+}
+
+class DataMemberListData {
+  final List<DataMemberView> items;
+  final DataPageInfo pageInfo;
+
+  DataMemberListData({
+    required this.items,
+    required this.pageInfo
+  });
+
+  factory DataMemberListData.fromJson(Map<String, dynamic> json) {
+    return DataMemberListData(
+      items: (() {
+        final list = _sdkworkAsList(json['items']);
+        if (list == null) {
+          throw FormatException('DataMemberListData.items is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : DataMemberView.fromJson(map);
+      })())
+            .whereType<DataMemberView>()
+            .toList();
+      })(),
+      pageInfo: (() {
+        final map = _sdkworkAsMap(json['pageInfo']);
+        if (map == null) {
+          throw FormatException('DataMemberListData.pageInfo is required');
+        }
+        return DataPageInfo.fromJson(map);
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'items': items.map((item) => item.toJson()).toList(),
+      'pageInfo': pageInfo.toJson(),
+    };
+  }
+}
+
+class DataMessageView {
+  final String messageId;
+  final String channelId;
+  final String seq;
+  final String senderPrincipalId;
+  final String senderPrincipalKind;
+  final String? senderDeviceId;
+  final String? clientMessageId;
+  final String deliveryClass;
+  final String protocol;
+  final int priority;
+  final String contentType;
+  final String payload;
+  final String payloadBytes;
+  final String createdAtMs;
+  final String? expiresAtMs;
+  final String checksum;
+
+  DataMessageView({
+    required this.messageId,
+    required this.channelId,
+    required this.seq,
+    required this.senderPrincipalId,
+    required this.senderPrincipalKind,
+    this.senderDeviceId,
+    this.clientMessageId,
+    required this.deliveryClass,
+    required this.protocol,
+    required this.priority,
+    required this.contentType,
+    required this.payload,
+    required this.payloadBytes,
+    required this.createdAtMs,
+    this.expiresAtMs,
+    required this.checksum
+  });
+
+  factory DataMessageView.fromJson(Map<String, dynamic> json) {
+    return DataMessageView(
+      messageId: (() {
+        final value = json['messageId']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.messageId is required');
+        }
+        return value;
+      })(),
+      channelId: (() {
+        final value = json['channelId']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.channelId is required');
+        }
+        return value;
+      })(),
+      seq: (() {
+        final value = json['seq']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.seq is required');
+        }
+        return value;
+      })(),
+      senderPrincipalId: (() {
+        final value = json['senderPrincipalId']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.senderPrincipalId is required');
+        }
+        return value;
+      })(),
+      senderPrincipalKind: (() {
+        final value = json['senderPrincipalKind']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.senderPrincipalKind is required');
+        }
+        return value;
+      })(),
+      senderDeviceId: json['senderDeviceId']?.toString(),
+      clientMessageId: json['clientMessageId']?.toString(),
+      deliveryClass: (() {
+        final value = json['deliveryClass']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.deliveryClass is required');
+        }
+        return value;
+      })(),
+      protocol: (() {
+        final value = json['protocol']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.protocol is required');
+        }
+        return value;
+      })(),
+      priority: (() {
+        final value = json['priority'];
+        if (value is! int) {
+          throw FormatException('DataMessageView.priority is required');
+        }
+        return value;
+      })(),
+      contentType: (() {
+        final value = json['contentType']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.contentType is required');
+        }
+        return value;
+      })(),
+      payload: (() {
+        final value = json['payload']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.payload is required');
+        }
+        return value;
+      })(),
+      payloadBytes: (() {
+        final value = json['payloadBytes']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.payloadBytes is required');
+        }
+        return value;
+      })(),
+      createdAtMs: (() {
+        final value = json['createdAtMs']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.createdAtMs is required');
+        }
+        return value;
+      })(),
+      expiresAtMs: json['expiresAtMs']?.toString(),
+      checksum: (() {
+        final value = json['checksum']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageView.checksum is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'messageId': messageId,
+      'channelId': channelId,
+      'seq': seq,
+      'senderPrincipalId': senderPrincipalId,
+      'senderPrincipalKind': senderPrincipalKind,
+      'senderDeviceId': senderDeviceId,
+      'clientMessageId': clientMessageId,
+      'deliveryClass': deliveryClass,
+      'protocol': protocol,
+      'priority': priority,
+      'contentType': contentType,
+      'payload': payload,
+      'payloadBytes': payloadBytes,
+      'createdAtMs': createdAtMs,
+      'expiresAtMs': expiresAtMs,
+      'checksum': checksum,
+    };
+  }
+}
+
+class DataPublishResultView {
+  final bool duplicate;
+  final String deliveredLinks;
+  final String droppedLinks;
+  final DataMessageView message;
+
+  DataPublishResultView({
+    required this.duplicate,
+    required this.deliveredLinks,
+    required this.droppedLinks,
+    required this.message
+  });
+
+  factory DataPublishResultView.fromJson(Map<String, dynamic> json) {
+    return DataPublishResultView(
+      duplicate: (() {
+        final value = json['duplicate'];
+        if (value is! bool) {
+          throw FormatException('DataPublishResultView.duplicate is required');
+        }
+        return value;
+      })(),
+      deliveredLinks: (() {
+        final value = json['deliveredLinks']?.toString();
+        if (value == null) {
+          throw FormatException('DataPublishResultView.deliveredLinks is required');
+        }
+        return value;
+      })(),
+      droppedLinks: (() {
+        final value = json['droppedLinks']?.toString();
+        if (value == null) {
+          throw FormatException('DataPublishResultView.droppedLinks is required');
+        }
+        return value;
+      })(),
+      message: (() {
+        final map = _sdkworkAsMap(json['message']);
+        if (map == null) {
+          throw FormatException('DataPublishResultView.message is required');
+        }
+        return DataMessageView.fromJson(map);
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'duplicate': duplicate,
+      'deliveredLinks': deliveredLinks,
+      'droppedLinks': droppedLinks,
+      'message': message.toJson(),
+    };
+  }
+}
+
+class DataMessageListData {
+  final String channelId;
+  final List<DataMessageView> items;
+  final DataPageInfo pageInfo;
+  final String trimmedThroughSeq;
+  final String ackedSeq;
+
+  DataMessageListData({
+    required this.channelId,
+    required this.items,
+    required this.pageInfo,
+    required this.trimmedThroughSeq,
+    required this.ackedSeq
+  });
+
+  factory DataMessageListData.fromJson(Map<String, dynamic> json) {
+    return DataMessageListData(
+      channelId: (() {
+        final value = json['channelId']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageListData.channelId is required');
+        }
+        return value;
+      })(),
+      items: (() {
+        final list = _sdkworkAsList(json['items']);
+        if (list == null) {
+          throw FormatException('DataMessageListData.items is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : DataMessageView.fromJson(map);
+      })())
+            .whereType<DataMessageView>()
+            .toList();
+      })(),
+      pageInfo: (() {
+        final map = _sdkworkAsMap(json['pageInfo']);
+        if (map == null) {
+          throw FormatException('DataMessageListData.pageInfo is required');
+        }
+        return DataPageInfo.fromJson(map);
+      })(),
+      trimmedThroughSeq: (() {
+        final value = json['trimmedThroughSeq']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageListData.trimmedThroughSeq is required');
+        }
+        return value;
+      })(),
+      ackedSeq: (() {
+        final value = json['ackedSeq']?.toString();
+        if (value == null) {
+          throw FormatException('DataMessageListData.ackedSeq is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'channelId': channelId,
+      'items': items.map((item) => item.toJson()).toList(),
+      'pageInfo': pageInfo.toJson(),
+      'trimmedThroughSeq': trimmedThroughSeq,
+      'ackedSeq': ackedSeq,
+    };
+  }
+}
+
+class DataAckView {
+  final String channelId;
+  final String ackedSeq;
+  final String trimmedThroughSeq;
+
+  DataAckView({
+    required this.channelId,
+    required this.ackedSeq,
+    required this.trimmedThroughSeq
+  });
+
+  factory DataAckView.fromJson(Map<String, dynamic> json) {
+    return DataAckView(
+      channelId: (() {
+        final value = json['channelId']?.toString();
+        if (value == null) {
+          throw FormatException('DataAckView.channelId is required');
+        }
+        return value;
+      })(),
+      ackedSeq: (() {
+        final value = json['ackedSeq']?.toString();
+        if (value == null) {
+          throw FormatException('DataAckView.ackedSeq is required');
+        }
+        return value;
+      })(),
+      trimmedThroughSeq: (() {
+        final value = json['trimmedThroughSeq']?.toString();
+        if (value == null) {
+          throw FormatException('DataAckView.trimmedThroughSeq is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'channelId': channelId,
+      'ackedSeq': ackedSeq,
+      'trimmedThroughSeq': trimmedThroughSeq,
+    };
+  }
+}
+
+class DataTransferStatsView {
+  final String channelCount;
+  final String activeLinkCount;
+  final String totalChannelsCreated;
+  final String totalChannelsDeleted;
+  final String totalMessagesPublished;
+  final String totalMessageBytes;
+  final String totalDeliveries;
+  final String totalRealtimeDropped;
+  final String totalBackpressureDropped;
+  final String totalRateLimited;
+  final String totalDuplicates;
+  final String totalTrimmedMessages;
+  final String pendingMessages;
+
+  DataTransferStatsView({
+    required this.channelCount,
+    required this.activeLinkCount,
+    required this.totalChannelsCreated,
+    required this.totalChannelsDeleted,
+    required this.totalMessagesPublished,
+    required this.totalMessageBytes,
+    required this.totalDeliveries,
+    required this.totalRealtimeDropped,
+    required this.totalBackpressureDropped,
+    required this.totalRateLimited,
+    required this.totalDuplicates,
+    required this.totalTrimmedMessages,
+    required this.pendingMessages
+  });
+
+  factory DataTransferStatsView.fromJson(Map<String, dynamic> json) {
+    return DataTransferStatsView(
+      channelCount: (() {
+        final value = json['channelCount']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.channelCount is required');
+        }
+        return value;
+      })(),
+      activeLinkCount: (() {
+        final value = json['activeLinkCount']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.activeLinkCount is required');
+        }
+        return value;
+      })(),
+      totalChannelsCreated: (() {
+        final value = json['totalChannelsCreated']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalChannelsCreated is required');
+        }
+        return value;
+      })(),
+      totalChannelsDeleted: (() {
+        final value = json['totalChannelsDeleted']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalChannelsDeleted is required');
+        }
+        return value;
+      })(),
+      totalMessagesPublished: (() {
+        final value = json['totalMessagesPublished']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalMessagesPublished is required');
+        }
+        return value;
+      })(),
+      totalMessageBytes: (() {
+        final value = json['totalMessageBytes']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalMessageBytes is required');
+        }
+        return value;
+      })(),
+      totalDeliveries: (() {
+        final value = json['totalDeliveries']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalDeliveries is required');
+        }
+        return value;
+      })(),
+      totalRealtimeDropped: (() {
+        final value = json['totalRealtimeDropped']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalRealtimeDropped is required');
+        }
+        return value;
+      })(),
+      totalBackpressureDropped: (() {
+        final value = json['totalBackpressureDropped']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalBackpressureDropped is required');
+        }
+        return value;
+      })(),
+      totalRateLimited: (() {
+        final value = json['totalRateLimited']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalRateLimited is required');
+        }
+        return value;
+      })(),
+      totalDuplicates: (() {
+        final value = json['totalDuplicates']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalDuplicates is required');
+        }
+        return value;
+      })(),
+      totalTrimmedMessages: (() {
+        final value = json['totalTrimmedMessages']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.totalTrimmedMessages is required');
+        }
+        return value;
+      })(),
+      pendingMessages: (() {
+        final value = json['pendingMessages']?.toString();
+        if (value == null) {
+          throw FormatException('DataTransferStatsView.pendingMessages is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'channelCount': channelCount,
+      'activeLinkCount': activeLinkCount,
+      'totalChannelsCreated': totalChannelsCreated,
+      'totalChannelsDeleted': totalChannelsDeleted,
+      'totalMessagesPublished': totalMessagesPublished,
+      'totalMessageBytes': totalMessageBytes,
+      'totalDeliveries': totalDeliveries,
+      'totalRealtimeDropped': totalRealtimeDropped,
+      'totalBackpressureDropped': totalBackpressureDropped,
+      'totalRateLimited': totalRateLimited,
+      'totalDuplicates': totalDuplicates,
+      'totalTrimmedMessages': totalTrimmedMessages,
+      'pendingMessages': pendingMessages,
+    };
+  }
+}
+
+class CreateDataChannelRequest {
+  final String? name;
+  final String? mode;
+  final String? deliveryClass;
+  final List<String>? allowedProtocols;
+  final String? directPeerPrincipalId;
+  final String? directPeerPrincipalKind;
+  final int? maxMembers;
+  final String? maxPayloadBytes;
+  final String? ttlMs;
+  final int? maxRetainedMessages;
+  final Map<String, String>? metadata;
+
+  CreateDataChannelRequest({
+    this.name,
+    this.mode,
+    this.deliveryClass,
+    this.allowedProtocols,
+    this.directPeerPrincipalId,
+    this.directPeerPrincipalKind,
+    this.maxMembers,
+    this.maxPayloadBytes,
+    this.ttlMs,
+    this.maxRetainedMessages,
+    this.metadata
+  });
+
+  factory CreateDataChannelRequest.fromJson(Map<String, dynamic> json) {
+    return CreateDataChannelRequest(
+      name: json['name']?.toString(),
+      mode: json['mode']?.toString(),
+      deliveryClass: json['deliveryClass']?.toString(),
+      allowedProtocols: (() {
+        final list = _sdkworkAsList(json['allowedProtocols']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      directPeerPrincipalId: json['directPeerPrincipalId']?.toString(),
+      directPeerPrincipalKind: json['directPeerPrincipalKind']?.toString(),
+      maxMembers: json['maxMembers'] is int ? json['maxMembers'] : null,
+      maxPayloadBytes: json['maxPayloadBytes']?.toString(),
+      ttlMs: json['ttlMs']?.toString(),
+      maxRetainedMessages: json['maxRetainedMessages'] is int ? json['maxRetainedMessages'] : null,
+      metadata: (() {
+        final map = _sdkworkAsMap(json['metadata']);
+        if (map == null) {
+          return null;
+        }
+        final result = <String, String>{};
+        map.forEach((key, item) {
+          final deserialized = item?.toString();
+          if (deserialized is String) {
+            result[key] = deserialized;
+          }
+        });
+        return result;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'name': name,
+      'mode': mode,
+      'deliveryClass': deliveryClass,
+      'allowedProtocols': allowedProtocols?.map((item) => item).toList(),
+      'directPeerPrincipalId': directPeerPrincipalId,
+      'directPeerPrincipalKind': directPeerPrincipalKind,
+      'maxMembers': maxMembers,
+      'maxPayloadBytes': maxPayloadBytes,
+      'ttlMs': ttlMs,
+      'maxRetainedMessages': maxRetainedMessages,
+      'metadata': metadata?.map((key, item) => MapEntry(key, item)),
+    };
+  }
+}
+
+class UpdateDataChannelRequest {
+  final String? name;
+  final String? deliveryClass;
+  final List<String>? allowedProtocols;
+  final String? ttlMs;
+  final int? maxRetainedMessages;
+  final Map<String, String>? metadata;
+
+  UpdateDataChannelRequest({
+    this.name,
+    this.deliveryClass,
+    this.allowedProtocols,
+    this.ttlMs,
+    this.maxRetainedMessages,
+    this.metadata
+  });
+
+  factory UpdateDataChannelRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateDataChannelRequest(
+      name: json['name']?.toString(),
+      deliveryClass: json['deliveryClass']?.toString(),
+      allowedProtocols: (() {
+        final list = _sdkworkAsList(json['allowedProtocols']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      ttlMs: json['ttlMs']?.toString(),
+      maxRetainedMessages: json['maxRetainedMessages'] is int ? json['maxRetainedMessages'] : null,
+      metadata: (() {
+        final map = _sdkworkAsMap(json['metadata']);
+        if (map == null) {
+          return null;
+        }
+        final result = <String, String>{};
+        map.forEach((key, item) {
+          final deserialized = item?.toString();
+          if (deserialized is String) {
+            result[key] = deserialized;
+          }
+        });
+        return result;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'name': name,
+      'deliveryClass': deliveryClass,
+      'allowedProtocols': allowedProtocols?.map((item) => item).toList(),
+      'ttlMs': ttlMs,
+      'maxRetainedMessages': maxRetainedMessages,
+      'metadata': metadata?.map((key, item) => MapEntry(key, item)),
+    };
+  }
+}
+
+class AddDataMemberRequest {
+  final String principalId;
+  final String? principalKind;
+  final String? role;
+
+  AddDataMemberRequest({
+    required this.principalId,
+    this.principalKind,
+    this.role
+  });
+
+  factory AddDataMemberRequest.fromJson(Map<String, dynamic> json) {
+    return AddDataMemberRequest(
+      principalId: (() {
+        final value = json['principalId']?.toString();
+        if (value == null) {
+          throw FormatException('AddDataMemberRequest.principalId is required');
+        }
+        return value;
+      })(),
+      principalKind: json['principalKind']?.toString(),
+      role: json['role']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'principalId': principalId,
+      'principalKind': principalKind,
+      'role': role,
+    };
+  }
+}
+
+class PublishDataMessageRequest {
+  final String? clientMessageId;
+  final String? deliveryClass;
+  final String? protocol;
+  final int? priority;
+  final String? contentType;
+  final String payload;
+  final String? ttlMs;
+  final String? excludeDeviceId;
+
+  PublishDataMessageRequest({
+    this.clientMessageId,
+    this.deliveryClass,
+    this.protocol,
+    this.priority,
+    this.contentType,
+    required this.payload,
+    this.ttlMs,
+    this.excludeDeviceId
+  });
+
+  factory PublishDataMessageRequest.fromJson(Map<String, dynamic> json) {
+    return PublishDataMessageRequest(
+      clientMessageId: json['clientMessageId']?.toString(),
+      deliveryClass: json['deliveryClass']?.toString(),
+      protocol: json['protocol']?.toString(),
+      priority: json['priority'] is int ? json['priority'] : null,
+      contentType: json['contentType']?.toString(),
+      payload: (() {
+        final value = json['payload']?.toString();
+        if (value == null) {
+          throw FormatException('PublishDataMessageRequest.payload is required');
+        }
+        return value;
+      })(),
+      ttlMs: json['ttlMs']?.toString(),
+      excludeDeviceId: json['excludeDeviceId']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'clientMessageId': clientMessageId,
+      'deliveryClass': deliveryClass,
+      'protocol': protocol,
+      'priority': priority,
+      'contentType': contentType,
+      'payload': payload,
+      'ttlMs': ttlMs,
+      'excludeDeviceId': excludeDeviceId,
+    };
+  }
+}
+
+class AckDataMessagesRequest {
+  final String ackedSeq;
+
+  AckDataMessagesRequest({
+    required this.ackedSeq
+  });
+
+  factory AckDataMessagesRequest.fromJson(Map<String, dynamic> json) {
+    return AckDataMessagesRequest(
+      ackedSeq: (() {
+        final value = json['ackedSeq']?.toString();
+        if (value == null) {
+          throw FormatException('AckDataMessagesRequest.ackedSeq is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'ackedSeq': ackedSeq,
+    };
+  }
+}
+
 class SdkWorkApiResponse {
   final int code;
   final dynamic data;
@@ -16001,6 +17097,448 @@ class CloudClientLogoutResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('CloudClientLogoutResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsListResponse.fromJson(Map<String, dynamic> json) {
+    return DataChannelsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return DataChannelsCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DataChannelsCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return DataChannelsRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DataChannelsRetrieveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return DataChannelsUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DataChannelsUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsUpdateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsMembersListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsMembersListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsMembersListResponse.fromJson(Map<String, dynamic> json) {
+    return DataChannelsMembersListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsMembersListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsMembersListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsMembersCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsMembersCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsMembersCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return DataChannelsMembersCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsMembersCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DataChannelsMembersCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsMembersCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsMessagesListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsMessagesListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsMessagesListResponse.fromJson(Map<String, dynamic> json) {
+    return DataChannelsMessagesListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsMessagesListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsMessagesListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsMessagesCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsMessagesCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsMessagesCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return DataChannelsMessagesCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsMessagesCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DataChannelsMessagesCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsMessagesCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataChannelsAckResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataChannelsAckResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataChannelsAckResponse.fromJson(Map<String, dynamic> json) {
+    return DataChannelsAckResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataChannelsAckResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DataChannelsAckResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataChannelsAckResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DataStatsRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DataStatsRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DataStatsRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return DataStatsRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DataStatsRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DataStatsRetrieveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DataStatsRetrieveResponse.traceId is required');
         }
         return value;
       })()

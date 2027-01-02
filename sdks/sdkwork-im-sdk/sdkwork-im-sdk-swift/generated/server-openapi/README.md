@@ -73,6 +73,7 @@ client.setHeader("X-Custom-Header", value: "value")
 - `client.chat` - chat API
 - `client.spaces` - spaces API
 - `client.cloud` - cloud API
+- `client.data` - data API
 
 ## Usage Examples
 
@@ -142,6 +143,14 @@ print(result)
 ```swift
 // Retrieve the current application user
 let result = try await client.cloud.clientMeRetrieve()
+print(result)
+```
+
+### data
+
+```swift
+// Retrieve data transfer runtime statistics
+let result = try await client.data.statsRetrieve()
 print(result)
 ```
 

@@ -1702,4 +1702,367 @@ mod tests {
             Some(LinkTransportKind::Quic)
         );
     }
+
+    fn auth_bind_frame_for(user_id: &str, device_id: &str) -> AuthBindFrame {
+        let context = local_service_app_context("100001", user_id, "user", Some(device_id), ["*"]);
+        let headers = im_app_context::build_dual_token_headers_for_context(
+            &context,
+            context.permission_scope.iter(),
+        );
+        AuthBindFrame {
+            principal_id: user_id.into(),
+            device_id: Some(device_id.into()),
+            session_id: Some("s_demo".into()),
+            actor_kind: "user".into(),
+            auth_token: headers
+                .get(header::AUTHORIZATION)
+                .and_then(|value| value.to_str().ok())
+                .map(|value| value.strip_prefix("Bearer ").unwrap_or(value).to_owned()),
+            access_token: headers
+                .get("access-token")
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned),
+        }
+    }
+
+    fn encode_udp_business_datagram(
+        schema: &str,
+        kind: &str,
+        payload: Value,
+    ) -> Vec<u8> {
+        let envelope = CcpEnvelope::new(
+            ProtocolVersion::new("ccp", 1, 0),
+            TransportBinding::Udp1,
+            kind,
+            schema,
+            None,
+            None,
+            std::iter::empty::<String>(),
+            None,
+            payload.to_string(),
+        );
+        UdpBinding::new()
+            .encode(&envelope, &JsonEnvelopeCodec::new())
+            .expect("udp business datagram should encode")
+            .payload
+    }
+
+    async fn udp_authenticate(
+        client: &UdpSocket,
+        address: SocketAddr,
+        user_id: &str,
+        device_id: &str,
+    ) -> String {
+        let hello = ControlFrame::Hello(HelloFrame {
+            protocol: ProtocolVersion::new("ccp", 1, 0),
+            binding: TransportBinding::Udp1,
+            capabilities: CapabilitySet::from_iter(["control", "negotiation", "auth"]),
+            trace_id: None,
+        });
+        client
+            .send_to(
+                encode_udp_control_envelope(&hello)
+                    .expect("hello datagram")
+                    .as_slice(),
+                address,
+            )
+            .await
+            .expect("hello send");
+        let mut response = vec![0_u8; CCP_UDP_MAX_DATAGRAM_BYTES];
+        let (length, _) = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            client.recv_from(&mut response),
+        )
+        .await
+        .expect("hello_ack timeout")
+        .expect("hello_ack recv");
+        let hello_ack = UdpBinding::new()
+            .decode_datagram(&response[..length], &JsonEnvelopeCodec::new())
+            .expect("hello_ack decode");
+        assert_eq!(hello_ack.kind, "hello_ack");
+
+        client
+            .send_to(
+                encode_udp_control_envelope(&ControlFrame::AuthBind(auth_bind_frame_for(
+                    user_id, device_id,
+                )))
+                .expect("auth_bind datagram")
+                .as_slice(),
+                address,
+            )
+            .await
+            .expect("auth_bind send");
+        let (length, _) = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            client.recv_from(&mut response),
+        )
+        .await
+        .expect("auth_ok timeout")
+        .expect("auth_ok recv");
+        let auth_ok = UdpBinding::new()
+            .decode_datagram(&response[..length], &JsonEnvelopeCodec::new())
+            .expect("auth_ok decode");
+        assert_eq!(auth_ok.kind, "auth_ok");
+        let payload: Value = serde_json::from_str(auth_ok.payload.as_str()).expect("auth_ok json");
+        payload["data"]["udp_session_token"]
+            .as_str()
+            .expect("auth_ok udp token")
+            .to_owned()
+    }
+
+    async fn recv_udp_envelope(
+        client: &UdpSocket,
+    ) -> CcpEnvelope {
+        let mut buffer = vec![0_u8; CCP_UDP_MAX_DATAGRAM_BYTES];
+        let (length, _) = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            client.recv_from(&mut buffer),
+        )
+        .await
+        .expect("udp envelope timeout")
+        .expect("udp envelope recv");
+        UdpBinding::new()
+            .decode_datagram(&buffer[..length], &JsonEnvelopeCodec::new())
+            .expect("udp envelope decode")
+    }
+
+    #[tokio::test]
+    async fn test_udp_data_channel_subscribe_publish_and_push() {
+        let assembly = RealtimePlaneAssembly::default();
+        assembly.bind_node_runtime("node_udp_data_test");
+        let runtime = LinkTransportRuntime::new(
+            assembly.clone(),
+            "node_udp_data_test",
+            RealtimeAuthContextResolver::default(),
+        );
+        let data_runtime = assembly.data_transfer_runtime();
+        let owner = sdkwork_im_data_transfer::model::DataCaller::new("100001", "0", "1", "user")
+            .with_device("d_udp1");
+        let channel = data_runtime
+            .create_channel(
+                &owner,
+                sdkwork_im_data_transfer::model::CreateChannelRequest {
+                    name: Some("udp-data".into()),
+                    mode: sdkwork_im_data_transfer::model::DataChannelMode::Group,
+                    delivery_class: Some(
+                        sdkwork_im_data_transfer::model::DataDeliveryTier::Realtime,
+                    ),
+                    allowed_protocols: Some(vec![
+                        sdkwork_im_data_transfer::model::DataTransportProtocol::Udp,
+                    ]),
+                    ..Default::default()
+                },
+            )
+            .expect("channel")
+            .channel;
+        data_runtime
+            .add_member(
+                &owner,
+                channel.channel_id.as_str(),
+                "2",
+                "user",
+                Some(sdkwork_im_data_transfer::model::DataMemberRole::Member),
+            )
+            .expect("add member");
+
+        let socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.expect("udp bind"));
+        let address = socket.local_addr().expect("udp address");
+        let server = tokio::spawn({
+            let runtime = runtime.clone();
+            let socket = socket.clone();
+            async move {
+                let mut buffer = vec![0_u8; CCP_UDP_MAX_DATAGRAM_BYTES];
+                loop {
+                    let (length, peer) = match socket.recv_from(&mut buffer).await {
+                        Ok(pair) => pair,
+                        Err(_) => break,
+                    };
+                    let datagram = buffer[..length].to_vec();
+                    let runtime = runtime.clone();
+                    let socket = socket.clone();
+                    tokio::spawn(async move {
+                        let _ = runtime
+                            .serve_udp_datagram(&socket, peer, datagram.as_slice())
+                            .await;
+                    });
+                }
+            }
+        });
+
+        let client_one = UdpSocket::bind("127.0.0.1:0").await.expect("client one");
+        let client_two = UdpSocket::bind("127.0.0.1:0").await.expect("client two");
+        let token_one = udp_authenticate(&client_one, address, "1", "d_udp1").await;
+        let token_two = udp_authenticate(&client_two, address, "2", "d_udp2").await;
+
+        for (client, token) in [(&client_one, &token_one), (&client_two, &token_two)] {
+            let subscribe = encode_udp_business_datagram(
+                "cc.data.subscribe.v1",
+                "cmd",
+                serde_json::json!({
+                    "type": "data.subscribe",
+                    "channelIds": [channel.channel_id],
+                    "dataSessionToken": token
+                }),
+            );
+            client
+                .send_to(subscribe.as_slice(), address)
+                .await
+                .expect("subscribe send");
+            let subscribed = recv_udp_envelope(client).await;
+            assert_eq!(subscribed.schema, "cc.data.subscribed.v1");
+        }
+
+        let payload = sdkwork_utils_rust::base64_encode(b"udp-position-42");
+        let client_one_publish = encode_udp_business_datagram(
+            "cc.data.publish.v1",
+            "cmd",
+            serde_json::json!({
+                "type": "data.publish",
+                "channelId": channel.channel_id,
+                "clientMessageId": "udp-move-1",
+                "protocol": "udp",
+                "payload": payload,
+                "dataSessionToken": token_one
+            }),
+        );
+        client_one
+            .send_to(client_one_publish.as_slice(), address)
+            .await
+            .expect("publish send");
+        let published = recv_udp_envelope(&client_one).await;
+        assert_eq!(published.schema, "cc.data.published.v1");
+        let published_payload: Value =
+            serde_json::from_str(published.payload.as_str()).expect("published json");
+        assert_eq!(published_payload["message"]["seq"], "1");
+
+        let pushed = recv_udp_envelope(&client_two).await;
+        assert_eq!(pushed.schema, "cc.data.fragment.v1");
+        let pushed_payload: Value =
+            serde_json::from_str(pushed.payload.as_str()).expect("fragment json");
+        assert_eq!(pushed_payload["channelId"], channel.channel_id);
+        assert_eq!(pushed_payload["seq"], "1");
+        assert_eq!(pushed_payload["payload"], payload);
+        assert_eq!(pushed_payload["fragmentCount"], 1);
+
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn test_tcp_data_channel_subscribe_and_receive_push() {
+        let assembly = RealtimePlaneAssembly::default();
+        assembly.bind_node_runtime("node_tcp_data_test");
+        let runtime = LinkTransportRuntime::new(
+            assembly.clone(),
+            "node_tcp_data_test",
+            RealtimeAuthContextResolver::default(),
+        );
+        let data_runtime = assembly.data_transfer_runtime();
+        let owner = sdkwork_im_data_transfer::model::DataCaller::new("100001", "0", "1", "user")
+            .with_device("d_owner_tcp");
+        let channel = data_runtime
+            .create_channel(
+                &owner,
+                sdkwork_im_data_transfer::model::CreateChannelRequest {
+                    name: Some("tcp-data".into()),
+                    mode: sdkwork_im_data_transfer::model::DataChannelMode::Group,
+                    delivery_class: Some(
+                        sdkwork_im_data_transfer::model::DataDeliveryTier::Standard,
+                    ),
+                    allowed_protocols: Some(vec![
+                        sdkwork_im_data_transfer::model::DataTransportProtocol::Tcp,
+                    ]),
+                    ..Default::default()
+                },
+            )
+            .expect("channel")
+            .channel;
+        data_runtime
+            .add_member(
+                &owner,
+                channel.channel_id.as_str(),
+                "2",
+                "user",
+                Some(sdkwork_im_data_transfer::model::DataMemberRole::Member),
+            )
+            .expect("add member");
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("tcp bind");
+        let address = listener.local_addr().expect("tcp address");
+        let server = tokio::spawn({
+            let runtime = runtime.clone();
+            async move {
+                let (stream, _) = listener.accept().await.expect("tcp accept");
+                runtime
+                    .serve_tcp_connection(stream, address)
+                    .await
+                    .expect("tcp session");
+            }
+        });
+
+        let mut client = TcpStream::connect(address).await.expect("tcp connect");
+        send_tcp_control_frame(
+            &mut client,
+            &ControlFrame::Hello(HelloFrame {
+                protocol: ProtocolVersion::new("ccp", 1, 0),
+                binding: TransportBinding::Tcp1,
+                capabilities: CapabilitySet::from_iter(["control", "negotiation", "auth", "session"]),
+                trace_id: None,
+            }),
+        )
+        .await
+        .expect("hello send");
+        let _hello_ack = read_tcp_envelope(&mut client).await.expect("hello ack");
+        send_tcp_control_frame(
+            &mut client,
+            &ControlFrame::AuthBind(auth_bind_frame_for("2", "d_member_tcp")),
+        )
+        .await
+        .expect("auth send");
+        let _auth_ok = read_tcp_envelope(&mut client).await.expect("auth ok");
+        let connected = read_tcp_envelope(&mut client).await.expect("connected");
+        assert_eq!(connected.schema, "cc.realtime.connected.v1");
+
+        let subscribe = encode_tcp_business_frame(
+            "cc.data.subscribe.v1",
+            "cmd",
+            serde_json::json!({
+                "type": "data.subscribe",
+                "channelIds": [channel.channel_id]
+            }),
+        );
+        client
+            .write_all(subscribe.as_slice())
+            .await
+            .expect("subscribe write");
+        client.flush().await.expect("flush");
+        let subscribed = read_tcp_envelope(&mut client).await.expect("subscribed");
+        assert_eq!(subscribed.schema, "cc.data.subscribed.v1");
+
+        let outcome = data_runtime
+            .publish(
+                &owner,
+                channel.channel_id.as_str(),
+                sdkwork_im_data_transfer::model::PublishRequest {
+                    client_message_id: Some("tcp-1".into()),
+                    delivery_class: None,
+                    protocol: Some(sdkwork_im_data_transfer::model::DataTransportProtocol::Tcp),
+                    priority: None,
+                    content_type: Some("application/octet-stream".into()),
+                    payload: b"tcp-frame".to_vec(),
+                    ttl_ms: None,
+                    exclude_device_id: None,
+                },
+            )
+            .expect("publish");
+        assert_eq!(outcome.message.seq, 1);
+
+        let pushed = read_tcp_envelope(&mut client).await.expect("data frame");
+        assert_eq!(pushed.schema, "cc.data.frame.v1");
+        let payload: Value = serde_json::from_str(pushed.payload.as_str()).expect("frame json");
+        assert_eq!(payload["type"], "data.frame");
+        assert_eq!(payload["frame"]["messageId"], outcome.message.message_id);
+
+        client.shutdown().await.expect("shutdown");
+        server.abort();
+    }
 }

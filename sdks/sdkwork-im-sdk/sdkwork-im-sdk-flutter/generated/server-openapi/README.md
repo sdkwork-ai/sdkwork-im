@@ -67,6 +67,7 @@ client.setHeader('X-Custom-Header', 'value');
 - `client.chat` - chat API
 - `client.spaces` - spaces API
 - `client.cloud` - cloud API
+- `client.data` - data API
 
 ## Usage Examples
 
@@ -129,6 +130,13 @@ print(result);
 ```dart
 // Retrieve the current application user
 final result = await client.cloud.clientMeRetrieve();
+print(result);
+```
+
+### data
+```dart
+// Retrieve data transfer runtime statistics
+final result = await client.data.statsRetrieve();
 print(result);
 ```
 

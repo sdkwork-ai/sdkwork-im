@@ -203,6 +203,16 @@ export function isCcpAuthOkEnvelope(raw: string): boolean {
   return envelope?.schema === 'cc.control.auth_ok.v1';
 }
 
+export function resolveCcpAuthOkUdpSessionToken(raw: string): string | undefined {
+  const envelope = decodeCcpEnvelope(raw);
+  if (!envelope || envelope.schema !== 'cc.control.auth_ok.v1') {
+    return undefined;
+  }
+  const payload = parseCcpEnvelopePayload(envelope);
+  const data = payload && isRecord(payload.data) ? payload.data : payload;
+  return pickString(data?.udp_session_token, data?.udpSessionToken);
+}
+
 export function isCcpSessionResumedEnvelope(raw: string): boolean {
   const envelope = decodeCcpEnvelope(raw);
   return envelope?.schema === 'cc.control.session_resumed.v1';

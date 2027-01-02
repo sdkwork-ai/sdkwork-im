@@ -1864,6 +1864,305 @@ public struct SignalTypingResult: Codable {
     }
 }
 
+public struct DataPageInfo: Codable {
+    public let mode: String?
+    public let nextCursor: String?
+    public let hasMore: Bool?
+
+
+    public init(mode: String? = nil, nextCursor: String? = nil, hasMore: Bool? = nil) {
+        self.mode = mode
+        self.nextCursor = nextCursor
+        self.hasMore = hasMore
+    }
+}
+
+public struct DataChannelView: Codable {
+    public let channelId: String?
+    public let tenantId: String?
+    public let organizationId: String?
+    public let name: String?
+    public let mode: String?
+    public let deliveryClass: String?
+    public let allowedProtocols: [String]?
+    public let maxMembers: Int?
+    public let maxPayloadBytes: String?
+    public let ttlMs: String?
+    public let maxRetainedMessages: Int?
+    public let createdBy: String?
+    public let createdAtMs: String?
+    public let updatedAtMs: String?
+    public let metadata: [String: String]?
+
+
+    public init(channelId: String? = nil, tenantId: String? = nil, organizationId: String? = nil, name: String? = nil, mode: String? = nil, deliveryClass: String? = nil, allowedProtocols: [String]? = nil, maxMembers: Int? = nil, maxPayloadBytes: String? = nil, ttlMs: String? = nil, maxRetainedMessages: Int? = nil, createdBy: String? = nil, createdAtMs: String? = nil, updatedAtMs: String? = nil, metadata: [String: String]? = nil) {
+        self.channelId = channelId
+        self.tenantId = tenantId
+        self.organizationId = organizationId
+        self.name = name
+        self.mode = mode
+        self.deliveryClass = deliveryClass
+        self.allowedProtocols = allowedProtocols
+        self.maxMembers = maxMembers
+        self.maxPayloadBytes = maxPayloadBytes
+        self.ttlMs = ttlMs
+        self.maxRetainedMessages = maxRetainedMessages
+        self.createdBy = createdBy
+        self.createdAtMs = createdAtMs
+        self.updatedAtMs = updatedAtMs
+        self.metadata = metadata
+    }
+}
+
+public struct DataChannelListData: Codable {
+    public let items: [DataChannelView]?
+    public let pageInfo: DataPageInfo?
+
+
+    public init(items: [DataChannelView]? = nil, pageInfo: DataPageInfo? = nil) {
+        self.items = items
+        self.pageInfo = pageInfo
+    }
+}
+
+public struct DataMemberView: Codable {
+    public let channelId: String?
+    public let principalId: String?
+    public let principalKind: String?
+    public let role: String?
+    public let joinedAtMs: String?
+
+
+    public init(channelId: String? = nil, principalId: String? = nil, principalKind: String? = nil, role: String? = nil, joinedAtMs: String? = nil) {
+        self.channelId = channelId
+        self.principalId = principalId
+        self.principalKind = principalKind
+        self.role = role
+        self.joinedAtMs = joinedAtMs
+    }
+}
+
+public struct DataMemberListData: Codable {
+    public let items: [DataMemberView]?
+    public let pageInfo: DataPageInfo?
+
+
+    public init(items: [DataMemberView]? = nil, pageInfo: DataPageInfo? = nil) {
+        self.items = items
+        self.pageInfo = pageInfo
+    }
+}
+
+public struct DataMessageView: Codable {
+    public let messageId: String?
+    public let channelId: String?
+    public let seq: String?
+    public let senderPrincipalId: String?
+    public let senderPrincipalKind: String?
+    public let senderDeviceId: String?
+    public let clientMessageId: String?
+    public let deliveryClass: String?
+    public let protocol_: String?
+    public let priority: Int?
+    public let contentType: String?
+    public let payload: String?
+    public let payloadBytes: String?
+    public let createdAtMs: String?
+    public let expiresAtMs: String?
+    public let checksum: String?
+
+
+    public init(messageId: String? = nil, channelId: String? = nil, seq: String? = nil, senderPrincipalId: String? = nil, senderPrincipalKind: String? = nil, senderDeviceId: String? = nil, clientMessageId: String? = nil, deliveryClass: String? = nil, protocol_: String? = nil, priority: Int? = nil, contentType: String? = nil, payload: String? = nil, payloadBytes: String? = nil, createdAtMs: String? = nil, expiresAtMs: String? = nil, checksum: String? = nil) {
+        self.messageId = messageId
+        self.channelId = channelId
+        self.seq = seq
+        self.senderPrincipalId = senderPrincipalId
+        self.senderPrincipalKind = senderPrincipalKind
+        self.senderDeviceId = senderDeviceId
+        self.clientMessageId = clientMessageId
+        self.deliveryClass = deliveryClass
+        self.protocol_ = protocol_
+        self.priority = priority
+        self.contentType = contentType
+        self.payload = payload
+        self.payloadBytes = payloadBytes
+        self.createdAtMs = createdAtMs
+        self.expiresAtMs = expiresAtMs
+        self.checksum = checksum
+    }
+}
+
+public struct DataPublishResultView: Codable {
+    public let duplicate: Bool?
+    public let deliveredLinks: String?
+    public let droppedLinks: String?
+    public let message: DataMessageView?
+
+
+    public init(duplicate: Bool? = nil, deliveredLinks: String? = nil, droppedLinks: String? = nil, message: DataMessageView? = nil) {
+        self.duplicate = duplicate
+        self.deliveredLinks = deliveredLinks
+        self.droppedLinks = droppedLinks
+        self.message = message
+    }
+}
+
+public struct DataMessageListData: Codable {
+    public let channelId: String?
+    public let items: [DataMessageView]?
+    public let pageInfo: DataPageInfo?
+    public let trimmedThroughSeq: String?
+    public let ackedSeq: String?
+
+
+    public init(channelId: String? = nil, items: [DataMessageView]? = nil, pageInfo: DataPageInfo? = nil, trimmedThroughSeq: String? = nil, ackedSeq: String? = nil) {
+        self.channelId = channelId
+        self.items = items
+        self.pageInfo = pageInfo
+        self.trimmedThroughSeq = trimmedThroughSeq
+        self.ackedSeq = ackedSeq
+    }
+}
+
+public struct DataAckView: Codable {
+    public let channelId: String?
+    public let ackedSeq: String?
+    public let trimmedThroughSeq: String?
+
+
+    public init(channelId: String? = nil, ackedSeq: String? = nil, trimmedThroughSeq: String? = nil) {
+        self.channelId = channelId
+        self.ackedSeq = ackedSeq
+        self.trimmedThroughSeq = trimmedThroughSeq
+    }
+}
+
+public struct DataTransferStatsView: Codable {
+    public let channelCount: String?
+    public let activeLinkCount: String?
+    public let totalChannelsCreated: String?
+    public let totalChannelsDeleted: String?
+    public let totalMessagesPublished: String?
+    public let totalMessageBytes: String?
+    public let totalDeliveries: String?
+    public let totalRealtimeDropped: String?
+    public let totalBackpressureDropped: String?
+    public let totalRateLimited: String?
+    public let totalDuplicates: String?
+    public let totalTrimmedMessages: String?
+    public let pendingMessages: String?
+
+
+    public init(channelCount: String? = nil, activeLinkCount: String? = nil, totalChannelsCreated: String? = nil, totalChannelsDeleted: String? = nil, totalMessagesPublished: String? = nil, totalMessageBytes: String? = nil, totalDeliveries: String? = nil, totalRealtimeDropped: String? = nil, totalBackpressureDropped: String? = nil, totalRateLimited: String? = nil, totalDuplicates: String? = nil, totalTrimmedMessages: String? = nil, pendingMessages: String? = nil) {
+        self.channelCount = channelCount
+        self.activeLinkCount = activeLinkCount
+        self.totalChannelsCreated = totalChannelsCreated
+        self.totalChannelsDeleted = totalChannelsDeleted
+        self.totalMessagesPublished = totalMessagesPublished
+        self.totalMessageBytes = totalMessageBytes
+        self.totalDeliveries = totalDeliveries
+        self.totalRealtimeDropped = totalRealtimeDropped
+        self.totalBackpressureDropped = totalBackpressureDropped
+        self.totalRateLimited = totalRateLimited
+        self.totalDuplicates = totalDuplicates
+        self.totalTrimmedMessages = totalTrimmedMessages
+        self.pendingMessages = pendingMessages
+    }
+}
+
+public struct CreateDataChannelRequest: Codable {
+    public let name: String?
+    public let mode: String?
+    public let deliveryClass: String?
+    public let allowedProtocols: [String]?
+    public let directPeerPrincipalId: String?
+    public let directPeerPrincipalKind: String?
+    public let maxMembers: Int?
+    public let maxPayloadBytes: String?
+    public let ttlMs: String?
+    public let maxRetainedMessages: Int?
+    public let metadata: [String: String]?
+
+
+    public init(name: String? = nil, mode: String? = nil, deliveryClass: String? = nil, allowedProtocols: [String]? = nil, directPeerPrincipalId: String? = nil, directPeerPrincipalKind: String? = nil, maxMembers: Int? = nil, maxPayloadBytes: String? = nil, ttlMs: String? = nil, maxRetainedMessages: Int? = nil, metadata: [String: String]? = nil) {
+        self.name = name
+        self.mode = mode
+        self.deliveryClass = deliveryClass
+        self.allowedProtocols = allowedProtocols
+        self.directPeerPrincipalId = directPeerPrincipalId
+        self.directPeerPrincipalKind = directPeerPrincipalKind
+        self.maxMembers = maxMembers
+        self.maxPayloadBytes = maxPayloadBytes
+        self.ttlMs = ttlMs
+        self.maxRetainedMessages = maxRetainedMessages
+        self.metadata = metadata
+    }
+}
+
+public struct UpdateDataChannelRequest: Codable {
+    public let name: String?
+    public let deliveryClass: String?
+    public let allowedProtocols: [String]?
+    public let ttlMs: String?
+    public let maxRetainedMessages: Int?
+    public let metadata: [String: String]?
+
+
+    public init(name: String? = nil, deliveryClass: String? = nil, allowedProtocols: [String]? = nil, ttlMs: String? = nil, maxRetainedMessages: Int? = nil, metadata: [String: String]? = nil) {
+        self.name = name
+        self.deliveryClass = deliveryClass
+        self.allowedProtocols = allowedProtocols
+        self.ttlMs = ttlMs
+        self.maxRetainedMessages = maxRetainedMessages
+        self.metadata = metadata
+    }
+}
+
+public struct AddDataMemberRequest: Codable {
+    public let principalId: String?
+    public let principalKind: String?
+    public let role: String?
+
+
+    public init(principalId: String? = nil, principalKind: String? = nil, role: String? = nil) {
+        self.principalId = principalId
+        self.principalKind = principalKind
+        self.role = role
+    }
+}
+
+public struct PublishDataMessageRequest: Codable {
+    public let clientMessageId: String?
+    public let deliveryClass: String?
+    public let protocol_: String?
+    public let priority: Int?
+    public let contentType: String?
+    public let payload: String?
+    public let ttlMs: String?
+    public let excludeDeviceId: String?
+
+
+    public init(clientMessageId: String? = nil, deliveryClass: String? = nil, protocol_: String? = nil, priority: Int? = nil, contentType: String? = nil, payload: String? = nil, ttlMs: String? = nil, excludeDeviceId: String? = nil) {
+        self.clientMessageId = clientMessageId
+        self.deliveryClass = deliveryClass
+        self.protocol_ = protocol_
+        self.priority = priority
+        self.contentType = contentType
+        self.payload = payload
+        self.ttlMs = ttlMs
+        self.excludeDeviceId = excludeDeviceId
+    }
+}
+
+public struct AckDataMessagesRequest: Codable {
+    public let ackedSeq: String?
+
+
+    public init(ackedSeq: String? = nil) {
+        self.ackedSeq = ackedSeq
+    }
+}
+
 public struct SdkWorkApiResponse: Codable {
     public let code: Int?
     public let data: Any?
@@ -4705,6 +5004,136 @@ public struct CloudClientSessionsRevokeResponse: Codable {
 }
 
 public struct CloudClientLogoutResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsRetrieveResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsUpdateResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsMembersListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsMembersCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsMessagesListResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsMessagesCreateResponse201: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataChannelsAckResponse: Codable {
+    public let code: Int?
+    public let data: Any?
+    public let traceId: String?
+
+
+    public init(code: Int? = nil, data: Any? = nil, traceId: String? = nil) {
+        self.code = code
+        self.data = data
+        self.traceId = traceId
+    }
+}
+
+public struct DataStatsRetrieveResponse: Codable {
     public let code: Int?
     public let data: Any?
     public let traceId: String?

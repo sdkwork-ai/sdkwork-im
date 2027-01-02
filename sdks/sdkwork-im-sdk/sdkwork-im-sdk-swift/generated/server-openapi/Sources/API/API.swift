@@ -9,4 +9,5 @@ public struct API {
     public static let chat = ChatApi.self
     public static let spaces = SpacesApi.self
     public static let cloud = CloudApi.self
+    public static let data = DataApi.self
 }

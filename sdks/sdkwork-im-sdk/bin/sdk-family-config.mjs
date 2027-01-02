@@ -38,6 +38,7 @@ export const sdkFamilyConfig = {
     csharp: 'Sdkwork.Im.Sdk.Generated',
   },
   requiredPaths: [
+    '/im/v3/api/data/channels',
     '/im/v3/api/chat/conversations',
     '/im/v3/api/chat/rooms',
     '/im/v3/api/chat/messages/{messageId}/edit',

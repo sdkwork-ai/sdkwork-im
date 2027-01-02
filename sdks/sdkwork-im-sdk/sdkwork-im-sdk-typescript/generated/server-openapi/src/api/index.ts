@@ -7,3 +7,4 @@ export { SocialApi, createSocialApi } from './social';
 export { ChatApi, createChatApi } from './chat';
 export { SpacesApi, createSpacesApi } from './spaces';
 export { CloudApi, createCloudApi } from './cloud';
+export { DataApi, createDataApi } from './data';

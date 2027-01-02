@@ -78,6 +78,7 @@ val client = SdkworkImClient(config)
 - `client.chat` - chat API
 - `client.spaces` - spaces API
 - `client.cloud` - cloud API
+- `client.data_` - data API
 
 ## Usage Examples
 
@@ -147,6 +148,14 @@ println(result)
 ```kotlin
 // Retrieve the current application user
 val result = client.cloud.clientMeRetrieve()
+println(result)
+```
+
+### data
+
+```kotlin
+// Retrieve data transfer runtime statistics
+val result = client.data_.statsRetrieve()
 println(result)
 ```
 

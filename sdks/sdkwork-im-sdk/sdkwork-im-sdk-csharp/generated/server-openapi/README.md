@@ -75,6 +75,7 @@ client.SetHeader("X-Custom-Header", "value");
 - `client.Chat` - chat API
 - `client.Spaces` - spaces API
 - `client.Cloud` - cloud API
+- `client.Data` - data API
 
 ## Usage Examples
 
@@ -147,6 +148,14 @@ Console.WriteLine(result);
 ```csharp
 // Retrieve the current application user
 var result = await client.Cloud.ClientMeRetrieveAsync();
+Console.WriteLine(result);
+```
+
+### data
+
+```csharp
+// Retrieve data transfer runtime statistics
+var result = await client.Data.StatsRetrieveAsync();
 Console.WriteLine(result);
 ```
 

@@ -1,0 +1,14 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace Sdkwork.Im.Sdk.Generated.Models
+{
+    public class DataPublishResultView
+    {
+        public bool Duplicate { get; set; }
+        public string DeliveredLinks { get; set; }
+        public string DroppedLinks { get; set; }
+        public DataMessageView Message { get; set; }
+    }
+}

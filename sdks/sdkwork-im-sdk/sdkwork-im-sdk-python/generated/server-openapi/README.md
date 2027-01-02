@@ -73,6 +73,7 @@ client.set_header('X-Custom-Header', 'value')
 - `client.chat` - chat API
 - `client.spaces` - spaces API
 - `client.cloud` - cloud API
+- `client.data` - data API
 
 ## Usage Examples
 
@@ -142,6 +143,14 @@ print(result)
 ```python
 # Retrieve the current application user
 result = client.cloud.cloud_client.me.retrieve()
+print(result)
+```
+
+### data
+
+```python
+# Retrieve data transfer runtime statistics
+result = client.data.stats.list()
 print(result)
 ```
 

@@ -14,3 +14,5 @@ pub mod spaces;
 pub use spaces::SpacesApi;
 pub mod cloud;
 pub use cloud::CloudApi;
+pub mod data;
+pub use data::DataApi;
