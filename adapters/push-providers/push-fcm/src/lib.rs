@@ -9,10 +9,10 @@ use im_platform_contracts::{
 use im_time::utc_now_rfc3339_millis;
 use sdkwork_im_contract_core::ContractError;
 use sdkwork_open_google::fcm::{
-    legacy_message_body, parse_legacy_response, parse_v1_response, v1_message_body, v1_send_url,
-    FcmMessage, FcmSendOutcome, FcmServiceAccount, FCM_LEGACY_SEND_URL,
+    FCM_LEGACY_SEND_URL, FcmMessage, FcmSendOutcome, FcmServiceAccount, legacy_message_body,
+    parse_legacy_response, parse_v1_response, v1_message_body, v1_send_url,
 };
-use serde::Deserialize;
+use sdkwork_open_google::{jwt_bearer_token_form, parse_google_token_response};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
@@ -54,11 +54,6 @@ impl FcmConfig {
             .map(str::trim)
             .is_some_and(|value| !value.is_empty())
     }
-}
-
-#[derive(Debug, Deserialize)]
-struct OAuthTokenResponse {
-    access_token: String,
 }
 
 /// FCM push notification adapter.
@@ -188,9 +183,7 @@ fn fetch_oauth_access_token(credentials: &FcmServiceAccount) -> Result<String, C
     let response = client
         .post(credentials.token_uri.as_str())
         .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(format!(
-            "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion={assertion}"
-        ))
+        .body(jwt_bearer_token_form(&assertion))
         .send()
         .map_err(|error| {
             ContractError::Unavailable(format!("fcm oauth token request failed: {error}"))
@@ -205,7 +198,7 @@ fn fetch_oauth_access_token(credentials: &FcmServiceAccount) -> Result<String, C
             status.as_u16()
         )));
     }
-    let token = serde_json::from_value::<OAuthTokenResponse>(payload).map_err(|error| {
+    let token = parse_google_token_response(&payload).map_err(|error| {
         ContractError::Unavailable(format!(
             "fcm oauth token response missing access_token: {error}"
         ))
@@ -248,7 +241,10 @@ fn parse_legacy_fcm_response(
     status_code: u16,
     payload: Value,
 ) -> Result<PushDeliveryResult, ContractError> {
-    Ok(delivery_outcome(parse_legacy_response(status_code, &payload)))
+    Ok(delivery_outcome(parse_legacy_response(
+        status_code,
+        &payload,
+    )))
 }
 
 impl PushProvider for FcmPushProvider {
