@@ -597,6 +597,205 @@ fn http_create_request_parses_camel_case_contract() {
 }
 
 #[test]
+fn ttl_expiry_skips_stale_messages_and_advances_pull_cursor() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let channel_id = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Standard),
+                ttl_ms: Some(1),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("channel")
+        .channel
+        .channel_id;
+    let outcome = runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                ttl_ms: Some(1),
+                payload: b"ephemeral".to_vec(),
+                ..base_publish()
+            },
+        )
+        .expect("publish");
+    assert_eq!(outcome.message.seq, 1);
+    std::thread::sleep(Duration::from_millis(10));
+    let pull = runtime
+        .pull_messages(&owner, channel_id.as_str(), Some(0), Some(10))
+        .expect("pull");
+    assert!(pull.items.is_empty());
+    assert_eq!(pull.next_after_seq, 1);
+    assert!(!pull.has_more);
+}
+
+#[test]
+fn ack_cursor_is_monotonic_and_clamped_to_latest_sequence() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let channel_id = group_channel(&runtime, &owner);
+    for index in 0..3u8 {
+        runtime
+            .publish(
+                &owner,
+                channel_id.as_str(),
+                PublishRequest {
+                    payload: vec![index; 8],
+                    ..base_publish()
+                },
+            )
+            .expect("publish");
+    }
+    let (acked, _) = runtime.ack(&owner, channel_id.as_str(), 99).expect("ack");
+    assert_eq!(acked, 3);
+    let (acked, _) = runtime.ack(&owner, channel_id.as_str(), 2).expect("ack back");
+    assert_eq!(acked, 3);
+    let pull = runtime
+        .pull_messages(&owner, channel_id.as_str(), None, Some(10))
+        .expect("pull");
+    assert_eq!(pull.acked_seq, 3);
+    assert!(pull.items.is_empty());
+}
+
+#[test]
+fn revoked_member_stops_receiving_realtime_fanout() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller_on("100001", "0", "owner");
+    let member = caller_on("100001", "0", "member");
+    let channel_id = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Realtime),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("channel")
+        .channel
+        .channel_id;
+    runtime
+        .add_member(&owner, channel_id.as_str(), "member", "user", None)
+        .expect("add member");
+    let (link, mut receiver) = runtime
+        .register_link(&member, "dev_member")
+        .expect("register link");
+    runtime
+        .refresh_link_subscriptions(&link, std::slice::from_ref(&channel_id))
+        .expect("subscribe");
+    runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                payload: b"before-revoke".to_vec(),
+                ..base_publish()
+            },
+        )
+        .expect("publish before revoke");
+    assert_eq!(receiver.try_recv().expect("delivery").message.payload, b"before-revoke");
+
+    runtime
+        .remove_member(&owner, channel_id.as_str(), "member")
+        .expect("remove member");
+    runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                payload: b"after-revoke".to_vec(),
+                ..base_publish()
+            },
+        )
+        .expect("publish after revoke");
+    assert!(receiver.try_recv().is_err());
+}
+
+#[test]
+fn multi_channel_concurrent_fanout_regression() {
+    let runtime = DataTransferRuntime::new(DataTransferConfig {
+        publish_rate_per_second: 100_000.0,
+        publish_burst: 100_000.0,
+        link_queue_capacity: 1_024,
+        default_retained_messages_realtime: 512,
+        max_queued_messages_per_channel: 512,
+        ..test_config()
+    });
+    let owner = caller("owner");
+    let mut channels = Vec::new();
+    let mut links = Vec::new();
+    for channel_index in 0..8u32 {
+        let channel_id = runtime
+            .create_channel(
+                &owner,
+                CreateChannelRequest {
+                    mode: DataChannelMode::Group,
+                    delivery_class: Some(DataDeliveryTier::Realtime),
+                    max_retained_messages: Some(512),
+                    ..CreateChannelRequest::default()
+                },
+            )
+            .expect("channel")
+            .channel
+            .channel_id;
+        for device_index in 0..4u32 {
+            let (link, receiver) = runtime
+                .register_link(&owner, &format!("dev_{device_index}"))
+                .expect("register link");
+            runtime
+                .refresh_link_subscriptions(&link, std::slice::from_ref(&channel_id))
+                .expect("subscribe");
+            links.push((link, receiver));
+        }
+        channels.push(channel_id);
+    }
+    let started = std::time::Instant::now();
+    let mut handles = Vec::new();
+    for (worker, channel_id) in channels.iter().cloned().enumerate() {
+        let runtime = runtime.clone();
+        let owner = owner.clone();
+        handles.push(std::thread::spawn(move || {
+            for index in 0..200u32 {
+                runtime
+                    .publish(
+                        &owner,
+                        channel_id.as_str(),
+                        PublishRequest {
+                            client_message_id: Some(format!("{worker}-{index}")),
+                            payload: vec![worker as u8; 64],
+                            ..base_publish()
+                        },
+                    )
+                    .expect("publish");
+            }
+        }));
+    }
+    for handle in handles {
+        handle.join().expect("join");
+    }
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed < Duration::from_secs(10),
+        "concurrent multi-channel publish took {elapsed:?}"
+    );
+    let mut total_deliveries = 0usize;
+    for (_, mut receiver) in links {
+        while receiver.try_recv().is_ok() {
+            total_deliveries += 1;
+        }
+    }
+    assert_eq!(total_deliveries, 8 * 4 * 200);
+    let stats = runtime.stats();
+    assert_eq!(stats.total_messages_published, 1_600);
+    assert_eq!(stats.total_deliveries, 6_400);
+}
+
+#[test]
 fn concurrent_publishers_preserve_unique_monotonic_sequences() {
     let runtime = DataTransferRuntime::new(DataTransferConfig {
         publish_rate_per_second: 100_000.0,
