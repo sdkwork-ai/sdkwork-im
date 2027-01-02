@@ -37,9 +37,16 @@ where
         conversation_id: String,
         room_id: String,
         room_kind: String,
+        max_members: Option<i32>,
     ) -> Result<CreateConversationResult, RuntimeError> {
         self.create_room_with_creator_kind(
-            CreateRoomCommand::from_auth_context(auth, conversation_id, room_id, room_kind),
+            CreateRoomCommand::from_auth_context(
+                auth,
+                conversation_id,
+                room_id,
+                room_kind,
+                max_members,
+            ),
             auth.actor_kind.as_str(),
         )
     }
@@ -84,6 +91,20 @@ where
                 "room create requires room_id".into(),
             ));
         }
+        let default_max_members = room_kind.default_max_members();
+        let max_members = match command.max_members {
+            Some(value) => {
+                let upper = i32::try_from(default_max_members).unwrap_or(i32::MAX);
+                if !(2..=upper).contains(&value) {
+                    return Err(RuntimeError::InvalidInput(format!(
+                        "room maxMembers must be between 2 and {upper} for {} rooms; got {value}",
+                        room_kind.as_wire_value()
+                    )));
+                }
+                Some(value)
+            }
+            None => None,
+        };
         command.conversation_id = resolve_room_create_conversation_id(
             command.tenant_id.as_str(),
             command.organization_id.as_str(),
@@ -194,6 +215,7 @@ where
             .aggregate
             .replace_policy(Some(ConversationPolicy {
                 history_visibility: room_kind.default_history_visibility().into(),
+                max_members,
                 ..ConversationPolicy::default()
             }));
         let created_agent_assignments = agents::apply_current_group_agent_default(
@@ -210,7 +232,7 @@ where
             "businessType": business_binding.business_type.clone(),
             "businessId": business_binding.business_id.clone(),
             "roomKind": room_kind.as_wire_value(),
-            "maxMembers": room_kind.default_max_members(),
+            "maxMembers": max_members.unwrap_or(default_max_members as i32),
         });
         created_payload["agentAssignments"] = serde_json::to_value(&created_agent_assignments)
             .map_err(|error| {
@@ -500,12 +522,13 @@ where
                 ))
             })?;
 
+        let max_members = room_max_members(conversation, room_kind);
         Ok(RoomView {
             room_id: binding.business_id.clone(),
             room_kind: room_kind.as_wire_value().into(),
             conversation_id,
             active_member_count: conversation.roster.active_principal_count(),
-            max_members: room_kind.default_max_members(),
+            max_members,
         })
     }
 
@@ -536,6 +559,17 @@ where
             "room {room_id} is not registered"
         )))
     }
+}
+
+fn room_max_members(conversation: &ConversationState, room_kind: RoomKind) -> usize {
+    conversation
+        .aggregate
+        .policy()
+        .and_then(|policy| policy.max_members)
+        .and_then(|value| usize::try_from(value).ok())
+        .filter(|value| *value >= 2)
+        .map(|value| value.min(room_kind.default_max_members()))
+        .unwrap_or_else(|| room_kind.default_max_members())
 }
 
 fn room_kind_for_conversation(conversation: &ConversationState) -> Result<RoomKind, RuntimeError> {
@@ -573,6 +607,7 @@ mod tests {
                     room_id: "room_game_001".into(),
                     room_kind: "game".into(),
                     creator_id: "1".into(),
+                    max_members: None,
                 },
                 "user",
             )

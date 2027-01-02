@@ -8,6 +8,16 @@ pub const ROOM_BUSINESS_TYPE_GAME: &str = "game_room";
 
 pub const SDKWORK_IM_GAME_MOVE_SCHEMA_PREFIX: &str = "urn:sdkwork:sdkwork-im:message:custom:game.";
 
+/// Canonical `DataPart` schemas for structured game communication. Clients send
+/// these on room-bound conversations and game data channels; the game service
+/// remains the authority for gameplay validation while IM owns transport,
+/// ordering, membership, and persistence.
+pub const SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA: &str =
+    "urn:sdkwork:sdkwork-im:message:custom:game.quick_chat";
+pub const SDKWORK_IM_GAME_EMOTE_SCHEMA: &str = "urn:sdkwork:sdkwork-im:message:custom:game.emote";
+pub const SDKWORK_IM_GAME_SYSTEM_NOTICE_SCHEMA: &str =
+    "urn:sdkwork:sdkwork-im:message:custom:game.system_notice";
+
 pub const ROOM_MEMBER_ATTRIBUTE_ROLE: &str = "roomRole";
 pub const ROOM_MEMBER_ROLE_OWNER: &str = "owner";
 pub const ROOM_MEMBER_ROLE_PARTICIPANT: &str = "participant";
@@ -102,6 +112,18 @@ mod tests {
         assert_eq!(
             game_move_schema_ref("chess.move"),
             "urn:sdkwork:sdkwork-im:message:custom:game.chess.move"
+        );
+        assert_eq!(
+            SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA,
+            "urn:sdkwork:sdkwork-im:message:custom:game.quick_chat"
+        );
+        assert_eq!(
+            SDKWORK_IM_GAME_EMOTE_SCHEMA,
+            "urn:sdkwork:sdkwork-im:message:custom:game.emote"
+        );
+        assert_eq!(
+            SDKWORK_IM_GAME_SYSTEM_NOTICE_SCHEMA,
+            "urn:sdkwork:sdkwork-im:message:custom:game.system_notice"
         );
     }
 }

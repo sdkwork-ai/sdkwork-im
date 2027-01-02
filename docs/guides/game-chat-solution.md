@@ -1,0 +1,212 @@
+# Game Chat And In-Game Communication Solution
+
+Status: active
+Owner: `im-platform`
+Audience: game server integrators, game client developers, IM operators
+Contracts: [`IM_DATA_TRANSFER_SPEC.md`](../../specs/IM_DATA_TRANSFER_SPEC.md),
+[`im-data-transfer.md`](im-data-transfer.md),
+[`sdkwork-im-im.openapi.yaml`](../../apis/open-api/im/sdkwork-im-im.openapi.yaml)
+
+This guide describes the production integration pattern for game dialogue and
+in-game communication on SDKWork IM. It covers match/team chat, lobby and world
+channels, guild/community rooms, quick chat, emotes, system notices, gameplay
+state channels, reconnect/catch-up, moderation, rate limits, and capacity
+planning for many concurrently online players.
+
+## 1. Communication Surfaces
+
+Use one of two IM primitives depending on the delivery guarantee required.
+
+| Workload | IM primitive | Delivery contract |
+| --- | --- | --- |
+| Match chat, team chat, private chat, lobby chat, guild/community chat | Conversation-backed room (`live` / `chat` / `game`) | Durable ordered `message_seq`, membership authorization, read cursors, history pagination, offline catch-up |
+| World/announcement broadcast with thousands of readers | `live` room conversation or `broadcast` data channel | Durable room history for chat; low-latency datagram/stream fanout for high-frequency notices |
+| Player position, match ticks, combat events, emote animation state | Data transfer channel (`realtime` tier) | Best-effort low-latency UDP/TCP/QUIC/WebSocket with drop-oldest isolation |
+| Inventory sync, match checkpoints, reliable game events | Data transfer channel (`standard` tier) | Ordered, retained, ACK cursor, pull recovery |
+| Replay/blob/bulk snapshots | Data transfer channel (`bulk` tier) | Low-priority isolated lane, larger payloads, never starves realtime |
+
+The room is always a binding over a normal IM Conversation
+(`ConversationBusinessBinding`), so message history, realtime events, audit,
+membership, and search use the same conversation timeline. Do not create a
+second game-only message store.
+
+### Room kinds and capacity
+
+| `roomKind` | Default capacity | Intended game scenario |
+| --- | ---: | --- |
+| `game` | 8 | Match room, squad/team room (for example MOBA 5v5, battle royale squad, card table) |
+| `chat` | 1,000 | Lobby, guild, alliance, social hub, tournament discussion |
+| `live` | 10,000 | World channel, live event, tournament broadcast with large audience |
+
+`POST /im/v3/api/chat/rooms` accepts an optional `maxMembers` in the range `2`
+through the room kind default. A squad room can therefore request 4 seats, a
+custom 2-player duel room 2 seats, and a guild room up to 1,000 seats. Capacity
+is enforced atomically in the room runtime on `enter`; a full room rejects the
+next admission with `403` and does not create a partial member.
+
+The server derives the canonical room conversation id (`r_...`) when
+`conversationId` is omitted. Clients must treat `conversationId` as an opaque
+server-owned identifier.
+
+## 2. End-to-End Match Room Flow
+
+1. **Create the room** with `rooms.create` (`roomKind: "game"`,
+   optional `maxMembers`, unique `roomId` per match).
+2. **Players enter** with `rooms.enter`. The creator is the owner; joining
+   players are participants. Repeated `enter` by an active member is idempotent.
+3. **Subscribe to realtime scope** `{ scopeType: "conversation", scopeId:
+   conversationId }` on the authenticated WebSocket session to receive
+   `message.posted` and membership events.
+4. **Send chat** through the conversation message endpoint. Use a stable
+   `clientMsgId` (for example `${matchId}:${playerId}:${round}:${counter}`) so
+   retries after network loss are idempotent and never create duplicates.
+5. **Send structured game messages** as `DataPart` content:
+   - Moves/actions: `urn:sdkwork:sdkwork-im:message:custom:game.{gameKey}`
+     (for example `...game.chess.move`). The game service validates gameplay
+     legality; IM persists and fans out the message.
+   - Quick chat: `urn:sdkwork:sdkwork-im:message:custom:game.quick_chat`
+     with a compact JSON payload such as
+     `{"phraseId":"attack_mid","locale":"en-US"}`.
+   - Emotes/stickers: `urn:sdkwork:sdkwork-im:message:custom:game.emote`
+     with `{"emoteId":"gg","slot":1}`.
+   - System notices: `urn:sdkwork:sdkwork-im:message:custom:game.system_notice`
+     with `{"noticeId":"match_start","text":"Match starting"}`.
+   Clients should render quick chat/emotes from their local localization table
+   keyed by `phraseId`/`emoteId`; do not send untrusted display HTML. IM keeps
+   the canonical custom schema prefix, so any future game-specific schema stays
+   namespaced and auditable.
+6. **On disconnect**, the client reconnects with the same session credentials,
+   resumes realtime subscriptions from its last acknowledged cursor, and pages
+   `messages.list` with `afterSeq`/`beforeSeq` for missed room history.
+7. **Leave** with `rooms.leave` when the match ends. Leaving keeps the durable
+   conversation history subject to retention policy; it is not a delete.
+
+## 3. Lobby, Guild, And World Channels
+
+Use the room kind matching the audience size and write pattern:
+
+- **Lobby / guild / alliance**: create `chat` room once, enter on login or when
+  the player opens the channel, and leave when the player leaves the guild or
+  lobby to keep active member counts accurate. Owners/admins manage membership
+  and announcements through the existing conversation/membership APIs.
+- **World channel**: create a `live` room with default 10,000 capacity. Message
+  posting is rate limited per player (`SDKWORK_IM_LIVE_ROOM_MESSAGE_RATE_LIMIT`,
+  default 5 messages/second) so a world channel absorbs bursts without lock
+  amplification. For more than 10,000 concurrent players or very high message
+  rates, shard the world into multiple `live` rooms/canonical shard ids
+  (`world-{region}-{shard}`) and route each player to a shard; broadcast
+  platform notices through `system` messages or a `broadcast` data channel.
+- **High-frequency presence/emotes/world ticks**: do not write these into chat
+  history. Publish them on a `realtime` data channel. Use `broadcast` mode for
+  owner/publisher-only notices and `group` mode for match/team state.
+
+## 4. High-Concurrency And Large-Online Capacity Model
+
+### 4.1 Hot-path design
+
+- **Per-channel fanout index**: a data channel publish iterates only links
+  subscribed to that channel (`O(subscribers on channel)`), never all links on
+  the gateway node. Subscriber entries are weak references cleaned on unlink or
+  lazily on publish, preventing memory growth under churn.
+- **Per-channel serialization**: sequence allocation and ordered fanout for one
+  channel serialize on that channel cell; different channels progress in
+  parallel across DashMap shards. Keep world broadcasts in a small number of
+  dedicated channels rather than one giant all-purpose channel.
+- **Bounded queues and backpressure**: `realtime` uses drop-oldest bounded
+  queues; `standard`/`bulk` drop-newest and remain recoverable from retained
+  history via cursor pull and ACK. A slow or stalled client cannot block the
+  room or other players.
+- **Bounded rate-limit memory**: per-player publish buckets are bounded LRU
+  maps (default 50,000 entries) and room chat rate-limit buckets are bounded
+  and evict expired/oldest entries. A million ephemeral guest ids cannot grow
+  memory without bound.
+- **Rate-limit isolation**: data publish buckets are keyed by tenant,
+  organization, and principal; room chat buckets are keyed by room kind, tenant,
+  conversation, principal kind, and principal id. Two players with the same
+  external id in different applications/organizations never share a quota.
+- **Transport choice**: prefer UDP for `realtime` state where loss is
+  acceptable; use WebSocket/TCP/QUIC for reliable room chat and `standard` data
+  channels. UDP session tokens are bound to the authenticated source address;
+  address changes require re-authentication. Large payload pushes are fragmented
+  with checksums and bounded reassembly; oversized stream pulls end early with
+  `hasMore=true` instead of exceeding frame limits.
+
+### 4.2 Chat rate limits
+
+| Runtime knob | Default | Bounds |
+| --- | --- | --- |
+| `SDKWORK_IM_LIVE_ROOM_MESSAGE_RATE_LIMIT` | 5/s | 1..60/s |
+| `SDKWORK_IM_CHAT_ROOM_MESSAGE_RATE_LIMIT` | 20/s | 1..60/s |
+| `SDKWORK_IM_GAME_ROOM_MESSAGE_RATE_LIMIT` | 10/s | 1..60/s |
+| `SDKWORK_IM_ROOM_MESSAGE_RATE_LIMIT_MAX_BUCKETS` | 50,000 | bounded map |
+
+Over-limit room posts fail with `403` permission denied; data publish over-limit
+fails with `data_rate_limited` and `retryAfterMs` (HTTP `429` with `Retry-After`).
+
+### 4.3 Horizontal scale deployment
+
+Run multiple stateless session-gateway/API replicas behind the ingress and route
+players to a gateway by consistent hash or game-server assignment for a given
+match/world shard. Use the existing session-gateway route/realtime cluster plane
+and shared PostgreSQL durability for conversations. Data transfer channel state
+is process-local in the standalone gateway build; until the reviewed durable
+multi-node channel store ships, deploy game-state channels with room/shard
+affinity (all players in a match or world shard connect to the same gateway
+replica) and keep durable chat in conversation rooms. Expose the per-caller
+data stats and gateway metrics to autoscaling and alerting; never publish
+player IDs as metric labels.
+
+## 5. Security, Moderation, And Abuse Controls
+
+- **Authentication/authorization**: every room and data call resolves verified
+  tenant/organization/principal context. Membership checks run on enter, post,
+  publish, pull, and ACK. Broadcast data channels restrict publish to owner or
+  publisher roles; players join as subscribers.
+- **Mute / kick / ownership**: conversation membership supports roles, owner
+  transfer, and member mute (`postingRestricted`/`muteUntil`). Muted players
+  receive `403` on room post. Kick with member removal; never trust a client
+  supplied identity or room scope.
+- **Rate limiting and payload bounds**: enforce the chat limiter and data tier
+  payload caps in addition to edge IP/gateway limits. Room ids, principal ids,
+  client message ids, metadata keys, and payload sizes are bounded.
+- **Game authority boundary**: IM stores and delivers game messages/events; the
+  customer game service validates move legality, anti-cheat, match result, and
+  economy. IM never executes game rules or accepts client-forged system notices
+  as gameplay authority.
+- **Moderation extension**: content moderation providers are not embedded in IM;
+  the game service can subscribe/read room messages through owner SDKs, screen
+  text with its own moderation pipeline, recall/mute through the existing
+  message and member APIs, and retain evidence via audit logs. Do not store
+  moderation labels as a second message timeline.
+
+## 6. Reliability And Recovery
+
+- **Idempotent sends**: all message posts and data publishes accept a client
+  message id; retries return the original sequence and never duplicate.
+- **Ordering**: conversation messages have per-conversation monotonic
+  `message_seq`; standard data channels have per-channel monotonic `seq`.
+- **Reconnect**: realtime scope sync plus `messages.list` supports bounded
+  catch-up; data channels support `data.pull` with `afterSeq` and `data.ack`
+  with trimmed-sequence reporting.
+- **Bounded pulls**: stream `data.pull` windows are capped (192 KiB on
+  WebSocket/TCP/QUIC, 48 KiB on UDP); oversized messages are fetched via the
+  HTTP message-list path. Conversation history pages cap at the API limit and
+  never load unbounded history into memory.
+- **Health**: `/healthz` is liveness; `/readyz` fails closed when required
+  database/Redis/migration/credential dependencies are unavailable.
+
+## 7. Compliance Checklist For A Game Integration
+
+- [ ] Map match/team rooms to `game` with explicit `maxMembers` and distinct
+      `roomId` per match.
+- [ ] Map lobby/guild to `chat` and world to sharded `live` rooms.
+- [ ] Use `realtime` data channels for frame state, `standard` for reliable
+      events, `bulk` for large snapshots; set `allowedProtocols` per channel.
+- [ ] Adopt game `DataPart` schemas for moves, quick chat, emotes, and system
+      notices; localize quick-chat/emote labels on the client.
+- [ ] Send stable `clientMsgId` values for every retried post/publish.
+- [ ] Handle `403` / `429` / `data_rate_limited`, reconnect, and bounded catch-up.
+- [ ] Configure rate limits and gateway connection capacity for expected peak
+      players; shard world channels; load-test with steady-state and >=3x peak.
+- [ ] Integrate message recall/mute and customer moderation before launch.
+- [ ] Verify tenant/organization isolation and audit evidence in staging.

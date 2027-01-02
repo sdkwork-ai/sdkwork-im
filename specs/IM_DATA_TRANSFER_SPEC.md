@@ -140,6 +140,14 @@ Business schemas:
 - `realtime` overflow evicts the oldest queued frame and increments
   `total_realtime_dropped`; `standard`/`bulk` overflow drops the incoming frame and
   increments `total_backpressure_dropped`.
+- Publish fanout uses a per-channel subscriber index: each subscribed link is
+  registered once in the channel's subscriber map and publish iterates only that
+  channel's subscribers (`O(subscribers)`) instead of scanning all links on the
+  node. Closed links are removed lazily or on unregister, so long-lived game
+  gateway processes do not retain dead subscriber state.
+- Per-principal rate-limit buckets are keyed by tenant, organization, and
+  principal so identical principal ids in different organizations never share a
+  quota.
 - Delivered messages remain recoverable through cursor pull and ACK while retained.
 - Channel TTL expiry hides expired messages from pull and advances the pull cursor.
 - Pull `page_size`/`limit` defaults to 20 and is bounded to `1..=200` in both HTTP

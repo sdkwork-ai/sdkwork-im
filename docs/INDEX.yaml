@@ -58,8 +58,16 @@ entries:
     type: guide
     title: IM Cloud Developer Quickstart
     status: active
+  - path: docs/guides/game-chat-solution.md
+    type: guide
+    title: Game Chat And In-Game Communication Solution
+    status: active
   - path: docs/guides/integrator/im-data-transfer-sdk-integration.md
     type: guide
     title: IM Data Transfer SDK Integration Guide
+    status: active
+  - path: docs/engineering/reviews/REVIEW-2027-01-02-game-chat-capability-audit.md
+    type: review
+    title: Game Chat Capability Audit And Regression Record
     status: active
 domains: []

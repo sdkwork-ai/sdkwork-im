@@ -311,6 +311,9 @@ pub struct CreateRoomCommand {
     pub room_id: String,
     pub room_kind: String,
     pub creator_id: String,
+    /// Optional room capacity override, bounded by the room kind default.
+    #[serde(default)]
+    pub max_members: Option<i32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1198,6 +1201,7 @@ impl CreateRoomCommand {
         conversation_id: String,
         room_id: String,
         room_kind: String,
+        max_members: Option<i32>,
     ) -> Self {
         Self {
             tenant_id: auth.tenant_id.clone(),
@@ -1206,6 +1210,7 @@ impl CreateRoomCommand {
             room_id,
             room_kind,
             creator_id: auth.actor_id.clone(),
+            max_members,
         }
     }
 }

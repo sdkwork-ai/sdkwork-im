@@ -88,6 +88,7 @@ export interface ImCreateRoomRequest {
   conversationId?: string | null;
   roomId: string;
   roomKind: 'live' | 'chat' | 'game';
+  maxMembers?: number | null;
 }
 
 export type ImConversationAgentAssignment = ConversationAgentAssignment;

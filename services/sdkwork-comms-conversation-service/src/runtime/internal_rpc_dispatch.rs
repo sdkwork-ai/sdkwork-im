@@ -148,6 +148,7 @@ async fn dispatch_internal_create_room(
         room_id: room_id.clone(),
         room_kind,
         creator_id: actor_id,
+        max_members: None,
     };
     let blocking_state = state.clone();
     let (result, room) = tokio::task::spawn_blocking(move || {

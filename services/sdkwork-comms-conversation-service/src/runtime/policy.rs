@@ -851,7 +851,14 @@ pub(super) fn ensure_room_enter_allowed(
         )));
     }
     let active_count = conversation.roster.active_principal_count();
-    let max_members = room_kind.default_max_members();
+    let max_members = conversation
+        .aggregate
+        .policy()
+        .and_then(|policy| policy.max_members)
+        .and_then(|value| usize::try_from(value).ok())
+        .filter(|value| *value >= 2)
+        .map(|value| value.min(room_kind.default_max_members()))
+        .unwrap_or_else(|| room_kind.default_max_members());
     if active_count >= max_members {
         return Err(RuntimeError::PermissionDenied(format!(
             "room has reached the maximum active member count ({max_members})"
@@ -878,68 +885,154 @@ pub(super) fn ensure_room_message_post_allowed(
         )));
     }
 
-    if room_kind == RoomKind::Live {
-        ensure_live_room_message_rate_allowed(actor_member)?;
-    }
+    ensure_room_message_rate_allowed(room_kind, actor_member)?;
 
     Ok(())
 }
 
-fn ensure_live_room_message_rate_allowed(
+const ROOM_MESSAGE_RATE_WINDOW_MS: u64 = 1_000;
+const ROOM_MESSAGE_RATE_MAX_PER_SECOND: u32 = 60;
+const ROOM_MESSAGE_RATE_MAX_BUCKETS_ENV: &str =
+    "SDKWORK_IM_ROOM_MESSAGE_RATE_LIMIT_MAX_BUCKETS";
+const ROOM_MESSAGE_RATE_MAX_BUCKETS_DEFAULT: usize = 50_000;
+
+fn room_message_rate_limit_env(room_kind: RoomKind) -> (&'static str, u32) {
+    match room_kind {
+        RoomKind::Live => ("SDKWORK_IM_LIVE_ROOM_MESSAGE_RATE_LIMIT", 5),
+        RoomKind::Chat => ("SDKWORK_IM_CHAT_ROOM_MESSAGE_RATE_LIMIT", 20),
+        RoomKind::Game => ("SDKWORK_IM_GAME_ROOM_MESSAGE_RATE_LIMIT", 10),
+    }
+}
+
+fn resolve_room_message_rate_limit(room_kind: RoomKind) -> u32 {
+    let (env_key, default_limit) = room_message_rate_limit_env(room_kind);
+    std::env::var(env_key)
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .filter(|value| *value > 0)
+        .map(|value| value.min(ROOM_MESSAGE_RATE_MAX_PER_SECOND))
+        .unwrap_or(default_limit)
+}
+
+fn resolve_room_message_rate_max_buckets() -> usize {
+    std::env::var(ROOM_MESSAGE_RATE_MAX_BUCKETS_ENV)
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(ROOM_MESSAGE_RATE_MAX_BUCKETS_DEFAULT)
+}
+
+#[derive(Default)]
+struct RoomMessageRateLimiter {
+    buckets: std::collections::HashMap<String, (u32, std::time::Instant)>,
+}
+
+impl RoomMessageRateLimiter {
+    fn check(
+        &mut self,
+        key: &str,
+        limit: u32,
+        now: std::time::Instant,
+        max_buckets: usize,
+    ) -> Result<(), String> {
+        let max_buckets = max_buckets.max(1);
+        if !self.buckets.contains_key(key) && self.buckets.len() >= max_buckets {
+            // Drop expired windows first so active players keep their quota.
+            self.buckets.retain(|_, (_, window_start)| {
+                now.saturating_duration_since(*window_start)
+                    <= std::time::Duration::from_millis(ROOM_MESSAGE_RATE_WINDOW_MS)
+            });
+        }
+        if !self.buckets.contains_key(key) && self.buckets.len() >= max_buckets {
+            if let Some(oldest_key) = self
+                .buckets
+                .iter()
+                .min_by_key(|(_, (_, window_start))| *window_start)
+                .map(|(bucket_key, _)| bucket_key.clone())
+            {
+                self.buckets.remove(oldest_key.as_str());
+            }
+        }
+        let entry = self
+            .buckets
+            .entry(key.to_owned())
+            .or_insert((0, now));
+        if now.saturating_duration_since(entry.1)
+            > std::time::Duration::from_millis(ROOM_MESSAGE_RATE_WINDOW_MS)
+        {
+            *entry = (0, now);
+        }
+        if entry.0 >= limit {
+            return Err(format!(
+                "room message rate limit exceeded ({limit} messages per second)"
+            ));
+        }
+        entry.0 += 1;
+        Ok(())
+    }
+}
+
+fn ensure_room_message_rate_allowed(
+    room_kind: RoomKind,
     actor_member: &ConversationMember,
 ) -> Result<(), RuntimeError> {
-    use std::collections::BTreeMap;
     use std::sync::{Mutex, OnceLock};
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
-    const LIVE_ROOM_MESSAGE_RATE_LIMIT_ENV: &str = "SDKWORK_IM_LIVE_ROOM_MESSAGE_RATE_LIMIT";
-    const LIVE_ROOM_MESSAGE_RATE_WINDOW_MS: u64 = 1_000;
-    const LIVE_ROOM_MESSAGE_RATE_DEFAULT: u32 = 5;
-    const LIVE_ROOM_MESSAGE_RATE_MAX: u32 = 60;
-
-    #[derive(Default)]
-    struct LiveRoomRateState {
-        buckets: BTreeMap<String, (u32, Instant)>,
-    }
-
-    static STATE: OnceLock<Mutex<LiveRoomRateState>> = OnceLock::new();
-
-    fn rate_limit() -> u32 {
-        std::env::var(LIVE_ROOM_MESSAGE_RATE_LIMIT_ENV)
-            .ok()
-            .and_then(|value| value.parse::<u32>().ok())
-            .filter(|value| *value > 0)
-            .map(|value| value.min(LIVE_ROOM_MESSAGE_RATE_MAX))
-            .unwrap_or(LIVE_ROOM_MESSAGE_RATE_DEFAULT)
-    }
+    static STATE: OnceLock<Mutex<RoomMessageRateLimiter>> = OnceLock::new();
 
     let key = format!(
-        "{}:{}",
-        actor_member.principal_kind, actor_member.principal_id
+        "{}:{}:{}:{}:{}",
+        room_kind.as_wire_value(),
+        actor_member.tenant_id,
+        actor_member.conversation_id,
+        actor_member.principal_kind,
+        actor_member.principal_id
     );
-    let limit = rate_limit();
+    let limit = resolve_room_message_rate_limit(room_kind);
+    let max_buckets = resolve_room_message_rate_max_buckets();
     let now = Instant::now();
     let mut state = STATE
-        .get_or_init(|| Mutex::new(LiveRoomRateState::default()))
+        .get_or_init(|| Mutex::new(RoomMessageRateLimiter::default()))
         .lock()
-        .expect("live room rate limiter should lock");
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    state
+        .check(key.as_str(), limit, now, max_buckets)
+        .map_err(RuntimeError::PermissionDenied)
+}
 
-    if let Some((count, window_start)) = state.buckets.get_mut(key.as_str()) {
-        if now.duration_since(*window_start)
-            > Duration::from_millis(LIVE_ROOM_MESSAGE_RATE_WINDOW_MS)
-        {
-            *count = 0;
-            *window_start = now;
-        }
-        if *count >= limit {
-            return Err(RuntimeError::PermissionDenied(format!(
-                "live room message rate limit exceeded ({limit} messages per second)"
-            )));
-        }
-        *count += 1;
-    } else {
-        state.buckets.insert(key, (1, now));
+#[cfg(test)]
+mod tests {
+    use super::RoomMessageRateLimiter;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn room_rate_limiter_enforces_window_and_resets_after_one_second() {
+        let mut limiter = RoomMessageRateLimiter::default();
+        let started = Instant::now();
+        assert!(limiter.check("game:room:player", 2, started, 16).is_ok());
+        assert!(limiter.check("game:room:player", 2, started, 16).is_ok());
+        let rejected = limiter
+            .check("game:room:player", 2, started, 16)
+            .expect_err("third message in the same second must be rejected");
+        assert!(rejected.contains("rate limit"));
+        let later = started + Duration::from_millis(1_001);
+        assert!(limiter.check("game:room:player", 2, later, 16).is_ok());
     }
 
-    Ok(())
+    #[test]
+    fn room_rate_limiter_bounds_bucket_memory_for_player_churn() {
+        let mut limiter = RoomMessageRateLimiter::default();
+        let started = Instant::now();
+        for index in 0..64u32 {
+            let key = format!("game:room:player-{index}");
+            let now = started + Duration::from_millis(u64::from(index));
+            assert!(limiter.check(key.as_str(), 5, now, 8).is_ok());
+        }
+        assert!(limiter.buckets.len() <= 8);
+        // A hot active player is not starved by churn when older buckets expire.
+        let hot = started + Duration::from_millis(2_000);
+        assert!(limiter.check("game:room:player-0", 5, hot, 8).is_ok());
+        assert!(limiter.buckets.len() <= 8);
+    }
 }

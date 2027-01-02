@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use dashmap::DashMap;
@@ -93,48 +93,56 @@ impl LinkSender {
         tier: DataDeliveryTier,
         delivery: DataDelivery,
     ) -> LinkEnqueueOutcome {
-        let mut state = match self.shared.state.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if state.closed {
-            return LinkEnqueueOutcome::Closed;
-        }
-        let outcome = match tier {
-            DataDeliveryTier::Realtime => {
-                if state.realtime.len() >= self.shared.realtime_capacity {
-                    state.realtime.pop_front();
-                    state.realtime.push_back(delivery);
-                    LinkEnqueueOutcome::AcceptedWithDrop
-                } else {
-                    state.realtime.push_back(delivery);
-                    LinkEnqueueOutcome::Accepted
-                }
-            }
-            DataDeliveryTier::Standard => {
-                if state.standard.len() >= self.shared.standard_capacity {
-                    LinkEnqueueOutcome::Dropped
-                } else {
-                    state.standard.push_back(delivery);
-                    LinkEnqueueOutcome::Accepted
-                }
-            }
-            DataDeliveryTier::Bulk => {
-                if state.bulk.len() >= self.shared.bulk_capacity {
-                    LinkEnqueueOutcome::Dropped
-                } else {
-                    state.bulk.push_back(delivery);
-                    LinkEnqueueOutcome::Accepted
-                }
-            }
-        };
-        let wake = !matches!(outcome, LinkEnqueueOutcome::Dropped);
-        drop(state);
-        if wake {
-            self.shared.notify.notify_one();
-        }
-        outcome
+        enqueue_shared(self.shared.as_ref(), tier, delivery)
     }
+}
+
+fn enqueue_shared(
+    shared: &LinkQueueShared,
+    tier: DataDeliveryTier,
+    delivery: DataDelivery,
+) -> LinkEnqueueOutcome {
+    let mut state = match shared.state.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if state.closed {
+        return LinkEnqueueOutcome::Closed;
+    }
+    let outcome = match tier {
+        DataDeliveryTier::Realtime => {
+            if state.realtime.len() >= shared.realtime_capacity {
+                state.realtime.pop_front();
+                state.realtime.push_back(delivery);
+                LinkEnqueueOutcome::AcceptedWithDrop
+            } else {
+                state.realtime.push_back(delivery);
+                LinkEnqueueOutcome::Accepted
+            }
+        }
+        DataDeliveryTier::Standard => {
+            if state.standard.len() >= shared.standard_capacity {
+                LinkEnqueueOutcome::Dropped
+            } else {
+                state.standard.push_back(delivery);
+                LinkEnqueueOutcome::Accepted
+            }
+        }
+        DataDeliveryTier::Bulk => {
+            if state.bulk.len() >= shared.bulk_capacity {
+                LinkEnqueueOutcome::Dropped
+            } else {
+                state.bulk.push_back(delivery);
+                LinkEnqueueOutcome::Accepted
+            }
+        }
+    };
+    let wake = !matches!(outcome, LinkEnqueueOutcome::Dropped);
+    drop(state);
+    if wake {
+        shared.notify.notify_one();
+    }
+    outcome
 }
 
 impl Drop for LinkSender {
@@ -288,6 +296,12 @@ struct ChannelCell {
 struct ChannelState {
     channel: DataChannel,
     members: HashMap<String, DataMember>,
+    /// Subscribed links for this channel keyed by link identity. Weak
+    /// references ensure a closed/removed link never keeps its queue alive or
+    /// receives fanout. This index makes publish O(subscribers on the channel)
+    /// instead of O(all links on the node), which is required for massive
+    /// concurrent game/world channels.
+    subscribers: HashMap<LinkKey, Weak<LinkQueueShared>>,
     seq: u64,
     log: VecDeque<DataMessage>,
     dedup: HashMap<String, u64>,
@@ -722,6 +736,7 @@ impl DataTransferRuntime {
             state: Mutex::new(ChannelState {
                 channel: channel.clone(),
                 members,
+                subscribers: HashMap::new(),
                 seq: 0,
                 log: VecDeque::new(),
                 dedup: HashMap::new(),
@@ -1274,7 +1289,10 @@ impl DataTransferRuntime {
             });
         }
 
-        let bucket_key = format!("{}:{}", caller.tenant_id, caller.principal_id);
+        let bucket_key = format!(
+            "{}:{}:{}",
+            caller.tenant_id, caller.organization_id, caller.principal_id
+        );
         {
             if !self.inner.rate_buckets.contains_key(&bucket_key)
                 && self.inner.rate_buckets.len()
@@ -1363,31 +1381,33 @@ impl DataTransferRuntime {
         let shared_message = Arc::new(message.clone());
         let mut delivered_links = 0usize;
         let mut dropped_links = 0usize;
-        for entry in self.inner.links.iter() {
-            let key = entry.key();
-            if key.tenant_id != channel_snapshot.tenant_id
-                || key.organization_id != channel_snapshot.organization_id
-            {
-                continue;
-            }
-            if !entry.value().channels.contains(channel_id) {
-                continue;
-            }
+        let mut dead_subscribers = Vec::new();
+        // Iterate only the subscribers of this channel. The channel lock is
+        // still held while enqueueing so ordered tiers preserve per-channel
+        // delivery order; the cost is O(subscribers) rather than O(all links).
+        for (link_key, weak_shared) in state.subscribers.iter() {
             if request
                 .exclude_device_id
                 .as_deref()
-                .is_some_and(|excluded| key.device_id == excluded && key.principal_id == caller.principal_id)
+                .is_some_and(|excluded| {
+                    link_key.device_id == excluded
+                        && link_key.principal_id == caller.principal_id
+                })
             {
                 continue;
             }
-            if !state.members.contains_key(key.principal_id.as_str()) {
+            if !state.members.contains_key(link_key.principal_id.as_str()) {
                 continue;
             }
+            let Some(link_shared) = weak_shared.upgrade() else {
+                dead_subscribers.push(link_key.clone());
+                continue;
+            };
             let delivery = DataDelivery {
                 message: Arc::clone(&shared_message),
                 channel_mode: channel_snapshot.mode,
             };
-            match entry.value().sender.enqueue(tier, delivery) {
+            match enqueue_shared(link_shared.as_ref(), tier, delivery) {
                 LinkEnqueueOutcome::Accepted => {
                     delivered_links += 1;
                     scope_metrics
@@ -1418,6 +1438,9 @@ impl DataTransferRuntime {
                 }
                 LinkEnqueueOutcome::Closed => {}
             }
+        }
+        for link_key in dead_subscribers {
+            state.subscribers.remove(&link_key);
         }
         scope_metrics
             .total_messages_published
@@ -1638,7 +1661,34 @@ impl DataTransferRuntime {
         if entry.generation != registration.inner.generation {
             return Err(DataTransferError::LinkNotFound);
         }
-        entry.channels = validated;
+        let previous = std::mem::replace(&mut entry.channels, validated);
+        let sender_shared = Arc::downgrade(&entry.sender.shared);
+        let removed: Vec<String> = previous
+            .difference(&entry.channels)
+            .cloned()
+            .collect();
+        let added: Vec<String> = entry
+            .channels
+            .difference(&previous)
+            .cloned()
+            .collect();
+        // Update the per-channel subscriber index while holding the link
+        // entry. Publish only takes the channel lock, never the links map, so
+        // the lock order is link -> channel everywhere and cannot deadlock.
+        for channel_id in removed {
+            if let Some(cell) = self.inner.channels.get(channel_id.as_str()) {
+                let mut state = lock_channel(cell.value().as_ref())?;
+                state.subscribers.remove(key);
+            }
+        }
+        for channel_id in added {
+            if let Some(cell) = self.inner.channels.get(channel_id.as_str()) {
+                let mut state = lock_channel(cell.value().as_ref())?;
+                state
+                    .subscribers
+                    .insert(key.clone(), sender_shared.clone());
+            }
+        }
         Ok(views)
     }
 
@@ -1795,8 +1845,18 @@ impl DataTransferRuntimeInner {
             .links
             .get(&key)
             .is_some_and(|entry| entry.generation == generation);
-        if remove {
-            self.links.remove(&key);
+        if !remove {
+            return;
+        }
+        let Some((_, entry)) = self.links.remove(&key) else {
+            return;
+        };
+        for channel_id in entry.channels {
+            if let Some(cell) = self.channels.get(channel_id.as_str()) {
+                if let Ok(mut state) = cell.state.lock() {
+                    state.subscribers.remove(&key);
+                }
+            }
         }
     }
 }

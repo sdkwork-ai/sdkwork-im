@@ -80,6 +80,7 @@ const standardChecks = [
   'test:sdkwork-im-realtime-api-paths-contract',
   'test:sdkwork-im-realtime-org-scope-standard',
   'test:sdkwork-im-room-capability-standard',
+  'test:sdkwork-im-game-chat-solution-standard',
   'test:sdkwork-im-session-gateway-rpc-bin',
   'test:session-gateway-rpc-bin-rust',
   'test:sdkwork-im-pc-dev-command',

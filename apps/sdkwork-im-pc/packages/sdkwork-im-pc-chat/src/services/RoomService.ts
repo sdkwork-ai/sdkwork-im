@@ -22,6 +22,7 @@ export interface CreateSdkworkRoomOptions {
   roomId?: string;
   title?: string;
   memberIds?: string[];
+  maxMembers?: number;
 }
 
 export interface PostGameMoveOptions {
@@ -93,6 +94,7 @@ class SdkworkRoomService implements RoomService {
       ...(options.conversationId?.trim() ? { conversationId: options.conversationId.trim() } : {}),
       roomId,
       roomKind,
+      ...(options.maxMembers !== undefined ? { maxMembers: options.maxMembers } : {}),
     });
     const conversationId = result.conversationId;
 

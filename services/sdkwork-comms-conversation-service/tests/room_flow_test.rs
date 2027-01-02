@@ -16,6 +16,7 @@ fn test_game_room_create_enter_and_post_message() {
                 room_id: "room_game_flow".into(),
                 room_kind: "game".into(),
                 creator_id: "1".into(),
+                max_members: None,
             },
             "user",
         )
@@ -78,6 +79,7 @@ fn test_live_room_message_rate_limit_rejects_burst_posts() {
                 room_id: "room_live_rate".into(),
                 room_kind: "live".into(),
                 creator_id: "1".into(),
+                max_members: None,
             },
             "user",
         )
@@ -127,5 +129,134 @@ fn test_live_room_message_rate_limit_rejects_burst_posts() {
     #[allow(unsafe_code)]
     unsafe {
         std::env::remove_var("SDKWORK_IM_LIVE_ROOM_MESSAGE_RATE_LIMIT");
+    }
+}
+
+#[test]
+fn test_game_room_custom_capacity_is_enforced() {
+    let runtime = ConversationRuntime::new(InMemoryJournal::default());
+    let created = runtime
+        .create_room_with_creator_kind(
+            CreateRoomCommand {
+                tenant_id: "100001".into(),
+                organization_id: "org_a".into(),
+                conversation_id: String::new(),
+                room_id: "room_game_squad_4".into(),
+                room_kind: "game".into(),
+                creator_id: "1".into(),
+                max_members: Some(2),
+            },
+            "user",
+        )
+        .expect("game room with custom capacity should be created");
+    let view = runtime
+        .room_view("100001", "org_a", "room_game_squad_4")
+        .expect("room view");
+    assert_eq!(view.max_members, 2);
+
+    runtime
+        .enter_room_with_principal_kind(
+            EnterRoomCommand {
+                tenant_id: "100001".into(),
+                organization_id: "org_a".into(),
+                room_id: "room_game_squad_4".into(),
+                principal_id: "2".into(),
+                principal_kind: "user".into(),
+            },
+            "user",
+        )
+        .expect("second player fits capacity");
+
+    let rejected = runtime
+        .enter_room_with_principal_kind(
+            EnterRoomCommand {
+                tenant_id: "100001".into(),
+                organization_id: "org_a".into(),
+                room_id: "room_game_squad_4".into(),
+                principal_id: "3".into(),
+                principal_kind: "user".into(),
+            },
+            "user",
+        )
+        .expect_err("third player must be rejected at capacity 2");
+    assert!(format!("{rejected:?}").contains("maximum active member count"));
+    assert!(created.conversation_id.starts_with("r_"));
+
+    let invalid = runtime
+        .create_room_with_creator_kind(
+            CreateRoomCommand {
+                tenant_id: "100001".into(),
+                organization_id: "org_a".into(),
+                conversation_id: String::new(),
+                room_id: "room_game_invalid".into(),
+                room_kind: "game".into(),
+                creator_id: "1".into(),
+                max_members: Some(9),
+            },
+            "user",
+        )
+        .expect_err("game room capacity above kind default must be rejected");
+    assert!(format!("{invalid:?}").contains("maxMembers"));
+}
+
+#[test]
+fn test_game_room_message_rate_limit_rejects_burst_posts() {
+    let runtime = ConversationRuntime::new(InMemoryJournal::default());
+    let created = runtime
+        .create_room_with_creator_kind(
+            CreateRoomCommand {
+                tenant_id: "100001".into(),
+                organization_id: "org_rate".into(),
+                conversation_id: String::new(),
+                room_id: "room_game_rate".into(),
+                room_kind: "game".into(),
+                creator_id: "1".into(),
+                max_members: None,
+            },
+            "user",
+        )
+        .expect("game room create should succeed");
+    let conversation_id = created.conversation_id;
+
+    #[allow(unsafe_code)]
+    unsafe {
+        std::env::set_var("SDKWORK_IM_GAME_ROOM_MESSAGE_RATE_LIMIT", "2");
+    }
+
+    let post = |client_msg_id: &str| {
+        runtime.post_message(PostMessageCommand {
+            tenant_id: "100001".into(),
+            organization_id: "org_rate".into(),
+            conversation_id: conversation_id.clone(),
+            sender: Sender {
+                id: "1".into(),
+                kind: "user".into(),
+                member_id: None,
+                device_id: None,
+                session_id: Some("s_game_host".into()),
+                metadata: Default::default(),
+            },
+            client_msg_id: Some(client_msg_id.into()),
+            message_type: MessageType::Standard,
+            body: MessageBody {
+                summary: Some("gg".into()),
+                parts: vec![ContentPart::text("gg")],
+                render_hints: Default::default(),
+                reply_to: None,
+            },
+        })
+    };
+
+    post("game-rate-1").expect("first game message should post");
+    post("game-rate-2").expect("second game message should post");
+    let burst = post("game-rate-3").expect_err("third game message should hit rate limit");
+    assert!(
+        format!("{burst:?}").contains("rate limit"),
+        "expected rate limit error, got: {burst:?}"
+    );
+
+    #[allow(unsafe_code)]
+    unsafe {
+        std::env::remove_var("SDKWORK_IM_GAME_ROOM_MESSAGE_RATE_LIMIT");
     }
 }

@@ -2,6 +2,7 @@
 
 Role-based developer, operator, and integrator guides.
 
+- [Game chat and in-game communication solution](game-chat-solution.md)
 - [IM data transfer developer guide](im-data-transfer.md)
 - [IM data transfer SDK integration guide](integrator/im-data-transfer-sdk-integration.md)
 - [IM Cloud developer quickstart](im-cloud-quickstart.md)

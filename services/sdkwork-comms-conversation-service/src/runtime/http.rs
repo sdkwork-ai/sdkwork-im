@@ -797,6 +797,8 @@ struct CreateRoomRequest {
     conversation_id: Option<String>,
     room_id: String,
     room_kind: String,
+    #[serde(default)]
+    max_members: Option<i32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1765,6 +1767,7 @@ async fn create_room(
             request.conversation_id.unwrap_or_default(),
             request.room_id,
             request.room_kind,
+            request.max_members,
         )?)
     })();
     created_resource_response(&ctx, result)

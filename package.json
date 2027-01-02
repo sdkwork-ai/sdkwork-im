@@ -188,6 +188,7 @@
     "test:sdkwork-im-realtime-api-paths-contract": "node scripts/dev/sdkwork-im-realtime-api-paths-contract.test.mjs",
     "test:sdkwork-im-realtime-org-scope-standard": "node scripts/dev/sdkwork-im-realtime-org-scope-standard.test.mjs",
     "test:sdkwork-im-room-capability-standard": "node scripts/dev/sdkwork-im-room-capability-standard.test.mjs",
+    "test:sdkwork-im-game-chat-solution-standard": "node scripts/dev/sdkwork-im-game-chat-solution-standard.test.mjs",
     "sdk:ensure:im-generated-transport": "node scripts/dev/ensure-im-sdk-generated-built.mjs",
     "sdk:generate:check:realtime-api-paths": "node scripts/dev/sdkwork-im-realtime-api-paths-contract.test.mjs",
     "test:sdkwork-im-pc-e2e-smoke": "node scripts/dev/sdkwork-im-pc-e2e-smoke.test.mjs",

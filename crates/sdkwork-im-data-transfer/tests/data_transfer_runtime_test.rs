@@ -1649,3 +1649,116 @@ fn pull_window_budget_truncates_and_rejects_oversized_single_message() {
         .pull_messages_with_budget(&owner, channel_id.as_str(), Some(0), Some(10), Some(0))
         .is_err());
 }
+
+#[test]
+fn subscriber_index_fans_out_only_to_channel_subscribers_and_cleans_up_closed_links() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let channel_id = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                name: Some("world-chat".into()),
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Standard),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("channel")
+        .channel
+        .channel_id;
+
+    // Register many unrelated links that are never subscribed to the channel.
+    // They must not be scanned or receive any frame when the channel publishes.
+    let mut unrelated = Vec::new();
+    for index in 0..256u32 {
+        unrelated.push(
+            runtime
+                .register_link(&owner, &format!("idle-{index}"))
+                .expect("unrelated link"),
+        );
+    }
+
+    // Two active subscribers: one primary device and one secondary device.
+    let (primary_link, mut primary_receiver) = runtime
+        .register_link(&owner, "dev-primary")
+        .expect("primary link");
+    let (secondary_link, mut secondary_receiver) = runtime
+        .register_link(&owner, "dev-secondary")
+        .expect("secondary link");
+    runtime
+        .refresh_link_subscriptions(&primary_link, std::slice::from_ref(&channel_id))
+        .expect("primary subscribe");
+    runtime
+        .refresh_link_subscriptions(&secondary_link, std::slice::from_ref(&channel_id))
+        .expect("secondary subscribe");
+
+    for index in 0..10u8 {
+        let outcome = runtime
+            .publish(
+                &owner,
+                channel_id.as_str(),
+                PublishRequest {
+                    client_message_id: Some(format!("world-{index}")),
+                    payload: vec![index],
+                    ..base_publish()
+                },
+            )
+            .expect("publish");
+        assert_eq!(outcome.delivered_links, 2);
+        assert_eq!(outcome.dropped_links, 0);
+    }
+    for index in 0..10u8 {
+        assert_eq!(
+            primary_receiver.try_recv().expect("primary delivery").message.payload,
+            vec![index]
+        );
+        assert_eq!(
+            secondary_receiver.try_recv().expect("secondary delivery").message.payload,
+            vec![index]
+        );
+    }
+
+    // Unsubscribing a link removes it from the channel index without impacting
+    // the other subscriber.
+    let empty: Vec<String> = Vec::new();
+    runtime
+        .refresh_link_subscriptions(&secondary_link, empty.as_slice())
+        .expect("secondary unsubscribe");
+    let outcome = runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                client_message_id: Some("world-after-unsubscribe".into()),
+                payload: vec![99],
+                ..base_publish()
+            },
+        )
+        .expect("publish after unsubscribe");
+    assert_eq!(outcome.delivered_links, 1);
+    assert!(secondary_receiver.try_recv().is_err());
+    assert_eq!(
+        primary_receiver.try_recv().expect("primary remains").message.payload,
+        vec![99]
+    );
+
+    // Dropping every surviving registration removes dead weak subscribers on
+    // the next publish and delivers nothing.
+    drop(primary_link);
+    drop(secondary_link);
+    drop(unrelated);
+    let outcome = runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                client_message_id: Some("world-after-close".into()),
+                payload: vec![100],
+                ..base_publish()
+            },
+        )
+        .expect("publish after close");
+    assert_eq!(outcome.delivered_links, 0);
+    assert_eq!(runtime.stats().total_messages_published, 12);
+}

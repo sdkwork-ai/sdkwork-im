@@ -5692,6 +5692,7 @@ fn test_room_group_creation_also_embeds_default_agent_assignments() {
                 room_id: "room_agent_default".into(),
                 room_kind: "chat".into(),
                 creator_id: "1".into(),
+                max_members: None,
             },
             "user",
         )
@@ -11843,6 +11844,7 @@ fn test_group_and_room_creation_reach_normalized_writer_with_absent_predecessor(
                 room_id: "normalized_room_creation".into(),
                 room_kind: "chat".into(),
                 creator_id: "330339707122622465".into(),
+                max_members: None,
             },
             "user",
         )
