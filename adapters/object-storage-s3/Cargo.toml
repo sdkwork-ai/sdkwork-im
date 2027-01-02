@@ -9,7 +9,7 @@ version.workspace = true
 [lints]
 workspace = true
 [dependencies]
-sdkwork-open-aws = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-aws" }
+sdkwork-open-aws = { workspace = true }
 sdkwork-im-contract-core = { workspace = true }
 im-platform-contracts = { path = "../../crates/im-platform-contracts" }
 im-time = { path = "../../crates/im-time" }
