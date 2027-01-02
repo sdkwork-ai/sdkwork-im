@@ -482,6 +482,13 @@ export function buildCommercialReadinessChecks({
       args: ['scripts/dev/sdkwork-im-observability-bootstrap-standard.test.mjs'],
     },
     {
+      id: 'im-v3-sdk-typescript-transports',
+      label: 'Sdkwork IM v3 SDK TypeScript transport build',
+      cwd: repoRoot,
+      command: nodeExecutable,
+      args: ['scripts/dev/build-im-v3-sdk-typescript-transports.mjs'],
+    },
+    {
       id: 'im-app-sdk-flutter-parity',
       label: 'Sdkwork IM app SDK Flutter/TypeScript parity',
       cwd: path.join(repoRoot, 'sdks', 'sdkwork-im-app-sdk'),

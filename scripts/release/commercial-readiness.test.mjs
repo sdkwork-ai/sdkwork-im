@@ -79,6 +79,7 @@ test('commercial readiness checks cover the verified frontend and backend gate c
       'portal-service-tests',
       'retention-enforcement-standard',
       'observability-bootstrap-standard',
+      'im-v3-sdk-typescript-transports',
       'im-app-sdk-flutter-parity',
       'governance-service-tests',
       'calls-service-tests',
