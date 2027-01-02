@@ -264,7 +264,13 @@ commits (`git pull --ff-only origin main` on
 - Flutter composed SDK game-chat helper tests (`test/game_chat_helpers_test.dart`)
   passed 2/2 on the local Flutter toolchain; the remote build host has no
   Flutter/Dart toolchain, so the remote regression for that file is the static
-  boundary contract and SDK family verification.
+  boundary contract and SDK family verification. `flutter analyze` on
+  `im_sdk_composed` reports **No issues found**.
+- H5 client typecheck (`pnpm --dir apps/sdkwork-im-h5 run lint`) and PC client
+  typecheck (`pnpm --dir apps/sdkwork-im-pc run lint`) both passed on the
+  remote build host after fixing the H5 game-message component to import
+  `@sdkwork/im-h5-types`. Flutter chat-package `flutter analyze` reports only
+  pre-existing `material.dart` deprecation info diagnostics.
 - `node docs/sites/scripts/docs-verify.mjs`: passed (`18 source API pages, 111
   operation pages, 111 sidebar entries, SDK documentation contract pages`).
 - `node ../sdkwork-specs/tools/check-api-operation-patterns.mjs --workspace .`:

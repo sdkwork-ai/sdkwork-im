@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:im_sdk_composed/im_sdk_composed.dart';
-import 'package:im_sdk_generated/im_sdk_generated.dart';
 
 void main() {
   test('builds game quick chat, emote, notice, and move message requests', () {
