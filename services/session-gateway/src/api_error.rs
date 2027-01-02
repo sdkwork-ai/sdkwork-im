@@ -51,7 +51,7 @@ impl ApiError {
     }
 }
 
-fn api_error_kind(status: &axum::http::StatusCode) -> WebFrameworkErrorKind {
+pub(crate) fn api_error_kind(status: &axum::http::StatusCode) -> WebFrameworkErrorKind {
     use axum::http::StatusCode;
     match *status {
         StatusCode::BAD_REQUEST => WebFrameworkErrorKind::BadRequest,

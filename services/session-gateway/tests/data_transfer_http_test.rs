@@ -374,6 +374,65 @@ async fn data_channel_http_direct_group_and_broadcast_lifecycle() {
 }
 
 #[tokio::test]
+async fn data_channel_publish_rate_limit_returns_retry_after_header() {
+    let _env = test_env::dev_test_environment();
+    let app = session_gateway::build_app();
+    let (status, created) = send(
+        &app,
+        request(
+            "POST",
+            "/im/v3/api/data/channels",
+            "1",
+            "d_one",
+            Some(json!({
+                "mode": "group",
+                "deliveryClass": "realtime",
+                "maxPayloadBytes": "128"
+            })),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "create channel: {created}");
+    let channel_id = created["data"]["item"]["channelId"]
+        .as_str()
+        .expect("channel id")
+        .to_owned();
+
+    let mut limited = None;
+    for index in 0..2_000u32 {
+        let request = request(
+            "POST",
+            &format!("/im/v3/api/data/channels/{channel_id}/messages"),
+            "1",
+            "d_one",
+            Some(json!({
+                "clientMessageId": format!("rate-{index}"),
+                "protocol": "udp",
+                "payload": base64_payload("r")
+            })),
+        );
+        let response = app.clone().oneshot(request).await.expect("publish response");
+        if response.status() == StatusCode::TOO_MANY_REQUESTS {
+            let retry_after = response
+                .headers()
+                .get("retry-after")
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            limited = Some(retry_after);
+            break;
+        }
+        assert_eq!(response.status(), StatusCode::CREATED);
+    }
+    let retry_after = limited.expect("burst must eventually hit rate limit");
+    assert!(
+        retry_after
+            .as_deref()
+            .is_some_and(|value| value.parse::<u64>().is_ok_and(|seconds| seconds >= 1)),
+        "rate limit response must expose Retry-After seconds, got: {retry_after:?}"
+    );
+}
+
+#[tokio::test]
 async fn data_channel_http_rejects_invalid_requests_and_unauthorized_access() {
     let _env = test_env::dev_test_environment();
     let app = session_gateway::build_app();

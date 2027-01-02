@@ -1,8 +1,11 @@
 use axum::Json;
 use axum::extract::{Extension, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use im_app_context::AppContext;
+use sdkwork_im_data_transfer::error::DataTransferError;
 use sdkwork_im_data_transfer::model::{DataCaller, DataMemberRole};
+use sdkwork_web_core::{ProblemCorrelation, WebFrameworkError, problem_response};
 use sdkwork_im_data_transfer::wire::{
     AckDataHttpRequest, AddMemberHttpRequest, CreateChannelHttpRequest, DataAckView,
     DataChannelListData, DataChannelView, DataMemberListData,
@@ -15,8 +18,50 @@ use sdkwork_utils_rust::http_api::{
 };
 use serde::Deserialize;
 
-use crate::api_error::ApiError;
+use crate::api_error::{ApiError, api_error_kind};
 use crate::{AppState, resolve_request_app_context};
+
+/// Error type for the publish endpoint so a rate-limited response carries the
+/// standard `Retry-After` hint derived from the data runtime token bucket.
+pub(crate) enum PublishHttpError {
+    Api(ApiError),
+    Data(DataTransferError),
+}
+
+impl From<ApiError> for PublishHttpError {
+    fn from(value: ApiError) -> Self {
+        Self::Api(value)
+    }
+}
+
+impl From<DataTransferError> for PublishHttpError {
+    fn from(value: DataTransferError) -> Self {
+        Self::Data(value)
+    }
+}
+
+impl IntoResponse for PublishHttpError {
+    fn into_response(self) -> Response {
+        match self {
+            Self::Api(error) => error.into_response(),
+            Self::Data(error) => {
+                let retry_after_seconds = error
+                    .retry_after_ms()
+                    .map(|ms| ms.div_ceil(1000).max(1));
+                let api_error: ApiError = error.into();
+                let framework_error = WebFrameworkError {
+                    kind: api_error_kind(&api_error.status),
+                    message: api_error.message,
+                    retry_after_seconds,
+                    auth_profile: None,
+                    failed_stage: None,
+                    reason: None,
+                };
+                problem_response(&framework_error, ProblemCorrelation::from(None))
+            }
+        }
+    }
+}
 
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct DataListQuery {
@@ -256,7 +301,7 @@ pub(crate) async fn publish_data_message(
     State(state): State<AppState>,
     Path(channel_id): Path<String>,
     Json(request): Json<PublishDataHttpRequest>,
-) -> Result<(StatusCode, Json<SdkWorkApiResponse<serde_json::Value>>), ApiError> {
+) -> Result<(StatusCode, Json<SdkWorkApiResponse<serde_json::Value>>), PublishHttpError> {
     let auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
     let caller = caller_from_auth(&auth);
     let outcome = state.data_transfer.publish(
