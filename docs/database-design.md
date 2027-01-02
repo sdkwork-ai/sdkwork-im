@@ -27,7 +27,7 @@ and other sibling databases are external dependencies and are intentionally excl
 - Module: `im`
 - Contract version: `2.1.0`
 - Lifecycle strategy: `baseline-plus-migrations`
-- Registered IM tables: 104
+- Registered IM tables: 99
 - Runtime engines: `postgres`
 
 ## Table Inventory

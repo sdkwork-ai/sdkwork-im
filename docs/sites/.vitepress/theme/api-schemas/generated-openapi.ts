@@ -967,8 +967,8 @@ export const generatedOpenApiSchemas = {
       {
         "name": "conversationId",
         "type": "string",
-        "description": "Defined by the authored OpenAPI contract.",
-        "required": true
+        "description": "Optional canonical room conversation id; when omitted the server derives one.",
+        "required": false
       },
       {
         "name": "roomId",
@@ -981,6 +981,12 @@ export const generatedOpenApiSchemas = {
         "type": "string",
         "description": "Allowed values: \"live\", \"chat\", \"game\".",
         "required": true
+      },
+      {
+        "name": "maxMembers",
+        "type": "integer (int32)",
+        "description": "Optional capacity override bounded by the room kind default (game 8, chat 1000, live 10000).",
+        "required": false
       }
     ]
   },
