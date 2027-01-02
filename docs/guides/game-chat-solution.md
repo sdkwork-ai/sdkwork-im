@@ -265,7 +265,27 @@ the existing client conversation message endpoints with the room's
   (`sdkwork_im_flutter_mobile_chat`) packages. They expose localized quick-chat
   buttons and an emote rail with toolbar/button accessibility semantics; hosts
   inject transport callbacks wired to the generated SDK room service, so the UI
-  never constructs HTTP clients or credentials.
+  never constructs HTTP clients or credentials. Composers accept the rail as an
+  optional slot (`MessageInput`/`ChatWindow` `gameChatRail`, H5 `ChatInputArea`
+  /`ChatDetail` `gameChatRail`, Flutter `ChatConversationPage.gameChatRail`) so
+  game rooms can mount it without changing ordinary chat surfaces. Example PC
+  host wiring:
+
+  ```tsx
+  <ChatWindow
+    chat={chat}
+    gameChatRail={
+      <GameChatRail
+        quickChatLabel={t('game.quickChat')}
+        emoteLabel={t('game.emotes')}
+        quickPhrases={localizedPhrases}
+        emotes={localizedEmotes}
+        onQuickPhrase={(id) => void roomService.postGameQuickChat(roomId, id)}
+        onEmote={(id) => void roomService.postGameEmote(roomId, id)}
+      />
+    }
+  />
+  ```
 - **Bounded pulls**: stream `data.pull` windows are capped (192 KiB on
   WebSocket/TCP/QUIC, 48 KiB on UDP); oversized messages are fetched via the
   HTTP message-list path. Conversation history pages cap at the API limit and

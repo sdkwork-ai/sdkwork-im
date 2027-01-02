@@ -18,9 +18,11 @@ interface ChatWindowProps {
   chat: Chat;
   messageSearchQuery?: string;
   onOpenGroupInvite?: (groupId: string) => Promise<void>;
+  /** Optional game quick-chat/emote rail rendered above the composer. */
+  gameChatRail?: React.ReactNode;
 }
 
-export const ChatWindow: React.FC<ChatWindowProps> = ({ chat, messageSearchQuery = '', onOpenGroupInvite }) => {
+export const ChatWindow: React.FC<ChatWindowProps> = ({ chat, messageSearchQuery = '', onOpenGroupInvite, gameChatRail }) => {
   const { t } = useTranslation();
   const [replyingTo, setReplyingTo] = useState<Message['replyTo'] | undefined>();
   const [editingMessage, setEditingMessage] = useState<{ id: string; content: string } | null>(null);
@@ -231,6 +233,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ chat, messageSearchQuery
         }}
         onCancelReply={() => setReplyingTo(undefined)}
         onHistoryClick={() => setIsHistoryOpen(true)}
+        gameChatRail={gameChatRail}
       />
 
       <ChatHistoryModal

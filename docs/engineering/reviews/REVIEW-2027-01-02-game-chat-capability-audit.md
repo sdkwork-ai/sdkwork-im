@@ -136,7 +136,9 @@ remote build host:
 6. **PC/H5/Flutter quick-chat and emote rails** — `GameChatRail` components
    exported from PC/H5/Flutter chat packages with localized labels injected by
    host, toolbar/button/accessibility semantics, injected `onQuickPhrase` /
-   `onEmote` callbacks (no raw HTTP in UI), and static boundary assertions.
+   `onEmote` callbacks (no raw HTTP in UI), optional composer slots in PC
+   `MessageInput`/`ChatWindow`, H5 `ChatInputArea`/`ChatDetail`, and Flutter
+   `ChatConversationPage` (`gameChatRail`), and static boundary assertions.
 
 ## 4. Verification Record
 

@@ -58,6 +58,21 @@ const h5ChatIndex = read(
 const flutterChatBarrel = read(
   'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_chat/lib/sdkwork_im_flutter_mobile_chat.dart',
 );
+const pcMessageInput = read(
+  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/components/MessageInput.tsx',
+);
+const pcChatWindow = read(
+  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/components/ChatWindow.tsx',
+);
+const h5ChatInputArea = read(
+  'apps/sdkwork-im-h5/packages/sdkwork-im-h5-chat/src/components/Chat/ChatInputArea.tsx',
+);
+const h5ChatDetail = read(
+  'apps/sdkwork-im-h5/packages/sdkwork-im-h5-chat/src/pages/ChatDetail.tsx',
+);
+const flutterConversationPage = read(
+  'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_chat/lib/src/pages/chat_conversation_page.dart',
+);
 
 assert.match(roomDomain, /SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA/);
 assert.match(roomDomain, /SDKWORK_IM_GAME_EMOTE_SCHEMA/);
@@ -149,6 +164,16 @@ assert.match(flutterGameChatRail, /onQuickPhrase/);
 assert.match(flutterGameChatRail, /onEmote/);
 assert.doesNotMatch(flutterGameChatRail, /http\.|Dio\(/);
 assert.match(flutterChatBarrel, /game_chat_rail\.dart/);
+assert.match(pcMessageInput, /gameChatRail\?: React\.ReactNode/);
+assert.match(pcMessageInput, /\{gameChatRail &&/);
+assert.match(pcChatWindow, /gameChatRail\?: React\.ReactNode/);
+assert.match(pcChatWindow, /gameChatRail=\{gameChatRail\}/);
+assert.match(h5ChatInputArea, /gameChatRail\?: React\.ReactNode/);
+assert.match(h5ChatInputArea, /\{gameChatRail \?/);
+assert.match(h5ChatDetail, /gameChatRail\?: ReactNode/);
+assert.match(h5ChatDetail, /gameChatRail=\{gameChatRail\}/);
+assert.match(flutterConversationPage, /final Widget\? gameChatRail;/);
+assert.match(flutterConversationPage, /widget\.gameChatRail case final gameChatRail\?/);
 
 assert.match(dataTransferRuntime, /subscribers:\s*HashMap<LinkKey, Weak<LinkQueueShared>>/);
 assert.match(dataTransferRuntime, /state\.subscribers\.iter\(\)/);

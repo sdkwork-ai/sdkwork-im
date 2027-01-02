@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useEditor } from "@tiptap/react";
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
@@ -45,7 +46,11 @@ function compareSeqStrings(a: string, b: string | null): number {
 
 const MAX_RENDERED_MESSAGES = 500;
 
-export function ChatDetail() {
+export function ChatDetail({
+  gameChatRail,
+}: {
+  gameChatRail?: ReactNode;
+} = {}) {
   const { conversationId, id } = useParams();
   const chatId = conversationId ?? id ?? "";
   const { t } = useTranslation();
@@ -545,6 +550,7 @@ export function ChatDetail() {
         handleSendCustom={handleSendCustom}
         emojis={emojis}
         onFileSelected={(file, kind) => void sendMedia(file, kind)}
+        gameChatRail={gameChatRail}
       />
       <VoiceRecordingOverlay isRecording={isRecording} recordingTime={recordingTime} />
       <FullscreenMediaOverlay media={fullscreenMedia} onClose={() => setFullscreenMedia(null)} />

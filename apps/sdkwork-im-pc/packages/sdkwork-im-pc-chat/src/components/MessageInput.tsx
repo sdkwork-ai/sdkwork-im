@@ -38,6 +38,8 @@ export interface MessageInputProps {
   onCancelEdit?: () => void;
   mentionAgents?: readonly ChatAgentAssignment[];
   mentionAssignmentGeneration?: number;
+  /** Optional game quick-chat/emote rail rendered above the composer. */
+  gameChatRail?: React.ReactNode;
 }
 
 function resolveFileMessageType(file: File): 'image' | 'file' | 'video' {
@@ -92,6 +94,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   onCancelEdit,
   mentionAgents = [],
   mentionAssignmentGeneration,
+  gameChatRail,
 }) => {
   const { t } = useTranslation();
   const resolvedPlaceholder = placeholder ?? t('chat.messageInput.defaultPlaceholder');
@@ -521,6 +524,13 @@ export const MessageInput: React.FC<MessageInputProps> = ({
             >
               <X size={14} />
             </button>
+          </div>
+        )}
+
+        {/* Game quick-chat / emote rail (host-injected, localized) */}
+        {gameChatRail && (
+          <div className="px-3 pt-2 shrink-0">
+            {gameChatRail}
           </div>
         )}
 

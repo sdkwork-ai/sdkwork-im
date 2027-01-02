@@ -47,6 +47,8 @@ interface ChatInputAreaProps {
   ) => void;
   emojis: string[];
   onFileSelected?: (file: File, kind: "image" | "video" | "file") => void;
+  /** Optional game quick-chat/emote rail rendered above the composer. */
+  gameChatRail?: React.ReactNode;
 }
 
 export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
@@ -69,6 +71,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
   handleSendCustom,
   emojis,
   onFileSelected,
+  gameChatRail,
 }) => {
   const { t } = useTranslation();
 const togglePanel = (panel: "emoji" | "action") => {
@@ -97,6 +100,10 @@ const togglePanel = (panel: "emoji" | "action") => {
           />
         )}
       </AnimatePresence>
+
+      {gameChatRail ? (
+        <div className="px-2 pt-2 shrink-0">{gameChatRail}</div>
+      ) : null}
 
       <div className="px-2 py-2 flex items-end gap-1.5">
         <IconButton

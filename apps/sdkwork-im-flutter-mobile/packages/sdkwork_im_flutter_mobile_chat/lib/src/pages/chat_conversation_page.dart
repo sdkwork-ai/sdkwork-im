@@ -35,6 +35,7 @@ class ChatConversationPage extends StatefulWidget {
     this.groupService,
     this.contactService,
     this.onGroupLeft,
+    this.gameChatRail,
   });
 
   final ChatConversationService conversationService;
@@ -56,6 +57,9 @@ class ChatConversationPage extends StatefulWidget {
 
   /// Invoked after the current user left the group from the profile page.
   final void Function()? onGroupLeft;
+
+  /// Optional game quick-chat/emote rail rendered above the composer.
+  final Widget? gameChatRail;
 
   bool get _isGroupConversation =>
       conversationType == groupConversationType &&
@@ -702,6 +706,11 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (widget.gameChatRail case final gameChatRail?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: gameChatRail,
+                    ),
                   if (_peerTyping)
                     Padding(
                       padding: const EdgeInsets.only(left: 4, bottom: 4),
