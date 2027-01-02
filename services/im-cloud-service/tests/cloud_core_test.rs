@@ -2767,7 +2767,10 @@ fn cloud_game_rooms_are_tenant_application_scoped_and_enforce_capacity() {
     let admin = admin_for(&tenant);
     let app = create_app(&service, &admin, "game");
     let credential = create_server_key(&service, &admin, &app.application_id, "development");
-    let scope = app_scope_from_credential(&credential);
+    let verified = service
+        .verify_server_key_sync(&credential.secret)
+        .expect("verify server key");
+    let scope = app_scope_from_credential(&verified);
     for user_id in ["owner", "player", "late"] {
         create_user(&service, &scope, user_id);
     }
@@ -2833,7 +2836,10 @@ fn cloud_game_rooms_are_tenant_application_scoped_and_enforce_capacity() {
 
     let other_app = create_app(&service, &admin, "other-game");
     let other_credential = create_server_key(&service, &admin, &other_app.application_id, "development");
-    let other_scope = app_scope_from_credential(&other_credential);
+    let other_verified = service
+        .verify_server_key_sync(&other_credential.secret)
+        .expect("verify other server key");
+    let other_scope = app_scope_from_credential(&other_verified);
     let hidden = service.get_game_room_sync(&other_scope, &room.room_id);
     assert!(hidden.is_err(), "game room is scoped to its application");
 
