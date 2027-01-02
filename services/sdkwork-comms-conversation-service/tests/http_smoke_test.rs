@@ -63,6 +63,22 @@ fn build_default_test_app() -> axum::Router {
     sdkwork_routes_im_chat_open_api::build_public_app()
 }
 
+fn build_scoped_test_app() -> axum::Router {
+    ensure_http_smoke_test_environment();
+    sdkwork_web_axum::with_web_request_context(
+        conversation_runtime::http::apply_public_http_guardrails(
+            sdkwork_routes_im_chat_open_api::build_api_router(
+                conversation_runtime::http::default_app_state(),
+            ),
+        ),
+        sdkwork_im_web_bootstrap::test_support::im_service_test_framework_layer(
+            &["tenant"],
+            &["*"],
+            sdkwork_routes_im_chat_open_api::route_manifest(),
+        ),
+    )
+}
+
 fn build_default_test_app_with_principal_directory(
     principal_directory: Arc<dyn conversation_runtime::PrincipalDirectory>,
 ) -> axum::Router {
@@ -2810,7 +2826,7 @@ async fn test_create_system_channel_over_http() {
 
 #[tokio::test]
 async fn test_chat_room_create_enter_leave_over_http() {
-    let app = build_default_test_app();
+    let app = build_scoped_test_app();
 
     let create_response = app
         .clone()
@@ -2901,7 +2917,7 @@ async fn test_chat_room_create_enter_leave_over_http() {
 
 #[tokio::test]
 async fn test_game_room_capacity_and_quick_chat_over_http() {
-    let app = build_default_test_app();
+    let app = build_scoped_test_app();
 
     let create_response = app
         .clone()
