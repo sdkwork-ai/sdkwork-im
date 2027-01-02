@@ -50,6 +50,23 @@ Production builds must not mount demo routes or include `production` in a manife
 `enabledByDefaultIn`; the validator enforces the manifest rule and the application bootstrap
 keeps demo routes out of the default production route graph.
 
+## Scaffolding Another Application Or Feature
+
+Any SDKWork application architecture or `app.appType` can be scaffolded with the shared standard
+tool:
+
+```bash
+node ../sdkwork-specs/tools/scaffold-app-demo.mjs \
+  --root . \
+  --app-root apps/sdkwork-example-pc \
+  --architecture pc \
+  --app-type APP_REACT \
+  --feature move-sync
+```
+
+The generated package follows the same manifest/entry/package-name contract validated by the
+checker below.
+
 ## Verification
 
 From the repository root:
@@ -57,6 +74,7 @@ From the repository root:
 ```bash
 node --test scripts/dev/sdkwork-im-app-demos.test.mjs
 node ../sdkwork-specs/tools/check-app-demo-standard.mjs --root .
+node ../sdkwork-specs/tools/check-app-demo-standard.mjs --root . --feature channel-direct
 node scripts/dev/sdkwork-im-component-spec-consistency.test.mjs
 ```
 
