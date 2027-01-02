@@ -1035,8 +1035,6 @@ fn role_management_prevents_privilege_escalation() {
     let owner = caller("owner");
     let publisher = caller("publisher");
     let peer_publisher = caller("peer_publisher");
-    let member = caller("member");
-    let member_two = caller("member_two");
     let channel_id = group_channel(&runtime, &owner);
 
     runtime
@@ -1123,7 +1121,6 @@ fn role_management_prevents_privilege_escalation() {
         .find(|member| member.principal_id == "owner")
         .expect("owner present");
     assert_eq!(owner_view.role, DataMemberRole::Owner);
-    let _ = member_two;
 }
 
 #[test]
