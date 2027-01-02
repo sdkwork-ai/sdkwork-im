@@ -42,6 +42,7 @@ export type {
   FriendRequest,
   ImCallSession,
   ImConnectOptions,
+  ImDataPublishedEvent,
   ImDecodedMessage,
   ImLiveConnection,
   ImLiveConnectionState,

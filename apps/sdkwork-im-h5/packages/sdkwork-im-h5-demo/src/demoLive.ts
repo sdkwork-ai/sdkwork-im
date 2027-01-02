@@ -1,4 +1,7 @@
-import type { ImDataPublishedEvent, ImLiveConnection } from "@sdkwork/im-sdk";
+import type {
+  ImDataPublishedEvent,
+  ImLiveConnection,
+} from "@sdkwork/im-h5-core/sdk/imSdkClient";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
