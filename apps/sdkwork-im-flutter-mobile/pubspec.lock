@@ -523,6 +523,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  sdkwork_im_flutter_mobile_demo:
+    dependency: "direct main"
+    description:
+      path: "packages/sdkwork_im_flutter_mobile_demo"
+      relative: true
+    source: path
+    version: "0.1.0"
   sdkwork_im_flutter_mobile_shell:
     dependency: "direct main"
     description:
