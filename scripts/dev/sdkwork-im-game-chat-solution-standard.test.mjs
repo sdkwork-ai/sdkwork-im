@@ -16,6 +16,7 @@ const dataTransferRuntime = read('crates/sdkwork-im-data-transfer/src/runtime.rs
 const dataTransferCluster = read('crates/sdkwork-im-data-transfer/src/cluster.rs');
 const dataTransferPersistence = read('crates/sdkwork-im-data-transfer/src/persistence.rs');
 const cloudServiceModel = read('services/im-cloud-service/src/model.rs');
+const cloudServiceDb = read('services/im-cloud-service/src/db.rs');
 const cloudServiceMessaging = read('services/im-cloud-service/src/messaging.rs');
 const cloudPaths = read('crates/sdkwork-routes-im-cloud-open-api/src/paths.rs');
 const cloudManifest = read('crates/sdkwork-routes-im-cloud-open-api/src/manifest.rs');
@@ -218,6 +219,12 @@ assert.match(cloudManifest, /cloudClient\.gameRooms\.leave/);
 assert.match(cloudHandlers, /async fn create_game_room/);
 assert.match(cloudHandlers, /async fn join_game_room/);
 assert.match(cloudCoreTest, /cloud_game_rooms_are_tenant_application_scoped_and_enforce_capacity/);
+assert.match(cloudServiceDb, /pub\(crate\) fn moderate_message/);
+assert.match(cloudServiceDb, /with_message_moderation/);
+assert.match(cloudServiceDb, /with_moderation_audit_sink/);
+assert.match(cloudServiceMessaging, /self\.moderate_message\(/);
+assert.match(cloudServiceMessaging, /message blocked by moderation/);
+assert.match(cloudCoreTest, /cloud_messages_are_moderated_and_audit_records_emitted/);
 
 for (const section of [
   'Game Chat And In-Game Communication Solution',

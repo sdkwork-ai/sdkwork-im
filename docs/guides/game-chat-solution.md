@@ -248,7 +248,12 @@ the existing client conversation message endpoints with the room's
   (structured `im.message.moderation` log by default) containing a content
   SHA-256 hash instead of raw rejected text; blocked messages never reach the
   timeline, and allowed messages carry moderation provider/action/category
-  attributes for downstream evidence. Do not store moderation labels as a
+  attributes for downstream evidence. IM Cloud application message sends
+  (`send_message_sync` / `send_message_as_app_sync`) run through the same
+  provider/audit boundary and reject blocked cloud/game-room messages before
+  sequence allocation; deployments can inject a durable sink with
+  `CloudService::with_moderation_audit_sink` and an external provider with
+  `CloudService::with_message_moderation`. Do not store moderation labels as a
   second message timeline.
 
 ## 6. Reliability And Recovery

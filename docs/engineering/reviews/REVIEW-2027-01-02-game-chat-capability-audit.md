@@ -119,7 +119,11 @@ remote build host:
    request ids, categories, and SHA-256 content hashes. Sends block before
    persistence and emit structured `im.message.moderation` audit records;
    `room_flow_test` verifies blocked content never reaches room history and
-   audit sink receives the record.
+   audit sink receives the record. IM Cloud message sends apply the same
+   provider/audit boundary (`CloudService::with_message_moderation` /
+   `with_moderation_audit_sink`) so IM Cloud game-room messages are moderated
+   before sequence allocation, covered by
+   `cloud_messages_are_moderated_and_audit_records_emitted`.
 4. **100k simulated-player load evidence** — remote release probe
    `massive_player_load -- 100000 10`: 100,000 links, 1,000,000 deliveries,
    0 stalled/dropped, publish p50 29.8 ms / p95-p99 49.2 ms; evidence recorded
