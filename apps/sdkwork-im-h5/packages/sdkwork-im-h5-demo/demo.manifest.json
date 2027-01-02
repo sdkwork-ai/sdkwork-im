@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.app.demo",
+  "packagePath": "apps/sdkwork-im-h5/packages/sdkwork-im-h5-demo",
+  "applicationKey": "sdkwork-im-h5",
+  "architecture": "h5",
+  "runtimeTarget": "browser",
+  "packageName": "@sdkwork/im-h5-demo",
+  "routeNamespace": "app.demo.im-h5",
+  "entry": "src/index.tsx",
+  "enabledByDefaultIn": [
+    "development",
+    "test",
+    "staging",
+    "demo"
+  ],
+  "features": [
+    {
+      "id": "channel-direct",
+      "title": "Direct channel (1:1)",
+      "description": "Create or reuse a direct channel scoped to both principals.",
+      "routeId": "app.demo.im-h5.channel-direct",
+      "capability": "data-transfer",
+      "sdkOperations": [
+        "data.channels.create",
+        "data.channels.retrieve"
+      ],
+      "entry": "src/index.tsx",
+      "steps": [
+        "Enter peer principal",
+        "Create direct channel",
+        "Publish realtime state",
+        "Verify response"
+      ],
+      "verification": "node scripts/dev/sdkwork-im-app-demos.test.mjs"
+    },
+    {
+      "id": "channel-group",
+      "title": "Group channel",
+      "description": "Create a group channel and add/remove members.",
+      "routeId": "app.demo.im-h5.channel-group",
+      "capability": "data-transfer",
+      "sdkOperations": [
+        "data.channels.create",
+        "data.channels.members.create",
+        "data.channels.members.list"
+      ],
+      "entry": "src/index.tsx",
+      "steps": [
+        "Create group channel",
+        "Add member",
+        "List members"
+      ],
+      "verification": "node scripts/dev/sdkwork-im-app-demos.test.mjs"
+    },
+    {
+      "id": "channel-broadcast",
+      "title": "Broadcast channel",
+      "description": "Owner publishes announcements to subscribers who self-join.",
+      "routeId": "app.demo.im-h5.channel-broadcast",
+      "capability": "data-transfer",
+      "sdkOperations": [
+        "data.channels.create",
+        "data.channels.members.create",
+        "data.channels.messages.create"
+      ],
+      "entry": "src/index.tsx",
+      "steps": [
+        "Create broadcast channel",
+        "Join as subscriber",
+        "Publish broadcast"
+      ],
+      "verification": "node scripts/dev/sdkwork-im-app-demos.test.mjs"
+    },
+    {
+      "id": "publish-bytes-json",
+      "title": "Publish bytes and JSON",
+      "description": "Publish binary or JSON payloads with tier and protocol hints.",
+      "routeId": "app.demo.im-h5.publish-bytes-json",
+      "capability": "data-transfer",
+      "sdkOperations": [
+        "data.channels.messages.create"
+      ],
+      "entry": "src/index.tsx",
+      "steps": [
+        "Select channel",
+        "Publish JSON snapshot",
+        "Inspect published result"
+      ],
+      "verification": "node scripts/dev/sdkwork-im-app-demos.test.mjs"
+    },
+    {
+      "id": "pull-ack-recovery",
+      "title": "Pull and ACK recovery",
+      "description": "Pull retained messages with cursor pagination and acknowledge a sequence.",
+      "routeId": "app.demo.im-h5.pull-ack-recovery",
+      "capability": "data-transfer",
+      "sdkOperations": [
+        "data.channels.messages.list",
+        "data.channels.ack"
+      ],
+      "entry": "src/index.tsx",
+      "steps": [
+        "Pull page",
+        "Inspect pageInfo",
+        "ACK last sequence"
+      ],
+      "verification": "node scripts/dev/sdkwork-im-app-demos.test.mjs"
+    },
+    {
+      "id": "live-subscribe-frames",
+      "title": "Live subscribe and frames",
+      "description": "Connect the live CCP data stream and subscribe to channel pushes.",
+      "routeId": "app.demo.im-h5.live-subscribe-frames",
+      "capability": "data-transfer",
+      "sdkOperations": [
+        "cc.data.subscribe",
+        "cc.data.frame"
+      ],
+      "entry": "src/index.tsx",
+      "steps": [
+        "Connect transport",
+        "Subscribe channel",
+        "Receive onFrame callback"
+      ],
+      "verification": "node scripts/dev/sdkwork-im-app-demos.test.mjs"
+    },
+    {
+      "id": "chunked-large-publish",
+      "title": "Chunked large publish",
+      "description": "Publish a 100 KiB payload through automatic chunking.",
+      "routeId": "app.demo.im-h5.chunked-large-publish",
+      "capability": "data-transfer",
+      "sdkOperations": [
+        "cc.data.publish.chunk",
+        "cc.data.published"
+      ],
+      "entry": "src/index.tsx",
+      "steps": [
+        "Connect live stream",
+        "Publish 100 KiB payload",
+        "Observe onPublished"
+      ],
+      "verification": "node scripts/dev/sdkwork-im-app-demos.test.mjs"
+    },
+    {
+      "id": "stats-pagination",
+      "title": "Stats and pagination",
+      "description": "Inspect caller-scoped runtime stats and paginated channel lists.",
+      "routeId": "app.demo.im-h5.stats-pagination",
+      "capability": "data-transfer",
+      "sdkOperations": [
+        "data.stats.retrieve",
+        "data.channels.list"
+      ],
+      "entry": "src/index.tsx",
+      "steps": [
+        "Fetch stats",
+        "List channels with page_size",
+        "Inspect cursor pageInfo"
+      ],
+      "verification": "node scripts/dev/sdkwork-im-app-demos.test.mjs"
+    }
+  ]
+}

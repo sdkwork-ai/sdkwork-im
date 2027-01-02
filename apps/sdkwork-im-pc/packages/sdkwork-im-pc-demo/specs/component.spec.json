@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.component.spec",
+  "component": {
+    "name": "@sdkwork/im-pc-demo",
+    "displayName": "Sdkwork IM PC Demo",
+    "version": "0.1.0",
+    "type": "node-package",
+    "root": "sdkwork-im/apps/sdkwork-im-pc/packages/sdkwork-im-pc-demo",
+    "domain": "communication",
+    "capability": "im-pc-demo",
+    "surface": "demo",
+    "languages": [
+      "typescript"
+    ],
+    "generated": false,
+    "manifests": [
+      "package.json",
+      "demo.manifest.json"
+    ]
+  },
+  "canonicalSpecs": [
+    {
+      "file": "APP_DEMO_SPEC.md",
+      "path": "../../../../../sdkwork-specs/APP_DEMO_SPEC.md",
+      "purpose": "Independent application demo package and manifest contract."
+    },
+    {
+      "file": "COMPONENT_SPEC.md",
+      "path": "../../../../../sdkwork-specs/COMPONENT_SPEC.md",
+      "purpose": "Component-local contract and discovery rules."
+    },
+    {
+      "file": "APP_PC_ARCHITECTURE_SPEC.md",
+      "path": "../../../../../sdkwork-specs/APP_PC_ARCHITECTURE_SPEC.md",
+      "purpose": "PC React package family rules."
+    },
+    {
+      "file": "APP_PC_REACT_UI_SPEC.md",
+      "path": "../../../../../sdkwork-specs/APP_PC_REACT_UI_SPEC.md",
+      "purpose": "PC React UI package rules."
+    },
+    {
+      "file": "APP_SDK_INTEGRATION_SPEC.md",
+      "path": "../../../../../sdkwork-specs/APP_SDK_INTEGRATION_SPEC.md",
+      "purpose": "SDK consumption boundary."
+    },
+    {
+      "file": "TEST_SPEC.md",
+      "path": "../../../../../sdkwork-specs/TEST_SPEC.md",
+      "purpose": "Verification expectations."
+    }
+  ],
+  "contracts": {
+    "layerRole": "frontend-feature",
+    "publicExports": [
+      "."
+    ],
+    "runtimeEntrypoints": [
+      "demo.manifest.json"
+    ],
+    "routeManifest": "demo.manifest.json",
+    "sdkClients": [
+      "@sdkwork/im-sdk"
+    ],
+    "events": [],
+    "configKeys": [],
+    "providedPorts": [
+      {
+        "name": "imPcDemoFeature",
+        "export": "."
+      }
+    ],
+    "requiredPorts": []
+  },
+  "verification": {
+    "commands": [
+      "node ../../../../scripts/dev/check-im-app-demos.test.mjs"
+    ]
+  }
+}

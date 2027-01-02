@@ -1,0 +1,30 @@
+{
+  "name": "@sdkwork/im-h5-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.tsx",
+  "types": "./src/index.tsx",
+  "exports": {
+    ".": {
+      "types": "./src/index.tsx",
+      "import": "./src/index.tsx",
+      "default": "./src/index.tsx"
+    },
+    "./manifest": "./demo.manifest.json"
+  },
+  "dependencies": {
+    "@sdkwork/im-h5-core": "workspace:*",
+    "@sdkwork/im-sdk": "workspace:*",
+    "react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "files": [
+    "src",
+    "demo.manifest.json",
+    "README.md"
+  ]
+}

@@ -387,6 +387,7 @@ function createConnection(onDisconnect?: () => void): MockedLiveConnection {
       onSubscribed: subscribeToDataEvent,
       onWindow: subscribeToDataEvent,
       publish: () => "",
+      publishJson: () => "",
       pull: () => undefined,
       subscribe: () => undefined,
     },

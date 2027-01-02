@@ -76,6 +76,9 @@ const AdminCompliance = lazy(() =>
 const AdminSettings = lazy(() =>
   import('@sdkwork/im-admin-operations').then((module) => ({ default: module.AdminSettings })),
 );
+const DemoPage = lazy(() =>
+  import('@sdkwork/im-pc-demo').then((module) => ({ default: module.DemoPage })),
+);
 
 const ROUTE_FALLBACK = (
   <div className="flex h-screen w-screen items-center justify-center bg-[#1f1f1f] text-sm text-gray-400">
@@ -145,6 +148,7 @@ export function AppRoutes() {
               </RequirePermission>
             }
           />
+          <Route path="/demo/*" element={<DemoPage />} />
           <Route path="/*" element={<ChatLayout />} />
         </Routes>
       </Suspense>

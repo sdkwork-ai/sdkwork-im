@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.component.spec",
+  "component": {
+    "name": "sdkwork-im-mp-demo",
+    "displayName": "Sdkwork IM Mini Program Demo",
+    "version": "0.1.0",
+    "type": "typescript-package",
+    "root": "apps/sdkwork-im-mini-program/packages/sdkwork-im-mp-demo",
+    "domain": "communication",
+    "capability": "demo",
+    "surface": "demo",
+    "languages": [
+      "typescript"
+    ],
+    "generated": false,
+    "manifests": [
+      "package.json",
+      "demo.manifest.json"
+    ]
+  },
+  "canonicalSpecs": [
+    {
+      "file": "APP_DEMO_SPEC.md",
+      "path": "../../../../../sdkwork-specs/APP_DEMO_SPEC.md",
+      "purpose": "Independent application demo package and manifest contract."
+    },
+    {
+      "file": "MINI_PROGRAM_APP_ARCHITECTURE_SPEC.md",
+      "path": "../../../../../sdkwork-specs/MINI_PROGRAM_APP_ARCHITECTURE_SPEC.md",
+      "purpose": "Mini program application root architecture."
+    },
+    {
+      "file": "APP_CLIENT_ARCHITECTURE_ALIGNMENT_SPEC.md",
+      "path": "../../../../../sdkwork-specs/APP_CLIENT_ARCHITECTURE_ALIGNMENT_SPEC.md",
+      "purpose": "Cross-client package taxonomy and dependency direction."
+    },
+    {
+      "file": "FRONTEND_SPEC.md",
+      "path": "../../../../../sdkwork-specs/FRONTEND_SPEC.md",
+      "purpose": "Frontend package layering and SDK injection boundaries."
+    }
+  ],
+  "contracts": {
+    "layerRole": "frontend-feature",
+    "publicExports": [
+      "."
+    ],
+    "runtimeEntrypoints": [
+      "demo.manifest.json"
+    ],
+    "routeManifest": "demo.manifest.json",
+    "providedPorts": [
+      {
+        "name": "imMpDemoFeatures",
+        "export": "."
+      }
+    ],
+    "requiredPorts": [],
+    "sdkClients": [
+      "@sdkwork/im-sdk"
+    ],
+    "sdkDependencies": [
+      {
+        "workspace": "sdkwork-im-sdk",
+        "surface": "app-api",
+        "credentialMode": "authenticated-app-api"
+      }
+    ]
+  },
+  "verification": {
+    "commands": [
+      "node ../../../../scripts/dev/sdkwork-im-app-demos.test.mjs"
+    ]
+  }
+}

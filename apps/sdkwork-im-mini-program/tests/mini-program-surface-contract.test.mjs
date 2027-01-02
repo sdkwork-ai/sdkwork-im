@@ -31,6 +31,7 @@ const EXPECTED_PACKAGE_ROLES = {
   "sdkwork-im-mp-shell": "frontend-shell",
   "sdkwork-im-mp-host": "frontend-host",
   "sdkwork-im-mp-chat": "frontend-feature",
+  "sdkwork-im-mp-demo": "frontend-feature",
 };
 
 /**

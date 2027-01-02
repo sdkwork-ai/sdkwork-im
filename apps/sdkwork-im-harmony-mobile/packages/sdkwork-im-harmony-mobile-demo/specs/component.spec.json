@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.component.spec",
+  "component": {
+    "name": "sdkwork-im-harmony-mobile-demo",
+    "displayName": "SDKWork IM HarmonyOS Mobile Demo",
+    "version": "0.1.0",
+    "type": "arkts-package",
+    "root": "apps/sdkwork-im-harmony-mobile/packages/sdkwork-im-harmony-mobile-demo",
+    "domain": "communication",
+    "capability": "demo",
+    "surface": "demo",
+    "languages": ["arkts"],
+    "generated": false,
+    "manifests": ["oh-package.json5", "package.json", "demo.manifest.json"]
+  },
+  "canonicalSpecs": [
+    {
+      "file": "APP_DEMO_SPEC.md",
+      "path": "../../../../../sdkwork-specs/APP_DEMO_SPEC.md",
+      "purpose": "Independent application demo package and manifest contract."
+    },
+    {
+      "file": "HARMONY_APP_MOBILE_ARCHITECTURE_SPEC.md",
+      "path": "../../../../../sdkwork-specs/HARMONY_APP_MOBILE_ARCHITECTURE_SPEC.md",
+      "purpose": "HarmonyOS mobile package shape, SDK injection, and route alignment."
+    },
+    {
+      "file": "APP_HARMONY_NATIVE_UI_SPEC.md",
+      "path": "../../../../../sdkwork-specs/APP_HARMONY_NATIVE_UI_SPEC.md",
+      "purpose": "Harmony native ArkUI page and component rules."
+    }
+  ],
+  "contracts": {
+    "layerRole": "frontend-feature",
+    "publicExports": ["."],
+    "runtimeEntrypoints": ["demo.manifest.json"],
+    "routeManifest": "demo.manifest.json",
+    "providedPorts": [
+      {
+        "name": "imHarmonyDemoFeature",
+        "export": "."
+      }
+    ],
+    "requiredPorts": [],
+    "sdkClients": []
+  },
+  "verification": {
+    "commands": [
+      "node ../../../scripts/dev/sdkwork-im-app-demos.test.mjs"
+    ]
+  }
+}

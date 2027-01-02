@@ -81,6 +81,7 @@
     "@sdkwork/im-h5-community": "workspace:*",
     "@sdkwork/im-h5-contacts": "workspace:*",
     "@sdkwork/im-h5-core": "workspace:*",
+    "@sdkwork/im-h5-demo": "workspace:*",
     "@sdkwork/im-h5-course": "workspace:*",
     "@sdkwork/im-h5-hardware": "workspace:*",
     "@sdkwork/im-h5-knowledge": "workspace:*",
