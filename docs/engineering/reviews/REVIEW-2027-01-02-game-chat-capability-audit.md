@@ -205,3 +205,55 @@ Recorded results on the remote host (Ubuntu 26.04, Rust 1.99.1, Node 24.22.0):
   sudo (`OPENSSL_DIR` under the build user's home) because the host had runtime
   `libssl3t64` but not `libssl-dev`; no repository change depends on that host
   path.
+
+### Final Commercial Closeout Verification (remote build host)
+
+All commands below were run from the remote repository after syncing the pushed
+commits (`git pull --ff-only origin main` on
+`sdkwork@api-dev.birdcoder.com:/opt/source/sdkwork-space/sdkwork-im`):
+
+- `cargo test -p sdkwork-im-data-transfer --test data_transfer_runtime_test`:
+  34 passed, 0 failed (includes snapshot restart restore and two-node cluster
+  replication/fanout/ACK cursor convergence).
+- `cargo check -p session-gateway -p im-adapters-redis-cache`: passed.
+- `cargo test -p sdkwork-comms-conversation-service --test room_flow_test`:
+  5 passed, 0 failed (room create/enter/post, custom capacity, live/game rate
+  limit, moderation block + audit record).
+- `cargo test -p im-domain-core --lib moderation`: 2 passed, 0 failed.
+- `cargo test -p im-cloud-service --test cloud_core_test` on a fresh
+  baseline+migrations PostgreSQL 18 container: 17 passed, 0 failed (includes
+  tenant/application game room lifecycle/capacity and cloud moderation/audit).
+- `cargo test -p sdkwork-routes-im-cloud-open-api --test http_cloud_test` on the
+  same fresh PostgreSQL profile: 2 passed, 0 failed (existing cloud round trip
+  plus `cloud_game_room_http_round_trip` covering create/list/update/client
+  list/join/leave/dissolve envelopes).
+- `node scripts/dev/sdkwork-im-game-chat-solution-standard.test.mjs`: passed.
+- `node docs/sites/scripts/docs-verify.mjs`: passed (`18 source API pages, 111
+  operation pages, 111 sidebar entries, SDK documentation contract pages`).
+- `node ../sdkwork-specs/tools/check-api-operation-patterns.mjs --workspace .`:
+  passed (289 operations; cloud game room paths use snake_case
+  `game_rooms`).
+- `node ../sdkwork-specs/tools/check-api-response-envelope.mjs --workspace .`:
+  passed.
+- Remote release load probe
+  `cargo run --release -p sdkwork-im-data-transfer --example massive_player_load -- 100000 10`:
+  exit 0, 100,000 links, 1,000,000/1,000,000 deliveries, 0 stalled/dropped,
+  p50 29.8 ms, p95/p99 49.2 ms (evidence archived under
+  `docs/release/capacity-evidence/`).
+- `node scripts/run-sdkwork-im-standards-verification.mjs`: **passed end to end**
+  (`sdkwork-im standards verification passed`), including all repository
+  standard checks, 83-test commercial governance suite, 9-language SDK family
+  contract verification, `verify-repo`, and IAM embedded workspace audit.
+  Fixed two pre-existing gate blockers found during this run: missing Prompts
+  generated transport member in `pnpm-workspace.yaml`, and cloud HTTP tests
+  racing on schema bootstrap (now guarded by `Once`).
+
+Known remaining operational caveats (not hidden): the default data-channel
+snapshot adapter is a shared JSON file (plug a database-backed
+`DataTransferSnapshotStore` for large multi-replica deployments); the recorded
+100k-link probe is single-node in-process fanout, not a multi-node network soak
+test; the default moderation audit sinks write structured logs (plug a durable
+sink through `ModerationAuditSink` / `CloudService::with_moderation_audit_sink`);
+cross-node data-channel forwarding requires the Redis cluster bus; client
+`GameChatRail` labels are supplied by the host i18n layer and the composer slot
+must be wired to the host's active room service.
