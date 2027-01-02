@@ -41,7 +41,7 @@ are pushed from the address book.
 
 ## Features
 
-- Appbase IAM deep-link auth (`sdkworkim://auth/callback`) or development credentials
+- Direct SDKWork IAM sign-in through `sdkwork_iam_flutter_mobile_auth` and `sdkwork_iam_app_sdk`: password and verification-code login, registration, password reset, account-context selection, and session-aware IM Cloud client tokens (no Appbase redirect or development-credential form)
 - Inbox via `im_sdk_generated` `chat.inboxList(20, null)`
 - Conversation timeline and text send via REST (`conversationsMessagesList`, `conversationsMessagesCreate`)
 - WebSocket CCP live updates via `im_sdk_composed` `connect()`:

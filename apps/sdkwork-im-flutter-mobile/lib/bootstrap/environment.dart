@@ -3,12 +3,14 @@ import '../generated/env_config.dart';
 class ImEnvironment {
   final String applicationPublicHttpUrl;
   final String applicationPublicWebSocketUrl;
+  final String iamAppApiBaseUrl;
   final String appbaseLoginUrl;
   final String accessToken;
 
   const ImEnvironment({
     required this.applicationPublicHttpUrl,
     required this.applicationPublicWebSocketUrl,
+    required this.iamAppApiBaseUrl,
     required this.appbaseLoginUrl,
     required this.accessToken,
   });
@@ -23,6 +25,7 @@ ImEnvironment resolveEnvironment() {
   return ImEnvironment(
     applicationPublicHttpUrl: AppEnvConfig.applicationPublicHttpUrl,
     applicationPublicWebSocketUrl: AppEnvConfig.applicationPublicWebSocketUrl,
+    iamAppApiBaseUrl: AppEnvConfig.iamAppApiBaseUrl,
     appbaseLoginUrl: AppEnvConfig.iamAppApiBaseUrl,
     accessToken: AppEnvConfig.accessToken,
   );

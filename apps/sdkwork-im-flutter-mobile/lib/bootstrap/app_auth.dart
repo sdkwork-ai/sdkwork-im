@@ -58,13 +58,4 @@ Future<void> clearAppSession() async {
   await _secureStorage.delete(key: imFlutterMobileSessionStorageKey);
 }
 
-Future<ImAppSession?> consumeAppbaseCallbackSession(Uri? uri) async {
-  final session = parseAppbaseCallbackSession(uri);
-  if (session == null) {
-    return null;
-  }
-  await saveAppSession(session);
-  return session;
-}
-
 ImAppSession? bootstrapAppAuth() => loadAppSession();

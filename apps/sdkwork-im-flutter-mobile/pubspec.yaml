@@ -12,12 +12,15 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  app_links: ^6.4.0
   flutter_secure_storage: ^9.2.4
   shared_preferences: ^2.5.3
   url_launcher: ^6.3.1
   im_sdk_generated:
     path: ../../sdks/sdkwork-im-sdk/sdkwork-im-sdk-flutter/generated/server-openapi
+  sdkwork_iam_app_sdk:
+    path: ../../../sdkwork-iam/sdks/sdkwork-iam-app-sdk/sdkwork-iam-app-sdk-flutter/generated/server-openapi
+  sdkwork_iam_flutter_mobile_auth:
+    path: ../../../sdkwork-iam/apps/sdkwork-iam-flutter-mobile/packages/sdkwork_iam_flutter_mobile_auth
   sdkwork_im_flutter_mobile_chat:
     path: packages/sdkwork_im_flutter_mobile_chat
   sdkwork_im_flutter_mobile_contacts:
