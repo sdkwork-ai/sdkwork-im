@@ -1,6 +1,6 @@
 import React from "react";
 import { Megaphone, MessageSquare, Smile } from "lucide-react";
-import type { Message } from "@sdkwork-im-h5-types";
+import type { Message } from "@sdkwork/im-h5-types";
 import type { GameMessageDescriptor } from "../../services/GameMessage";
 
 const GAME_MESSAGE_ICON = {
