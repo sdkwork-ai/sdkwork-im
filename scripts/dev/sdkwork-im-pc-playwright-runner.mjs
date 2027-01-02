@@ -27,7 +27,7 @@ export function parseTcpPort(value, label = 'TCP port') {
 
 export function waitForOwnedServerPort(child, {
   messageType = 'sdkwork-im-pc-server-listening',
-  timeoutMs = 10_000,
+  timeoutMs = 30_000,
 } = {}) {
   if (!child || typeof child.on !== 'function' || typeof child.once !== 'function') {
     throw new Error('server port discovery requires an owned child process');
