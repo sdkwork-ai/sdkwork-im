@@ -9629,6 +9629,225 @@ class CloudUpdateConversationRequest {
   }
 }
 
+class CloudCreateGameRoomRequest {
+  final String gameId;
+  final String name;
+  final String ownerUserId;
+  final List<String>? memberUserIds;
+  final String? maxMembers;
+  final Map<String, dynamic>? metadata;
+
+  CloudCreateGameRoomRequest({
+    required this.gameId,
+    required this.name,
+    required this.ownerUserId,
+    this.memberUserIds,
+    this.maxMembers,
+    this.metadata
+  });
+
+  factory CloudCreateGameRoomRequest.fromJson(Map<String, dynamic> json) {
+    return CloudCreateGameRoomRequest(
+      gameId: (() {
+        final value = json['gameId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCreateGameRoomRequest.gameId is required');
+        }
+        return value;
+      })(),
+      name: (() {
+        final value = json['name']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCreateGameRoomRequest.name is required');
+        }
+        return value;
+      })(),
+      ownerUserId: (() {
+        final value = json['ownerUserId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudCreateGameRoomRequest.ownerUserId is required');
+        }
+        return value;
+      })(),
+      memberUserIds: (() {
+        final list = _sdkworkAsList(json['memberUserIds']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      maxMembers: json['maxMembers']?.toString(),
+      metadata: _sdkworkAsMap(json['metadata'])
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'gameId': gameId,
+      'name': name,
+      'ownerUserId': ownerUserId,
+      'memberUserIds': memberUserIds?.map((item) => item).toList(),
+      'maxMembers': maxMembers,
+      'metadata': metadata,
+    };
+  }
+}
+
+class CloudUpdateGameRoomRequest {
+  final String? name;
+  final String? maxMembers;
+  final Map<String, dynamic>? metadata;
+
+  CloudUpdateGameRoomRequest({
+    this.name,
+    this.maxMembers,
+    this.metadata
+  });
+
+  factory CloudUpdateGameRoomRequest.fromJson(Map<String, dynamic> json) {
+    return CloudUpdateGameRoomRequest(
+      name: json['name']?.toString(),
+      maxMembers: json['maxMembers']?.toString(),
+      metadata: _sdkworkAsMap(json['metadata'])
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'name': name,
+      'maxMembers': maxMembers,
+      'metadata': metadata,
+    };
+  }
+}
+
+class CloudGameRoom {
+  final String roomId;
+  final String conversationId;
+  final String gameId;
+  final String name;
+  final String? ownerUserId;
+  final String status;
+  final String memberCount;
+  final String maxMembers;
+  final Map<String, dynamic> metadata;
+  final String createdAt;
+  final String updatedAt;
+  final String? dissolvedAt;
+
+  CloudGameRoom({
+    required this.roomId,
+    required this.conversationId,
+    required this.gameId,
+    required this.name,
+    this.ownerUserId,
+    required this.status,
+    required this.memberCount,
+    required this.maxMembers,
+    required this.metadata,
+    required this.createdAt,
+    required this.updatedAt,
+    this.dissolvedAt
+  });
+
+  factory CloudGameRoom.fromJson(Map<String, dynamic> json) {
+    return CloudGameRoom(
+      roomId: (() {
+        final value = json['roomId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.roomId is required');
+        }
+        return value;
+      })(),
+      conversationId: (() {
+        final value = json['conversationId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.conversationId is required');
+        }
+        return value;
+      })(),
+      gameId: (() {
+        final value = json['gameId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.gameId is required');
+        }
+        return value;
+      })(),
+      name: (() {
+        final value = json['name']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.name is required');
+        }
+        return value;
+      })(),
+      ownerUserId: json['ownerUserId']?.toString(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.status is required');
+        }
+        return value;
+      })(),
+      memberCount: (() {
+        final value = json['memberCount']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.memberCount is required');
+        }
+        return value;
+      })(),
+      maxMembers: (() {
+        final value = json['maxMembers']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.maxMembers is required');
+        }
+        return value;
+      })(),
+      metadata: (() {
+        final map = _sdkworkAsMap(json['metadata']);
+        if (map == null) {
+          throw FormatException('CloudGameRoom.metadata is required');
+        }
+        return map;
+      })(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.createdAt is required');
+        }
+        return value;
+      })(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoom.updatedAt is required');
+        }
+        return value;
+      })(),
+      dissolvedAt: json['dissolvedAt']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'roomId': roomId,
+      'conversationId': conversationId,
+      'gameId': gameId,
+      'name': name,
+      'ownerUserId': ownerUserId,
+      'status': status,
+      'memberCount': memberCount,
+      'maxMembers': maxMembers,
+      'metadata': metadata,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+      'dissolvedAt': dissolvedAt,
+    };
+  }
+}
+
 class CloudConversation {
   final String conversationId;
   final String conversationType;
@@ -17381,6 +17600,328 @@ class CloudClientLogoutResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('CloudClientLogoutResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudGameRoomsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudGameRoomsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudGameRoomsListResponse.fromJson(Map<String, dynamic> json) {
+    return CloudGameRoomsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudGameRoomsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudGameRoomsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoomsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudGameRoomsCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudGameRoomsCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudGameRoomsCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return CloudGameRoomsCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudGameRoomsCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudGameRoomsCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoomsCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudGameRoomsRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudGameRoomsRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudGameRoomsRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return CloudGameRoomsRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudGameRoomsRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudGameRoomsRetrieveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoomsRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudGameRoomsUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudGameRoomsUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudGameRoomsUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return CloudGameRoomsUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudGameRoomsUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudGameRoomsUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudGameRoomsUpdateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudClientGameRoomsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudClientGameRoomsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudClientGameRoomsListResponse.fromJson(Map<String, dynamic> json) {
+    return CloudClientGameRoomsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudClientGameRoomsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudClientGameRoomsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudClientGameRoomsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudClientGameRoomsJoinResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudClientGameRoomsJoinResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudClientGameRoomsJoinResponse.fromJson(Map<String, dynamic> json) {
+    return CloudClientGameRoomsJoinResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudClientGameRoomsJoinResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudClientGameRoomsJoinResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudClientGameRoomsJoinResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CloudClientGameRoomsLeaveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CloudClientGameRoomsLeaveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CloudClientGameRoomsLeaveResponse.fromJson(Map<String, dynamic> json) {
+    return CloudClientGameRoomsLeaveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CloudClientGameRoomsLeaveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CloudClientGameRoomsLeaveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CloudClientGameRoomsLeaveResponse.traceId is required');
         }
         return value;
       })()

@@ -207,6 +207,55 @@ public class CloudApi {
         return try await client.post(ApiPaths.imPath("/cloud/client/logout"), body: nil, responseType: CloudClientLogoutResponse.self)
     }
 
+    /// List application game rooms
+    public func gameRoomsList(pageSize: Int? = nil, cursor: String? = nil, status: String? = nil) async throws -> CloudGameRoomsListResponse? {
+        let query = buildQueryString([
+            QueryParameterSpec(name: "page_size", value: pageSize, style: "form", explode: true, allowReserved: false, contentType: nil),
+            QueryParameterSpec(name: "cursor", value: cursor, style: "form", explode: true, allowReserved: false, contentType: nil),
+            QueryParameterSpec(name: "status", value: status, style: "form", explode: true, allowReserved: false, contentType: nil)
+        ])
+        return try await client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/cloud/game_rooms"), query), responseType: CloudGameRoomsListResponse.self)
+    }
+
+    /// Create an application game room
+    public func gameRoomsCreate(body: CloudCreateGameRoomRequest) async throws -> CloudGameRoomsCreateResponse201? {
+        return try await client.post(ApiPaths.imPath("/cloud/game_rooms"), body: body, params: nil, headers: nil, contentType: "application/json", responseType: CloudGameRoomsCreateResponse201.self)
+    }
+
+    /// Retrieve an application game room
+    public func gameRoomsRetrieve(roomId: String) async throws -> CloudGameRoomsRetrieveResponse? {
+        return try await client.get(ApiPaths.imPath("/cloud/game_rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))"), responseType: CloudGameRoomsRetrieveResponse.self)
+    }
+
+    /// Update an application game room
+    public func gameRoomsUpdate(roomId: String, body: CloudUpdateGameRoomRequest) async throws -> CloudGameRoomsUpdateResponse? {
+        return try await client.patch(ApiPaths.imPath("/cloud/game_rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))"), body: body, params: nil, headers: nil, contentType: "application/json", responseType: CloudGameRoomsUpdateResponse.self)
+    }
+
+    /// Dissolve an application game room
+    public func gameRoomsDelete(roomId: String) async throws -> Void {
+        _ = try await client.delete(ApiPaths.imPath("/cloud/game_rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))"))
+    }
+
+    /// List active application game rooms
+    public func clientGameRoomsList(pageSize: Int? = nil, cursor: String? = nil) async throws -> CloudClientGameRoomsListResponse? {
+        let query = buildQueryString([
+            QueryParameterSpec(name: "page_size", value: pageSize, style: "form", explode: true, allowReserved: false, contentType: nil),
+            QueryParameterSpec(name: "cursor", value: cursor, style: "form", explode: true, allowReserved: false, contentType: nil)
+        ])
+        return try await client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/cloud/client/game_rooms"), query), responseType: CloudClientGameRoomsListResponse.self)
+    }
+
+    /// Join a game room
+    public func clientGameRoomsJoin(roomId: String) async throws -> CloudClientGameRoomsJoinResponse? {
+        return try await client.post(ApiPaths.imPath("/cloud/client/game_rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))/join"), body: nil, responseType: CloudClientGameRoomsJoinResponse.self)
+    }
+
+    /// Leave a game room
+    public func clientGameRoomsLeave(roomId: String) async throws -> CloudClientGameRoomsLeaveResponse? {
+        return try await client.post(ApiPaths.imPath("/cloud/client/game_rooms/\(serializePathParameter(roomId, PathParameterSpec(name: "roomId", style: "simple", explode: false)))/leave"), body: nil, responseType: CloudClientGameRoomsLeaveResponse.self)
+    }
+
     private struct PathParameterSpec {
         let name: String
         let style: String

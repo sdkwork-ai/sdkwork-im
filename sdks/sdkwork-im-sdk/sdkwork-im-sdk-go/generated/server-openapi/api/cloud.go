@@ -387,6 +387,95 @@ func (a *CloudApi) ClientLogout() (sdktypes.CloudClientLogoutResponse, error) {
     return decodeResult[sdktypes.CloudClientLogoutResponse](raw)
 }
 
+// List application game rooms
+func (a *CloudApi) GameRoomsList(pageSize *int, cursor *string, status *string) (sdktypes.CloudGameRoomsListResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "status", Value: func() interface{} { if status == nil { return nil }; return *status }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Get(AppendQueryString(ImApiPath("/cloud/game_rooms"), query), nil, nil)
+    if err != nil {
+        var zero sdktypes.CloudGameRoomsListResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.CloudGameRoomsListResponse](raw)
+}
+
+// Create an application game room
+func (a *CloudApi) GameRoomsCreate(body sdktypes.CloudCreateGameRoomRequest) (sdktypes.CloudGameRoomsCreateResponse201, error) {
+    raw, err := a.client.Post(ImApiPath("/cloud/game_rooms"), body, nil, nil, "application/json")
+    if err != nil {
+        var zero sdktypes.CloudGameRoomsCreateResponse201
+        return zero, err
+    }
+    return decodeResult[sdktypes.CloudGameRoomsCreateResponse201](raw)
+}
+
+// Retrieve an application game room
+func (a *CloudApi) GameRoomsRetrieve(roomId string) (sdktypes.CloudGameRoomsRetrieveResponse, error) {
+    raw, err := a.client.Get(ImApiPath(fmt.Sprintf("/cloud/game_rooms/%s", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), nil, nil)
+    if err != nil {
+        var zero sdktypes.CloudGameRoomsRetrieveResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.CloudGameRoomsRetrieveResponse](raw)
+}
+
+// Update an application game room
+func (a *CloudApi) GameRoomsUpdate(roomId string, body sdktypes.CloudUpdateGameRoomRequest) (sdktypes.CloudGameRoomsUpdateResponse, error) {
+    raw, err := a.client.Patch(ImApiPath(fmt.Sprintf("/cloud/game_rooms/%s", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), body, nil, nil, "application/json")
+    if err != nil {
+        var zero sdktypes.CloudGameRoomsUpdateResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.CloudGameRoomsUpdateResponse](raw)
+}
+
+// Dissolve an application game room
+func (a *CloudApi) GameRoomsDelete(roomId string) (struct{}, error) {
+    raw, err := a.client.Delete(ImApiPath(fmt.Sprintf("/cloud/game_rooms/%s", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), nil, nil)
+    if err != nil {
+        var zero struct{}
+        return zero, err
+    }
+    return decodeResult[struct{}](raw)
+}
+
+// List active application game rooms
+func (a *CloudApi) ClientGameRoomsList(pageSize *int, cursor *string) (sdktypes.CloudClientGameRoomsListResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Get(AppendQueryString(ImApiPath("/cloud/client/game_rooms"), query), nil, nil)
+    if err != nil {
+        var zero sdktypes.CloudClientGameRoomsListResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.CloudClientGameRoomsListResponse](raw)
+}
+
+// Join a game room
+func (a *CloudApi) ClientGameRoomsJoin(roomId string) (sdktypes.CloudClientGameRoomsJoinResponse, error) {
+    raw, err := a.client.Post(ImApiPath(fmt.Sprintf("/cloud/client/game_rooms/%s/join", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), nil, nil, nil, "")
+    if err != nil {
+        var zero sdktypes.CloudClientGameRoomsJoinResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.CloudClientGameRoomsJoinResponse](raw)
+}
+
+// Leave a game room
+func (a *CloudApi) ClientGameRoomsLeave(roomId string) (sdktypes.CloudClientGameRoomsLeaveResponse, error) {
+    raw, err := a.client.Post(ImApiPath(fmt.Sprintf("/cloud/client/game_rooms/%s/leave", SerializePathParameter(roomId, PathParameterSpec{Name: "roomId", Style: "simple", Explode: false}))), nil, nil, nil, "")
+    if err != nil {
+        var zero sdktypes.CloudClientGameRoomsLeaveResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.CloudClientGameRoomsLeaveResponse](raw)
+}
+
 type PathParameterSpec struct {
     Name    string
     Style   string

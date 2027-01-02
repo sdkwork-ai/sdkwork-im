@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::api::paths::im_path;
 use crate::api::paths::append_query_string;
 use crate::http::{SdkworkError, SdkworkHttpClient};
-use crate::models::{CloudAddMembersRequest, CloudConversation, CloudConversationPreferences, CloudConversationPreferencesRequest, CloudCreateDirectConversationRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudEditMessageRequest, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMember, CloudMessage, CloudSendMessageRequest, CloudToken, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser};
+use crate::models::{CloudAddMembersRequest, CloudConversation, CloudConversationPreferences, CloudConversationPreferencesRequest, CloudCreateDirectConversationRequest, CloudCreateGameRoomRequest, CloudCreateGroupConversationRequest, CloudCreateUserRequest, CloudEditMessageRequest, CloudGameRoom, CloudIssueTokenRequest, CloudMarkReadRequest, CloudMember, CloudMessage, CloudSendMessageRequest, CloudToken, CloudTransferOwnerRequest, CloudUpdateConversationRequest, CloudUpdateGameRoomRequest, CloudUpdateMemberRequest, CloudUpdateUserRequest, CloudUsageSummary, CloudUser};
 
 #[derive(Clone)]
 pub struct CloudApi {
@@ -246,6 +246,63 @@ impl CloudApi {
     /// Revoke the current user session
     pub async fn client_logout(&self) -> Result<serde_json::Value, SdkworkError> {
         let path = im_path(&"/cloud/client/logout".to_string());
+        self.client.post(&path, Option::<&serde_json::Value>::None, None, None, None).await
+    }
+
+    /// List application game rooms
+    pub async fn game_rooms_list(&self, page_size: Option<i64>, cursor: Option<&str>, status: Option<&str>) -> Result<serde_json::Value, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+            QueryParameterSpec::new("status", status, "form", true, false, None),
+        ]);
+        let path = append_query_string(im_path(&"/cloud/game_rooms".to_string()), &query);
+        self.client.get(&path, None, None).await
+    }
+
+    /// Create an application game room
+    pub async fn game_rooms_create(&self, body: &CloudCreateGameRoomRequest) -> Result<CloudGameRoom, SdkworkError> {
+        let path = im_path(&"/cloud/game_rooms".to_string());
+        self.client.post(&path, Some(body), None, None, Some("application/json")).await
+    }
+
+    /// Retrieve an application game room
+    pub async fn game_rooms_retrieve(&self, room_id: &str) -> Result<CloudGameRoom, SdkworkError> {
+        let path = im_path(&format!("/cloud/game_rooms/{}", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
+        self.client.get(&path, None, None).await
+    }
+
+    /// Update an application game room
+    pub async fn game_rooms_update(&self, room_id: &str, body: &CloudUpdateGameRoomRequest) -> Result<CloudGameRoom, SdkworkError> {
+        let path = im_path(&format!("/cloud/game_rooms/{}", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
+        self.client.patch(&path, Some(body), None, None, Some("application/json")).await
+    }
+
+    /// Dissolve an application game room
+    pub async fn game_rooms_delete(&self, room_id: &str) -> Result<(), SdkworkError> {
+        let path = im_path(&format!("/cloud/game_rooms/{}", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
+        self.client.delete(&path, None, None).await
+    }
+
+    /// List active application game rooms
+    pub async fn client_game_rooms_list(&self, page_size: Option<i64>, cursor: Option<&str>) -> Result<serde_json::Value, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+        ]);
+        let path = append_query_string(im_path(&"/cloud/client/game_rooms".to_string()), &query);
+        self.client.get(&path, None, None).await
+    }
+
+    /// Join a game room
+    pub async fn client_game_rooms_join(&self, room_id: &str) -> Result<CloudGameRoom, SdkworkError> {
+        let path = im_path(&format!("/cloud/client/game_rooms/{}/join", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
+        self.client.post(&path, Option::<&serde_json::Value>::None, None, None, None).await
+    }
+
+    /// Leave a game room
+    pub async fn client_game_rooms_leave(&self, room_id: &str) -> Result<CloudGameRoom, SdkworkError> {
+        let path = im_path(&format!("/cloud/client/game_rooms/{}/leave", serialize_path_parameter(room_id, PathParameterSpec::new("roomId", "simple", false))));
         self.client.post(&path, Option::<&serde_json::Value>::None, None, None, None).await
     }
 

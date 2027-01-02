@@ -324,6 +324,81 @@ namespace Sdkwork.Im.Sdk.Generated.Api
             return await _client.PostAsync<Sdkwork.Im.Sdk.Generated.Models.CloudClientLogoutResponse>(ApiPaths.ImPath("/cloud/client/logout"), null);
         }
 
+        /// <summary>
+        /// List application game rooms
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudGameRoomsListResponse?> GameRoomsListAsync(int? pageSize = null, string? cursor = null, string? status = null)
+        {
+            var queryString = BuildQueryString(new[]
+            {
+                new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+                new QueryParameterSpec("cursor", cursor, "form", true, false, null),
+                new QueryParameterSpec("status", status, "form", true, false, null),
+            });
+            return await _client.GetAsync<Sdkwork.Im.Sdk.Generated.Models.CloudGameRoomsListResponse>(ApiPaths.AppendQueryString(ApiPaths.ImPath("/cloud/game_rooms"), queryString));
+        }
+
+        /// <summary>
+        /// Create an application game room
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudGameRoomsCreateResponse201?> GameRoomsCreateAsync(Sdkwork.Im.Sdk.Generated.Models.CloudCreateGameRoomRequest body)
+        {
+            return await _client.PostAsync<Sdkwork.Im.Sdk.Generated.Models.CloudGameRoomsCreateResponse201>(ApiPaths.ImPath("/cloud/game_rooms"), body, null, null, "application/json");
+        }
+
+        /// <summary>
+        /// Retrieve an application game room
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudGameRoomsRetrieveResponse?> GameRoomsRetrieveAsync(string roomId)
+        {
+            return await _client.GetAsync<Sdkwork.Im.Sdk.Generated.Models.CloudGameRoomsRetrieveResponse>(ApiPaths.ImPath($"/cloud/game_rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}"));
+        }
+
+        /// <summary>
+        /// Update an application game room
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudGameRoomsUpdateResponse?> GameRoomsUpdateAsync(string roomId, Sdkwork.Im.Sdk.Generated.Models.CloudUpdateGameRoomRequest body)
+        {
+            return await _client.PatchAsync<Sdkwork.Im.Sdk.Generated.Models.CloudGameRoomsUpdateResponse>(ApiPaths.ImPath($"/cloud/game_rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}"), body, null, null, "application/json");
+        }
+
+        /// <summary>
+        /// Dissolve an application game room
+        /// </summary>
+        public async Task GameRoomsDeleteAsync(string roomId)
+        {
+            await _client.DeleteAsync<object>(ApiPaths.ImPath($"/cloud/game_rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}"));
+        }
+
+        /// <summary>
+        /// List active application game rooms
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudClientGameRoomsListResponse?> ClientGameRoomsListAsync(int? pageSize = null, string? cursor = null)
+        {
+            var queryString = BuildQueryString(new[]
+            {
+                new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+                new QueryParameterSpec("cursor", cursor, "form", true, false, null),
+            });
+            return await _client.GetAsync<Sdkwork.Im.Sdk.Generated.Models.CloudClientGameRoomsListResponse>(ApiPaths.AppendQueryString(ApiPaths.ImPath("/cloud/client/game_rooms"), queryString));
+        }
+
+        /// <summary>
+        /// Join a game room
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudClientGameRoomsJoinResponse?> ClientGameRoomsJoinAsync(string roomId)
+        {
+            return await _client.PostAsync<Sdkwork.Im.Sdk.Generated.Models.CloudClientGameRoomsJoinResponse>(ApiPaths.ImPath($"/cloud/client/game_rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}/join"), null);
+        }
+
+        /// <summary>
+        /// Leave a game room
+        /// </summary>
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.CloudClientGameRoomsLeaveResponse?> ClientGameRoomsLeaveAsync(string roomId)
+        {
+            return await _client.PostAsync<Sdkwork.Im.Sdk.Generated.Models.CloudClientGameRoomsLeaveResponse>(ApiPaths.ImPath($"/cloud/client/game_rooms/{SerializePathParameter(roomId, new PathParameterSpec("roomId", "simple", false))}/leave"), null);
+        }
+
         private sealed record PathParameterSpec(string Name, string Style, bool Explode);
 
         private static string SerializePathParameter(object? value, PathParameterSpec spec)
