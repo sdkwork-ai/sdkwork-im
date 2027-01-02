@@ -62,8 +62,10 @@ impl CloudModerationRuntime {
         use im_domain_core::moderation::{
             KeywordModerationProvider, MessageModerationProvider,
         };
-        let provider: Option<Arc<dyn MessageModerationProvider>> =
-            KeywordModerationProvider::from_env().map(Arc::new);
+        let provider = KeywordModerationProvider::from_env().map(|provider| {
+            let provider: Arc<dyn MessageModerationProvider> = Arc::new(provider);
+            provider
+        });
         Self {
             provider,
             audit_sink: Arc::new(CloudModerationAuditSink),
