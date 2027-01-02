@@ -133,6 +133,9 @@ Business schemas:
   own links, and cumulative counters cover actions performed by the caller.
   Cross-tenant, cross-organization, and other principals' activity is never included.
 - Every channel read/write validates tenant, organization, membership, and role.
+- Identifier and fanout bounds: IDs are 1..=128 bytes without control characters,
+  principal kinds are 1..=64 bytes, `excludeDeviceId` is 1..=128 bytes, and a link
+  may subscribe to at most 1,024 channels per `data.subscribe`.
 - Bearer tokens are never echoed in data payloads or logs; UDP session tokens are
   opaque random values with bounded TTL.
 

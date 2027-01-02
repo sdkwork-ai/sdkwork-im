@@ -27,6 +27,8 @@ const MAX_METADATA_KEY_BYTES: usize = 64;
 const MAX_METADATA_VALUE_BYTES: usize = 256;
 const MAX_CLIENT_MESSAGE_ID_BYTES: usize = 128;
 const MAX_PRINCIPAL_ID_BYTES: usize = 128;
+const MAX_PRINCIPAL_KIND_BYTES: usize = 64;
+const MAX_SUBSCRIBED_CHANNELS_PER_LINK: usize = 1_024;
 const MAX_PRIORITY: u8 = 255;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -441,6 +443,13 @@ impl DataTransferRuntime {
                     )
                 })?;
             validate_identifier("directPeerPrincipalId", peer)?;
+            if let Some(kind) = request.direct_peer_principal_kind.as_deref() {
+                validate_bounded_identifier(
+                    "directPeerPrincipalKind",
+                    kind,
+                    MAX_PRINCIPAL_KIND_BYTES,
+                )?;
+            }
             if peer == caller.principal_id {
                 return Err(DataTransferError::InvalidRequest(
                     "direct channel peer must differ from the caller".into(),
@@ -905,6 +914,16 @@ impl DataTransferRuntime {
         validate_caller(caller)?;
         validate_identifier("channelId", channel_id)?;
         validate_identifier("principalId", principal_id)?;
+        let normalized_kind = if principal_kind.trim().is_empty() {
+            "user"
+        } else {
+            principal_kind.trim()
+        };
+        validate_bounded_identifier(
+            "principalKind",
+            normalized_kind,
+            MAX_PRINCIPAL_KIND_BYTES,
+        )?;
         let cell = self.channel_cell(channel_id)?;
         let mut state = lock_channel(cell.as_ref())?;
         self.verify_scope(&state.channel, caller)?;
@@ -983,11 +1002,7 @@ impl DataTransferRuntime {
         let member = DataMember {
             channel_id: channel_id.to_owned(),
             principal_id: principal_id.to_owned(),
-            principal_kind: if principal_kind.trim().is_empty() {
-                "user".to_owned()
-            } else {
-                principal_kind.to_owned()
-            },
+            principal_kind: normalized_kind.to_owned(),
             role: requested_role,
             joined_at_ms: now_ms(),
         };
@@ -1122,6 +1137,13 @@ impl DataTransferRuntime {
                 "clientMessageId",
                 client_message_id,
                 MAX_CLIENT_MESSAGE_ID_BYTES,
+            )?;
+        }
+        if let Some(exclude_device_id) = request.exclude_device_id.as_deref() {
+            validate_bounded_identifier(
+                "excludeDeviceId",
+                exclude_device_id,
+                MAX_PRINCIPAL_ID_BYTES,
             )?;
         }
         if request.payload.is_empty() {
@@ -1456,6 +1478,11 @@ impl DataTransferRuntime {
         channel_ids: &[String],
     ) -> DataTransferResult<Vec<ChannelSubscriptionView>> {
         let key = &registration.inner.key;
+        if channel_ids.len() > MAX_SUBSCRIBED_CHANNELS_PER_LINK {
+            return Err(DataTransferError::InvalidRequest(format!(
+                "channelIds exceeds {MAX_SUBSCRIBED_CHANNELS_PER_LINK} subscriptions per link"
+            )));
+        }
         let mut views = Vec::with_capacity(channel_ids.len());
         let mut validated = HashSet::new();
         for channel_id in channel_ids {
@@ -1711,19 +1738,27 @@ fn validate_caller(caller: &DataCaller) -> DataTransferResult<()> {
             "organizationId must not be empty".into(),
         ));
     }
-    if caller.principal_kind.trim().is_empty() {
-        return Err(DataTransferError::InvalidRequest(
-            "principalKind must not be empty".into(),
-        ));
-    }
+    validate_bounded_identifier(
+        "principalKind",
+        caller.principal_kind.as_str(),
+        MAX_PRINCIPAL_KIND_BYTES,
+    )?;
     Ok(())
 }
 
 fn validate_identifier(field: &str, value: &str) -> DataTransferResult<()> {
+    validate_bounded_identifier(field, value, MAX_PRINCIPAL_ID_BYTES)
+}
+
+fn validate_bounded_identifier(
+    field: &str,
+    value: &str,
+    max_bytes: usize,
+) -> DataTransferResult<()> {
     let trimmed = value.trim();
-    if trimmed.is_empty() || trimmed.len() > MAX_PRINCIPAL_ID_BYTES {
+    if trimmed.is_empty() || trimmed.len() > max_bytes {
         return Err(DataTransferError::InvalidRequest(format!(
-            "{field} must contain 1 to {MAX_PRINCIPAL_ID_BYTES} bytes"
+            "{field} must contain 1 to {max_bytes} bytes"
         )));
     }
     if trimmed.chars().any(|ch| ch.is_control()) {

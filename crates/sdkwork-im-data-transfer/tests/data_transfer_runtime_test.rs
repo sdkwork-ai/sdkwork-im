@@ -1373,3 +1373,76 @@ fn node_channel_capacity_reservation_is_atomic_under_concurrency() {
     assert_eq!(stats.channel_count, 5);
     assert_eq!(stats.total_channels_created, 5);
 }
+
+#[test]
+fn identifiers_and_subscription_fanout_are_bounded() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let channel_id = group_channel(&runtime, &owner);
+
+    let long_kind = "k".repeat(65);
+    let error = runtime
+        .add_member(&owner, channel_id.as_str(), "member", long_kind.as_str(), None)
+        .expect_err("overlong principal kind must be rejected");
+    assert!(matches!(error, DataTransferError::InvalidRequest(_)));
+
+    let error = runtime
+        .add_member(&owner, channel_id.as_str(), "member", "us\ner", None)
+        .expect_err("control characters in principal kind must be rejected");
+    assert!(matches!(error, DataTransferError::InvalidRequest(_)));
+
+    let error = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                mode: DataChannelMode::Direct,
+                direct_peer_principal_id: Some("peer".into()),
+                direct_peer_principal_kind: Some(long_kind.clone()),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect_err("overlong direct peer kind must be rejected");
+    assert!(matches!(error, DataTransferError::InvalidRequest(_)));
+
+    let error = runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                exclude_device_id: Some("d".repeat(129)),
+                payload: b"x".to_vec(),
+                ..base_publish()
+            },
+        )
+        .expect_err("overlong excludeDeviceId must be rejected");
+    assert!(matches!(error, DataTransferError::InvalidRequest(_)));
+
+    let error = runtime
+        .publish(
+            &owner,
+            channel_id.as_str(),
+            PublishRequest {
+                exclude_device_id: Some("dev\n1".into()),
+                payload: b"x".to_vec(),
+                ..base_publish()
+            },
+        )
+        .expect_err("control characters in excludeDeviceId must be rejected");
+    assert!(matches!(error, DataTransferError::InvalidRequest(_)));
+
+    let mut bad_caller = caller("owner");
+    bad_caller.principal_kind = long_kind;
+    let error = runtime
+        .create_channel(&bad_caller, CreateChannelRequest::default())
+        .expect_err("overlong caller principal kind must be rejected");
+    assert!(matches!(error, DataTransferError::InvalidRequest(_)));
+
+    let (link, _receiver) = runtime.register_link(&owner, "dev_bounds").expect("link");
+    let too_many_channels: Vec<String> = (0..1_025)
+        .map(|index| format!("dch_{index:04}"))
+        .collect();
+    let error = runtime
+        .refresh_link_subscriptions(&link, too_many_channels.as_slice())
+        .expect_err("subscription fanout must be bounded");
+    assert!(matches!(error, DataTransferError::InvalidRequest(_)));
+}
