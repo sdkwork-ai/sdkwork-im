@@ -148,6 +148,21 @@ remote build host:
    as notices, and unknown data parts retain the previous system-message
    behavior. H5 history mapping is covered by two new unit tests
    (`maps game quick-chat DataPart ...`, `maps game system notice DataPart ...`).
+7. **SDK completeness and fast integration** — all 9 generated transport SDKs
+   (TypeScript, Python, Go, Java, Kotlin, Rust, C#, Swift, Flutter) cover the
+   289-operation contract including room lifecycle/messages, room game
+   DataParts, and IM Cloud/Cloud Client game rooms, verified by the SDK family
+   contract. The authored TypeScript consumer facade exposes full room
+   management (`rooms.list/get/update/dissolve/enter/leave`,
+   `rooms.messages.*`) plus `postGameQuickChat/postGameEmote/
+   postGameSystemNotice/postGameMove` DataPart helpers, and
+   `CloudServerClient`/`CloudAppUserClient` game-room helpers. Flutter composed
+   SDK exports `createImGameQuickChatMessage` / `createImGameEmoteMessage` /
+   `createImGameSystemNoticeMessage` / `createImGameMoveMessage` and
+   `ImSdkComposedClient` game-chat extension methods alongside the existing
+   `ImDataGameProfile` channel profiles. SDK capability indexes and managed
+   language docs were synced through canonical `sync-sdk-docs.mjs` and
+   `check-sdk-docs-standard.mjs` passes.
 
 ## 4. Verification Record
 
