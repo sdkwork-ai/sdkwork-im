@@ -1,4 +1,4 @@
-import { expect as baseExpect, test } from '@playwright/test';
+import { expect as baseExpect, test } from './support/navigation-retry';
 
 const expect = baseExpect.configure({ timeout: 30_000 });
 

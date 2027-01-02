@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/navigation-retry';
 
 test.describe('production shell', () => {
   test('serves the React mount point and document title', async ({ page }) => {

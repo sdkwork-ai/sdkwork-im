@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/navigation-retry';
 
 // REAL full user journey against the live stack (gateway + web server +
 // PostgreSQL). Requires SDKWORK_LIVE_E2E=1 so the mocked suite never runs it:

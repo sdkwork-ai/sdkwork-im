@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/navigation-retry';
 
 const STRESS_CONVERSATION_COUNT = 10_000;
 const CHAT_ROW_HEIGHT = 64;

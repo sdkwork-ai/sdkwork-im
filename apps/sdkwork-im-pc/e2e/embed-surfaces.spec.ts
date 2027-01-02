@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/navigation-retry';
 import { fileURLToPath } from 'node:url';
 
 import { buildPlaywrightSessionFixture } from './fixtures/auth';

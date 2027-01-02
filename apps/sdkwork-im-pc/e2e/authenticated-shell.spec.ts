@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/navigation-retry';
 
 import { setupAuthenticatedPage } from './fixtures/setup-authenticated-page';
 
