@@ -291,6 +291,11 @@ the existing client conversation message endpoints with the room's
     }
   />
   ```
+  Incoming game `DataPart` messages are recognized on PC/H5/Flutter and rendered
+  as quick-chat/emote bubbles with a visual marker (system notices render as a
+  centered notice); unknown data parts keep their existing system-message
+  behavior. The display text comes from the server-derived summary or the
+  host's localized phrase/emote dictionary, never from unescaped HTML.
 - **Bounded pulls**: stream `data.pull` windows are capped (192 KiB on
   WebSocket/TCP/QUIC, 48 KiB on UDP); oversized messages are fetched via the
   HTTP message-list path. Conversation history pages cap at the API limit and

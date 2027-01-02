@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn, sanitizeEnterpriseWebsiteUrl, sanitizeMessageLinkHref, sanitizeMessageUrl } from '@sdkwork/im-pc-commons';
 import type { Message } from '@sdkwork/im-pc-types';
-import { Play, FileText, LayoutTemplate, Volume2, Phone, X, Music, Bot } from 'lucide-react';
+import { Play, FileText, LayoutTemplate, Volume2, Phone, X, Music, Bot, MessageSquare, Smile, Megaphone } from 'lucide-react';
+import type { GameMessageDescriptor } from '../services/GameMessage';
 import { Avatar } from '@sdkwork/im-pc-commons';
 import { musicService, PlayerState } from '../services/MusicService';
 import { DEFAULT_MUSIC_COVER_URL } from '../services/DefaultAvatarService';
@@ -101,6 +102,57 @@ export const TextMessageItem: React.FC<BaseProps> = ({ msg, isMe }) => {
           {msg.content}
         </ReactMarkdown>
       </div>
+    </div>
+  );
+};
+
+const GAME_MESSAGE_ICON = {
+  quick_chat: MessageSquare,
+  emote: Smile,
+  system_notice: Megaphone,
+} as const;
+
+/**
+ * Renders a structured game message (quick chat, emote, or system notice)
+ * with a visual marker. Copy comes from the server-derived message summary so
+ * each client keeps its own localization table.
+ */
+export const GameMessageItem: React.FC<BaseProps & { descriptor: GameMessageDescriptor }> = ({
+  msg,
+  isMe,
+  descriptor,
+}) => {
+  const Icon = GAME_MESSAGE_ICON[descriptor.kind];
+  return (
+    <div
+      role="note"
+      data-game-message={descriptor.kind}
+      aria-label={msg.content}
+      className={cn(
+        'inline-flex max-w-[500px] xl:max-w-[700px] items-start gap-2 rounded-2xl px-3.5 py-2 text-[14px] leading-relaxed shadow-sm',
+        descriptor.kind === 'system_notice'
+          ? 'border border-amber-400/25 bg-amber-500/10 text-amber-100'
+          : isMe
+            ? 'bg-[#00b42a] text-white rounded-tr-sm'
+            : 'bg-[#2b2b2d] text-gray-200 rounded-tl-sm',
+      )}
+    >
+      <Icon size={15} className="mt-1 shrink-0 opacity-80" aria-hidden="true" />
+      <span className="whitespace-pre-wrap break-words">{msg.content}</span>
+    </div>
+  );
+};
+
+export const SystemMessageItem: React.FC<BaseProps> = ({ msg }) => {
+  if (!msg.content) {
+    return null;
+  }
+  return (
+    <div
+      role="note"
+      className="mx-auto max-w-[70%] rounded-full border border-white/10 bg-white/5 px-3 py-1 text-center text-[12px] text-gray-400"
+    >
+      <span className="whitespace-pre-wrap break-words">{msg.content}</span>
     </div>
   );
 };

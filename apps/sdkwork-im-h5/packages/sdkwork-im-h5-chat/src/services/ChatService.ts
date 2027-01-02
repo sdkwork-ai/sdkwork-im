@@ -36,6 +36,7 @@ import i18next from "i18next";
 import { getChatImSdkClient } from "./chatConversationService";
 import type { ImSdkClient } from "@sdkwork/im-h5-core/sdk";
 import { createChatMediaDownloadUrl, uploadChatMedia, type ChatMediaUpload } from "./chatMediaUploadService";
+import { parseGameMessageParts, type GameMessageDescriptor } from "./GameMessage";
 
 const LEGACY_CHAT_PAGE_SIZE = 50;
 const MAX_SEARCH_MESSAGE_LOOKUP_PAGES = 10;
@@ -319,6 +320,9 @@ export function createChatService(
       const media = decoded.attachments?.[0];
       const mediaResource = media?.resource;
       const mediaKind = mediaResource?.mediaKind ?? mediaResource?.kind ?? undefined;
+      const gameMessage = parseGameMessageParts(
+        decoded.body?.parts as readonly unknown[] | undefined,
+      );
       const messageType: Message["type"] = mediaKind === "image"
         ? "image"
         : mediaKind === "video"
@@ -327,9 +331,13 @@ export function createChatService(
             ? "voice"
             : mediaKind === "file" || mediaKind === "document"
               ? "file"
-              : decoded.messageType === "system"
-                ? "system"
-                : "text";
+              : gameMessage
+                ? gameMessage.kind === "system_notice"
+                  ? "system"
+                  : "text"
+                : decoded.messageType === "system"
+                  ? "system"
+                  : "text";
       const mediaUrl = mediaResource?.publicUrl ?? mediaResource?.url ?? mediaResource?.uri;
       const textPart = decoded.body?.parts.find((part) => part.kind === "text");
       const partText = textPart?.kind === "text" ? textPart.text : undefined;
@@ -338,6 +346,18 @@ export function createChatService(
         senderName: decoded.replyTo.senderDisplayName,
         content: decoded.replyTo.contentPreview,
       } : undefined;
+      const metadata = {
+        ...(replyTo ? { replyTo: replyTo.id } : {}),
+        ...(mediaResource
+          ? {
+            fileName: mediaResource.fileName ?? undefined,
+            mimeType: mediaResource.mimeType ?? undefined,
+            size: mediaResource.sizeBytes ?? undefined,
+            duration: mediaResource.durationSeconds ?? undefined,
+          }
+          : {}),
+        ...(gameMessage ? { gameMessage } : {}),
+      };
       const message: Message = {
         chatId: conversationId,
         content: mediaUrl ?? partText ?? decoded.body?.text ?? decoded.body?.summary ?? decoded.summary ?? "",
@@ -345,10 +365,8 @@ export function createChatService(
         senderId: decoded.sender?.id ?? "",
         timestamp: parseTimestamp(decoded.occurredAt ?? new Date().toISOString()),
         type: messageType,
-        ...(replyTo ? { replyTo, metadata: { replyTo: replyTo.id } } : {}),
-        ...(mediaResource
-          ? { metadata: { ...(replyTo ? { replyTo: replyTo.id } : {}), fileName: mediaResource.fileName ?? undefined, mimeType: mediaResource.mimeType ?? undefined, size: mediaResource.sizeBytes ?? undefined, duration: mediaResource.durationSeconds ?? undefined } }
-          : {}),
+        ...(replyTo ? { replyTo } : {}),
+        ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
       };
       const nodeId = mediaResource?.id;
       if (!nodeId || messageType === "text") {
@@ -812,10 +830,12 @@ function mapMessageEntry(message: ConversationMessageEntry): Message {
   const mediaPart = message.body.parts.find((part) => part.kind === "media");
   const media = mediaPart?.kind === "media" ? mediaPart : undefined;
   const mediaKind = media?.resource.kind;
-  // Wire messages with a media part stay media-typed; everything else keeps
-  // its server-declared message type so system messages (the system-agent
-  // welcome, data/signal/stream_ref parts) render distinctly instead of being
-  // flattened into empty text bubbles.
+  const gameMessage = parseGameMessageParts(
+    message.body.parts as readonly unknown[] | undefined,
+  );
+  // Wire messages with a media part stay media-typed; known game DataParts
+  // render as game quick-chat/emote bubbles with system notices centered;
+  // remaining data/signal/stream_ref parts stay system messages.
   const messageType: Message["type"] = mediaKind === "image"
     ? "image"
     : mediaKind === "video"
@@ -824,12 +844,16 @@ function mapMessageEntry(message: ConversationMessageEntry): Message {
         ? "voice"
         : mediaKind === "file" || mediaKind === "document"
           ? "file"
-          : message.messageType === "system"
-            || message.body.parts.some(
-              (part) => part.kind === "data" || part.kind === "signal" || part.kind === "stream_ref",
-            )
-            ? "system"
-            : "text";
+          : gameMessage
+            ? gameMessage.kind === "system_notice"
+              ? "system"
+              : "text"
+            : message.messageType === "system"
+              || message.body.parts.some(
+                (part) => part.kind === "data" || part.kind === "signal" || part.kind === "stream_ref",
+              )
+              ? "system"
+              : "text";
   const mediaUrl = media?.resource.publicUrl ?? media?.resource.url ?? media?.resource.uri;
   const textPart = message.body.parts.find((part) => part.kind === "text");
   const partText = textPart?.kind === "text" ? textPart.text : undefined;
@@ -838,6 +862,20 @@ function mapMessageEntry(message: ConversationMessageEntry): Message {
     senderName: message.body.replyTo.senderDisplayName,
     content: message.body.replyTo.contentPreview,
   } : undefined;
+  const metadata = {
+    ...(replyTo ? { replyTo: replyTo.id } : {}),
+    ...(media
+      ? {
+        fileName: media.resource.fileName ?? undefined,
+        mimeType: media.resource.mimeType ?? undefined,
+        size: media.resource.sizeBytes ?? undefined,
+        duration: media.resource.durationSeconds ?? undefined,
+        driveUri: media.drive.driveUri,
+        nodeId: media.drive.nodeId,
+      }
+      : {}),
+    ...(gameMessage ? { gameMessage } : {}),
+  };
   return {
     chatId: message.conversationId,
     // Text is carried in the first text part (the body has no text field);
@@ -848,8 +886,8 @@ function mapMessageEntry(message: ConversationMessageEntry): Message {
     senderId: message.sender.id,
     timestamp: parseTimestamp(message.occurredAt),
     type: messageType,
-    ...(replyTo ? { replyTo, metadata: { replyTo: replyTo.id } } : {}),
-    ...(media ? { metadata: { ...(replyTo ? { replyTo: replyTo.id } : {}), fileName: media.resource.fileName ?? undefined, mimeType: media.resource.mimeType ?? undefined, size: media.resource.sizeBytes ?? undefined, duration: media.resource.durationSeconds ?? undefined, driveUri: media.drive.driveUri, nodeId: media.drive.nodeId } } : {}),
+    ...(replyTo ? { replyTo } : {}),
+    ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
   };
 }
 

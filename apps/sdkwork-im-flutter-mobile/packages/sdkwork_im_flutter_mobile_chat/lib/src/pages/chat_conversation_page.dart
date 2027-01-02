@@ -13,6 +13,7 @@ import '../services/chat_media_upload_service.dart';
 import '../services/chat_message_history_utils.dart';
 import '../services/chat_message_media.dart';
 import '../services/chat_realtime_service.dart';
+import '../services/game_message_utils.dart';
 import '../services/group_service.dart';
 import '../services/offline_send_queue.dart';
 import 'group_profile_page.dart';
@@ -578,6 +579,14 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
   static ChatMediaUploadService? _mediaServiceOverride;
 
   Widget _entryBody(ConversationMessageEntry entry, AppLocalizations l10n) {
+    final gameMessage = resolveGameMessage(entry);
+    if (gameMessage != null) {
+      final label = _entryText(entry);
+      return _GameMessageBody(
+        descriptor: gameMessage,
+        label: label.isEmpty ? gameMessage.fallbackLabel : label,
+      );
+    }
     final media = resolveChatMessageMedia(entry);
     if (media == null) {
       return Text(_entryText(entry));
@@ -706,10 +715,10 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (widget.gameChatRail case final gameChatRail?)
+                  if (widget.gameChatRail != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: gameChatRail,
+                      child: widget.gameChatRail ?? const SizedBox.shrink(),
                     ),
                   if (_peerTyping)
                     Padding(
@@ -756,6 +765,44 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GameMessageBody extends StatelessWidget {
+  const _GameMessageBody({
+    required this.descriptor,
+    required this.label,
+  });
+
+  final GameMessageDescriptor descriptor;
+  final String label;
+
+  IconData get _icon {
+    switch (descriptor.kind) {
+      case GameMessageKind.quickChat:
+        return Icons.chat_bubble_outline;
+      case GameMessageKind.emote:
+        return Icons.insert_emoticon_outlined;
+      case GameMessageKind.systemNotice:
+        return Icons.campaign_outlined;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+    return Semantics(
+      label: label,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(child: Icon(_icon, size: 16)),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, style: textStyle)),
         ],
       ),
     );

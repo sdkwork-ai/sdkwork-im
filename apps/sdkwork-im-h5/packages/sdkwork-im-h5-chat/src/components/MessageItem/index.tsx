@@ -13,6 +13,7 @@ import { LinkMessage } from "./LinkMessage";
 import { MiniappMessage } from "./MiniappMessage";
 import { FileMessage } from "./FileMessage";
 import { MusicMessage } from "./MusicMessage";
+import { GameMessage, readGameMessageDescriptor } from "./GameMessage";
 
 export interface MessageItemProps {
   msg: Message;
@@ -57,19 +58,25 @@ export const MessageItem = React.memo(function MessageItem({
   onRetry,
 }: MessageItemProps) {
   const { t } = useTranslation();
+  const gameMessage = readGameMessageDescriptor(msg);
   // System messages (system-agent notices, call signals) render as a centered
   // hint bar without avatar/bubble chrome instead of an empty bubble.
   if (msg.type === "system") {
     return (
       <div
         id={`msg-${msg.id}`}
+        data-game-message={gameMessage?.kind}
         className={cn(
           "flex w-full justify-center py-1.5",
           isHighlighted && "bg-black/5 dark:bg-white/5 rounded-xl",
         )}
       >
         <span className="max-w-[85%] rounded-full bg-black/5 dark:bg-white/10 px-3 py-1 text-[12px] leading-relaxed text-text-sub text-center break-words">
-          {msg.content || t("chat.detail.system_message", "System message")}
+          {gameMessage ? (
+            <GameMessage msg={msg} descriptor={gameMessage} />
+          ) : (
+            msg.content || t("chat.detail.system_message", "System message")
+          )}
         </span>
       </div>
     );
@@ -160,7 +167,11 @@ return (
                 : `[${replyToMsg.type === "image" ? t('chat.detail.type_image') : replyToMsg.type === "voice" ? t('chat.detail.type_voice') : replyToMsg.type === "video" ? t('chat.detail.type_video') : replyToMsg.type === "file" ? t('chat.detail.type_file') : t('chat.detail.type_media')}]`}
             </div>
           )}
-          {msg.type === "text" && <TextMessage msg={msg} />}
+          {msg.type === "text" && (gameMessage ? (
+            <GameMessage msg={msg} descriptor={gameMessage} />
+          ) : (
+            <TextMessage msg={msg} />
+          ))}
           {msg.type === "image" && (
             <ImageMessage
               msg={msg}

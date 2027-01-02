@@ -74,6 +74,30 @@ const h5ChatDetail = read(
 const flutterConversationPage = read(
   'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_chat/lib/src/pages/chat_conversation_page.dart',
 );
+const pcGameMessage = read(
+  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/services/GameMessage.ts',
+);
+const pcMessageItems = read(
+  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/components/MessageItems.tsx',
+);
+const pcMessageList = read(
+  'apps/sdkwork-im-pc/packages/sdkwork-im-pc-chat/src/components/MessageList.tsx',
+);
+const h5GameMessage = read(
+  'apps/sdkwork-im-h5/packages/sdkwork-im-h5-chat/src/services/GameMessage.ts',
+);
+const h5GameMessageItem = read(
+  'apps/sdkwork-im-h5/packages/sdkwork-im-h5-chat/src/components/MessageItem/GameMessage.tsx',
+);
+const h5ChatService = read(
+  'apps/sdkwork-im-h5/packages/sdkwork-im-h5-chat/src/services/ChatService.ts',
+);
+const h5MessageItem = read(
+  'apps/sdkwork-im-h5/packages/sdkwork-im-h5-chat/src/components/MessageItem/index.tsx',
+);
+const flutterGameMessage = read(
+  'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_chat/lib/src/services/game_message_utils.dart',
+);
 
 assert.match(roomDomain, /SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA/);
 assert.match(roomDomain, /SDKWORK_IM_GAME_EMOTE_SCHEMA/);
@@ -174,7 +198,23 @@ assert.match(h5ChatInputArea, /\{gameChatRail \?/);
 assert.match(h5ChatDetail, /gameChatRail\?: ReactNode/);
 assert.match(h5ChatDetail, /gameChatRail=\{gameChatRail\}/);
 assert.match(flutterConversationPage, /final Widget\? gameChatRail;/);
-assert.match(flutterConversationPage, /widget\.gameChatRail case final gameChatRail\?/);
+assert.match(flutterConversationPage, /widget\.gameChatRail \?\? const SizedBox\.shrink\(\)/);
+assert.match(pcGameMessage, /parseGameMessageParts/);
+assert.match(pcGameMessage, /SDKWORK_IM_GAME_QUICK_CHAT_SCHEMA/);
+assert.match(pcMessageItems, /export const GameMessageItem/);
+assert.match(pcMessageItems, /data-game-message=\{descriptor\.kind\}/);
+assert.match(pcMessageList, /parseGameMessageParts\(msg\.parts\)/);
+assert.match(pcMessageList, /SystemMessageItem/);
+assert.match(h5GameMessage, /parseGameMessageParts/);
+assert.match(h5GameMessageItem, /readGameMessageDescriptor/);
+assert.match(h5GameMessageItem, /data-game-message=\{descriptor\.kind\}/);
+assert.match(h5ChatService, /parseGameMessageParts/);
+assert.match(h5ChatService, /metadata = \{[\s\S]*gameMessage/);
+assert.match(h5MessageItem, /<GameMessage msg=\{msg\} descriptor=\{gameMessage\} \/>/);
+assert.match(flutterGameMessage, /resolveGameMessage/);
+assert.match(flutterGameMessage, /gameQuickChatSchema/);
+assert.match(flutterConversationPage, /_GameMessageBody/);
+assert.match(flutterConversationPage, /resolveGameMessage\(entry\)/);
 
 assert.match(dataTransferRuntime, /subscribers:\s*HashMap<LinkKey, Weak<LinkQueueShared>>/);
 assert.match(dataTransferRuntime, /state\.subscribers\.iter\(\)/);

@@ -13,7 +13,8 @@ import { Copy, Reply, Forward, CheckSquare, Trash2, X, Check, Play, FileText, La
 import { toast } from './Toast';
 import { ForwardModal } from './ForwardModal';
 import { ConfirmModal } from './ConfirmModal';
-import { TextMessageItem, ImageMessageItem, VideoMessageItem, VoiceMessageItem, VideoCallMessageItem, LinkMessageItem, AppletMessageItem, CardMessageItem, FileMessageItem, MusicMessageItem } from './MessageItems';
+import { TextMessageItem, ImageMessageItem, VideoMessageItem, VoiceMessageItem, VideoCallMessageItem, LinkMessageItem, AppletMessageItem, CardMessageItem, FileMessageItem, MusicMessageItem, GameMessageItem, SystemMessageItem } from './MessageItems';
+import { parseGameMessageParts } from '../services/GameMessage';
 
 interface MessageListProps {
   chatId: string;
@@ -742,6 +743,7 @@ export const MessageList: React.FC<MessageListProps> = ({
           );
           const showTime = index === 0 || msg.timestamp - filteredMessages[index - 1].timestamp > 1000 * 60 * 5;
           const displayMessage = formatVideoCallMessage(msg, resolveDisplayName, t);
+          const gameMessage = parseGameMessageParts(msg.parts);
           const isHighlighted = highlightedMessageId === msg.id;
 
           return (
@@ -823,7 +825,9 @@ export const MessageList: React.FC<MessageListProps> = ({
                         </span>
                       ) : (
                         <>
-                          {msg.type === 'text' && <TextMessageItem msg={msg} isMe={isMe} />}
+                          {gameMessage && <GameMessageItem msg={msg} isMe={isMe} descriptor={gameMessage} />}
+                          {!gameMessage && msg.type === 'system' && <SystemMessageItem msg={msg} isMe={isMe} />}
+                          {!gameMessage && msg.type === 'text' && <TextMessageItem msg={msg} isMe={isMe} />}
                           {msg.type === 'image' && <ImageMessageItem msg={msg} isMe={isMe} onMediaClick={handleMediaClick} />}
                           {msg.type === 'video' && <VideoMessageItem msg={msg} isMe={isMe} onMediaClick={handleMediaClick} />}
                           {msg.type === 'voice' && <VoiceMessageItem msg={msg} isMe={isMe} />}
