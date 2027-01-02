@@ -65,6 +65,10 @@ describe('data transfer SDK module', () => {
     await module.publishBytes('dch_1', 'hello', { ttlMs: 1500, clientMessageId: 'c1' });
     assert.equal(calls.at(-1)[2].payload, encodeDataPayload('hello'));
     assert.equal(calls.at(-1)[2].ttlMs, '1500');
+    await module.publishJson('dch_1', { x: 10, y: 20 }, { clientMessageId: 'json-1' });
+    assert.equal(calls.at(-1)[2].payload, encodeDataPayload('{"x":10,"y":20}'));
+    assert.equal(calls.at(-1)[2].contentType, 'application/json');
+    assert.equal(calls.at(-1)[2].clientMessageId, 'json-1');
     await module.ack('dch_1', 7n);
     assert.equal(calls.at(-1)[2].ackedSeq, '7');
     await module.joinBroadcastChannel('dch_1', 'user-2');
@@ -166,6 +170,9 @@ describe('data stream client', () => {
     stream.ack('dch_a', '13');
     assert.equal(sent.at(-1).kind, 'ack');
     assert.equal(sent.at(-1).payload.ackedSeq, '13');
+    stream.publishJson('dch_a', { tick: 7 }, { protocol: 'udp' });
+    assert.equal(sent.at(-1).payload.contentType, 'application/json');
+    assert.equal(sent.at(-1).payload.payload, encodeDataPayload('{"tick":7}'));
   });
 
   it('chunks large live stream publishes and rejects payloads above the maximum', () => {

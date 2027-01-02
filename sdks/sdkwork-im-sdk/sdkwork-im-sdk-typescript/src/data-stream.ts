@@ -94,6 +94,11 @@ export interface ImDataStream {
     payload: Uint8Array | string,
     options?: ImDataPublishOptions,
   ): string;
+  publishJson(
+    channelId: string,
+    value: unknown,
+    options?: ImDataPublishOptions,
+  ): string;
   pull(channelId: string, afterSeq?: string | number | bigint, limit?: number): void;
   ack(channelId: string, ackedSeq: string | number | bigint): void;
   onFrame(handler: (event: ImDataFrameEvent) => void): () => void;
@@ -306,6 +311,17 @@ class ImDataStreamImpl implements ImDataStream {
       });
     }
     return clientMessageId;
+  }
+
+  publishJson(
+    channelId: string,
+    value: unknown,
+    options: ImDataPublishOptions = {},
+  ): string {
+    return this.publish(channelId, JSON.stringify(value), {
+      ...options,
+      contentType: options.contentType ?? 'application/json',
+    });
   }
 
   pull(channelId: string, afterSeq?: string | number | bigint, limit?: number): void {

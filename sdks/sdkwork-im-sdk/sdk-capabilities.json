@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "sdkwork.sdk.capabilities",
   "templateVersion": "1",
-  "sourceFingerprint": "sha256:f80349b06a052440ca48b754252fdca10951f0cacbc72aae01734b2683db22e8",
+  "sourceFingerprint": "sha256:1e56015fa01bf4830debfb9ed5a99885271dae028ddce9e5d811f43e42db969a",
   "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
   "sdkFamily": "sdkwork-im-sdk",
   "sdkName": "sdkwork-im-sdk",
@@ -1293,6 +1293,138 @@
           "path": "/im/v3/api/cloud/users/{userId}/tokens",
           "auth": "api-key-or-dual-token",
           "summary": "Issue an application user login token"
+        }
+      ]
+    },
+    {
+      "name": "data.channels",
+      "tag": "data",
+      "operations": [
+        {
+          "operationId": "data.channels.list",
+          "callPath": "data.channels.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/data/channels",
+          "auth": "api-key-or-dual-token",
+          "summary": "List data channels visible to the caller with cursor pagination"
+        },
+        {
+          "operationId": "data.channels.create",
+          "callPath": "data.channels.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/data/channels",
+          "auth": "api-key-or-dual-token",
+          "summary": "Create a direct, group, or broadcast data channel"
+        },
+        {
+          "operationId": "data.channels.retrieve",
+          "callPath": "data.channels.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/data/channels/{channelId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve one data channel visible to the caller"
+        },
+        {
+          "operationId": "data.channels.update",
+          "callPath": "data.channels.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/im/v3/api/data/channels/{channelId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Update data channel policy for the channel owner"
+        },
+        {
+          "operationId": "data.channels.delete",
+          "callPath": "data.channels.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/data/channels/{channelId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Delete a data channel owned by the caller"
+        },
+        {
+          "operationId": "data.channels.ack",
+          "callPath": "data.channels.ack",
+          "action": "ack",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/data/channels/{channelId}/ack",
+          "auth": "api-key-or-dual-token",
+          "summary": "Acknowledge delivered data channel messages through a sequence"
+        }
+      ]
+    },
+    {
+      "name": "data.channels.members",
+      "tag": "data",
+      "operations": [
+        {
+          "operationId": "data.channels.members.list",
+          "callPath": "data.channels.members.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/data/channels/{channelId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "List members of a data channel"
+        },
+        {
+          "operationId": "data.channels.members.create",
+          "callPath": "data.channels.members.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/data/channels/{channelId}/members",
+          "auth": "api-key-or-dual-token",
+          "summary": "Add or join a data channel member"
+        },
+        {
+          "operationId": "data.channels.members.delete",
+          "callPath": "data.channels.members.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/im/v3/api/data/channels/{channelId}/members/{principalId}",
+          "auth": "api-key-or-dual-token",
+          "summary": "Remove a member from a data channel or leave it"
+        }
+      ]
+    },
+    {
+      "name": "data.channels.messages",
+      "tag": "data",
+      "operations": [
+        {
+          "operationId": "data.channels.messages.list",
+          "callPath": "data.channels.messages.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/data/channels/{channelId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "Pull retained data channel messages after a cursor"
+        },
+        {
+          "operationId": "data.channels.messages.create",
+          "callPath": "data.channels.messages.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/im/v3/api/data/channels/{channelId}/messages",
+          "auth": "api-key-or-dual-token",
+          "summary": "Publish a data message to a channel"
+        }
+      ]
+    },
+    {
+      "name": "data.stats",
+      "tag": "data",
+      "operations": [
+        {
+          "operationId": "data.stats.retrieve",
+          "callPath": "data.stats.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/im/v3/api/data/stats",
+          "auth": "api-key-or-dual-token",
+          "summary": "Retrieve data transfer runtime statistics"
         }
       ]
     },

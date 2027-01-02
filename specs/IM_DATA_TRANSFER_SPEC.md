@@ -154,10 +154,10 @@ Business schemas:
 - Nine generated transport SDKs expose the 12 HTTP operations via a `data` API
   family.
 - The TypeScript composed SDK exposes `client.data` for channel/member/message
-  management and `client.connect().data` for live CCP data commands, including
-  binary payload encoding, UDP token propagation, fragment reassembly, and event
-  subscriptions (`onFrame`, `onPublished`, `onWindow`, `onAcked`, `onSubscribed`,
-  `onError`).
+  management (including `publishBytes` and `publishJson`) and `client.connect().data`
+  for live CCP data commands (including `publishJson`), binary payload encoding, UDP
+  token propagation, fragment reassembly, and event subscriptions (`onFrame`,
+  `onPublished`, `onWindow`, `onAcked`, `onSubscribed`, `onError`).
 - Live stream `publish()` accepts up to 8 MiB raw payloads. Payloads above 32 KiB
   are automatically split into 32 KiB `data.publish.chunk` frames so they fit UDP
   datagrams and WebSocket/TCP/QUIC frame budgets; payloads above 8 MiB must use the

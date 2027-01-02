@@ -112,7 +112,7 @@ The release catalog remains the machine-readable source of truth:
 `sdk-release-catalog.json`.
 
 <!-- sdkwork:sdk-docs:start -->
-<!-- sdkwork-docs:hash=f80349b06a052440ca48b754252fdca10951f0cacbc72aae01734b2683db22e8 template=1 -->
+<!-- sdkwork-docs:hash=1e56015fa01bf4830debfb9ed5a99885271dae028ddce9e5d811f43e42db969a template=1 -->
 ## SDK Capability Reference (Generated)
 
 > Generated from `sdk-manifest.json`, `specs/component.spec.json`, and the family OpenAPI contract by `sdkwork-specs/tools/sync-sdk-docs.mjs`. Do not edit this block by hand; run the sync command after regenerating the SDK.
@@ -304,6 +304,18 @@ The release catalog remains the machine-readable source of truth:
 | `cloud.cloudClient.meDevices` | `delete` | `DELETE /im/v3/api/cloud/client/me/devices/{deviceId}` | api-key-or-dual-token | `cloud.cloudClient.meDevices.delete` | Revoke a user device and its sessions |
 | `cloud.cloudClient.sessions` | `revoke` | `POST /im/v3/api/cloud/client/sessions/{sessionId}/revoke` | api-key-or-dual-token | `cloud.cloudClient.sessions.revoke` | Revoke a user session |
 | `cloud.cloudClient` | `logout` | `POST /im/v3/api/cloud/client/logout` | api-key-or-dual-token | `cloud.cloudClient.logout` | Revoke the current user session |
+| `data.channels` | `list` | `GET /im/v3/api/data/channels` | api-key-or-dual-token | `data.channels.list` | List data channels visible to the caller with cursor pagination |
+| `data.channels` | `create` | `POST /im/v3/api/data/channels` | api-key-or-dual-token | `data.channels.create` | Create a direct, group, or broadcast data channel |
+| `data.channels` | `retrieve` | `GET /im/v3/api/data/channels/{channelId}` | api-key-or-dual-token | `data.channels.retrieve` | Retrieve one data channel visible to the caller |
+| `data.channels` | `update` | `PATCH /im/v3/api/data/channels/{channelId}` | api-key-or-dual-token | `data.channels.update` | Update data channel policy for the channel owner |
+| `data.channels` | `delete` | `DELETE /im/v3/api/data/channels/{channelId}` | api-key-or-dual-token | `data.channels.delete` | Delete a data channel owned by the caller |
+| `data.channels.members` | `list` | `GET /im/v3/api/data/channels/{channelId}/members` | api-key-or-dual-token | `data.channels.members.list` | List members of a data channel |
+| `data.channels.members` | `create` | `POST /im/v3/api/data/channels/{channelId}/members` | api-key-or-dual-token | `data.channels.members.create` | Add or join a data channel member |
+| `data.channels.members` | `delete` | `DELETE /im/v3/api/data/channels/{channelId}/members/{principalId}` | api-key-or-dual-token | `data.channels.members.delete` | Remove a member from a data channel or leave it |
+| `data.channels.messages` | `list` | `GET /im/v3/api/data/channels/{channelId}/messages` | api-key-or-dual-token | `data.channels.messages.list` | Pull retained data channel messages after a cursor |
+| `data.channels.messages` | `create` | `POST /im/v3/api/data/channels/{channelId}/messages` | api-key-or-dual-token | `data.channels.messages.create` | Publish a data message to a channel |
+| `data.channels` | `ack` | `POST /im/v3/api/data/channels/{channelId}/ack` | api-key-or-dual-token | `data.channels.ack` | Acknowledge delivered data channel messages through a sequence |
+| `data.stats` | `retrieve` | `GET /im/v3/api/data/stats` | api-key-or-dual-token | `data.stats.retrieve` | Retrieve data transfer runtime statistics |
 
 ### Language Packages
 

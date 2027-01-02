@@ -4,6 +4,11 @@ This guide explains how to use the Sdkwork IM tiered data transfer capability fo
 low-latency game state synchronization, reliable application data, and bulk payload
 delivery.
 
+For third-party application onboarding across all nine SDK languages, published
+package names, language-specific quickstarts, scenario recipes, and error/retry
+guidance, see the
+[IM Data Transfer SDK Integration Guide](integrator/im-data-transfer-sdk-integration.md).
+
 ## Delivery Tiers
 
 | Tier | Use when | Protocol hint | Delivery behavior |
@@ -84,8 +89,12 @@ const channel = await sdk.data.createGroupChannel('match-room-1', {
 });
 await sdk.data.addMember(channel.channelId, { principalId: 'player-2', role: 'member' });
 
-// Publish bytes over HTTP
+// Publish bytes or JSON over HTTP
 const result = await sdk.data.publishBytes(channel.channelId, new Uint8Array([1, 2, 3]), {
+  deliveryClass: 'standard',
+  protocol: 'tcp',
+});
+await sdk.data.publishJson(channel.channelId, { x: 10, y: 20 }, {
   deliveryClass: 'standard',
   protocol: 'tcp',
 });
@@ -102,6 +111,11 @@ live.data.subscribe([channel.channelId]);
 const clientMessageId = live.data.publish(
   channel.channelId,
   new Uint8Array([10, 20, 30]),
+  { deliveryClass: 'realtime', protocol: 'udp', ttlMs: 5000 },
+);
+live.data.publishJson(
+  channel.channelId,
+  { x: 10, y: 20, tick: 42 },
   { deliveryClass: 'realtime', protocol: 'udp', ttlMs: 5000 },
 );
 live.data.pull(channel.channelId, '0', 100);

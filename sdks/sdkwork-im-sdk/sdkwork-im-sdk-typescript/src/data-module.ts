@@ -248,6 +248,17 @@ export class ImDataModule {
     return this.api.channels.messages.create(channelId, body);
   }
 
+  publishJson(
+    channelId: string,
+    value: unknown,
+    options: ImPublishBytesOptions = {},
+  ): Promise<DataPublishResultView> {
+    return this.publishBytes(channelId, JSON.stringify(value), {
+      ...options,
+      contentType: options.contentType ?? 'application/json',
+    });
+  }
+
   listMessages(
     channelId: string,
     params?: { pageSize?: number; cursor?: string },

@@ -58,4 +58,8 @@ entries:
     type: guide
     title: IM Cloud Developer Quickstart
     status: active
+  - path: docs/guides/integrator/im-data-transfer-sdk-integration.md
+    type: guide
+    title: IM Data Transfer SDK Integration Guide
+    status: active
 domains: []

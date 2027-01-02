@@ -30,7 +30,7 @@ Most IM backends were designed for person-to-person chat and later patched for b
 | **Messages** | `sdkwork-comms-conversation-service` | `/im/v3/api/chat/messages/*` | Send, edit, recall, ordered history, reactions, pins, and system-channel publish |
 | **Realtime** | `session-gateway` | `/im/v3/api/realtime/*`, `/im/v3/api/realtime/ws` | Presence, subscribe/sync, WebSocket delivery, ACK, compensation, disconnect recovery |
 | **Streams** | `streaming-service` | `/im/v3/api/streams/*` | Full lifecycle: open, frame append, list, checkpoint, complete, abort |
-| **Data transfer** | `session-gateway` | `/im/v3/api/data/*`, CCP frames | Tiered realtime/standard/bulk channels, direct/group/broadcast, UDP/TCP/QUIC/WebSocket transports, ACK/pull retention, fragment reassembly, rate limiting, and generated SDK access (`sdk.data`, `live.data`) |
+| **Data transfer** | `session-gateway` | `/im/v3/api/data/*`, CCP frames | Tiered realtime/standard/bulk channels, direct/group/broadcast, UDP/TCP/QUIC/WebSocket transports, ACK/pull retention, fragment reassembly, rate limiting, and generated SDK access (`sdk.data`, `live.data`). [SDK integration guide](./docs/guides/integrator/im-data-transfer-sdk-integration.md) |
 | **Call signaling** | `im-calls-service` | `/im/v3/api/calls/sessions/*` | IM-owned signaling lifecycle (`create`/`retrieve`/`invite`/`accept`/`reject`/`end`/`signals`/`credentials`), RTC media handoff (media via `../sdkwork-rtc`) |
 | **Media** | `media-service` | `/im/v3/api/media/*` | Upload lifecycle, lookup, signed download, attachment binding (file truth in `sdkwork-drive`) |
 | **Social** | `social-service` | `/im/v3/api/social/*` | Friend requests, friendships, user blocks, external collaboration |
