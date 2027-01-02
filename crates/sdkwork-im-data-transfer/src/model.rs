@@ -436,6 +436,13 @@ pub struct ListChannelsOutcome {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListMembersOutcome {
+    pub items: Vec<ChannelMemberView>,
+    pub next_cursor: Option<String>,
+    pub has_more: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChannelMemberView {
     pub channel_id: String,
     pub principal_id: String,

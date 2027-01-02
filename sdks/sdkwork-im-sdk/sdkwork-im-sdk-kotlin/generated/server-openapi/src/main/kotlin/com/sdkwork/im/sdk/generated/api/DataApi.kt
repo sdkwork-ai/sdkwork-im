@@ -42,8 +42,12 @@ class DataApi(private val client: HttpClient) {
     }
 
     /** List members of a data channel */
-    suspend fun channelsMembersList(channelId: String): DataChannelsMembersListResponse? {
-        val raw = client.get(ApiPaths.imPath("/data/channels/${serializePathParameter(channelId, PathParameterSpec("channelId", "simple", false))}/members"))
+    suspend fun channelsMembersList(channelId: String, pageSize: Int? = null, cursor: String? = null): DataChannelsMembersListResponse? {
+        val query = buildQueryString(listOf(
+            QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            QueryParameterSpec("cursor", cursor, "form", true, false, null)
+        ))
+        val raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/data/channels/${serializePathParameter(channelId, PathParameterSpec("channelId", "simple", false))}/members"), query))
         return client.convertValue(raw, object : TypeReference<DataChannelsMembersListResponse>() {})
     }
 

@@ -44,7 +44,10 @@ interface DataChannelsApiPort {
   delete(channelId: string): Promise<void>;
   ack(channelId: string, body: AckDataMessagesRequest): Promise<DataAckView>;
   members: {
-    list(channelId: string): Promise<DataMemberListData>;
+    list(
+      channelId: string,
+      params?: { pageSize?: number; cursor?: string },
+    ): Promise<DataMemberListData>;
     create(channelId: string, body: AddDataMemberRequest): Promise<DataMemberView>;
     delete(channelId: string, principalId: string): Promise<void>;
   };
@@ -197,8 +200,11 @@ export class ImDataModule {
     return this.api.channels.delete(channelId);
   }
 
-  listMembers(channelId: string): Promise<DataMemberListData> {
-    return this.api.channels.members.list(channelId);
+  listMembers(
+    channelId: string,
+    params?: { pageSize?: number; cursor?: string },
+  ): Promise<DataMemberListData> {
+    return this.api.channels.members.list(channelId, params);
   }
 
   addMember(channelId: string, body: AddDataMemberRequest): Promise<DataMemberView> {

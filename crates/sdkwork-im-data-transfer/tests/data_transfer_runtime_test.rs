@@ -65,9 +65,10 @@ fn direct_channel_is_created_once_and_scoped_to_both_members() {
     assert_eq!(first.channel.channel_id, second.channel.channel_id);
 
     let members = runtime
-        .list_members(&alice, first.channel.channel_id.as_str())
+        .list_members(&alice, first.channel.channel_id.as_str(), None, None)
         .expect("members");
-    assert_eq!(members.len(), 2);
+    assert_eq!(members.items.len(), 2);
+    assert!(!members.has_more);
     let bob_view = runtime
         .get_channel(&bob, first.channel.channel_id.as_str())
         .expect("peer can read direct channel");
@@ -1114,9 +1115,10 @@ fn role_management_prevents_privilege_escalation() {
         .remove_member(&owner, channel_id.as_str(), "publisher")
         .expect("owner removes publisher");
     let members = runtime
-        .list_members(&owner, channel_id.as_str())
+        .list_members(&owner, channel_id.as_str(), None, None)
         .expect("members");
     let owner_view = members
+        .items
         .iter()
         .find(|member| member.principal_id == "owner")
         .expect("owner present");
@@ -1206,5 +1208,77 @@ fn pull_page_size_defaults_and_bounds_are_contracted() {
         .is_err());
     assert!(runtime
         .pull_messages(&owner, channel_id.as_str(), None, Some(0))
+        .is_err());
+}
+
+#[test]
+fn member_list_paginates_by_role_then_principal_with_opaque_cursor() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner");
+    let channel_id = group_channel(&runtime, &owner);
+    runtime
+        .add_member(&owner, channel_id.as_str(), "pub", "user", Some(DataMemberRole::Publisher))
+        .expect("publisher");
+    for principal in ["m_b", "m_a", "m_c", "sub"] {
+        runtime
+            .add_member(&owner, channel_id.as_str(), principal, "user", None)
+            .expect("member");
+    }
+    runtime
+        .add_member(&owner, channel_id.as_str(), "sub", "user", Some(DataMemberRole::Subscriber))
+        .expect("subscriber");
+
+    let first = runtime
+        .list_members(&owner, channel_id.as_str(), None, Some(2))
+        .expect("first page");
+    assert_eq!(
+        first
+            .items
+            .iter()
+            .map(|member| member.principal_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["owner", "pub"]
+    );
+    assert!(first.has_more);
+    let first_cursor = first.next_cursor.expect("cursor");
+    let second = runtime
+        .list_members(&owner, channel_id.as_str(), Some(&first_cursor), Some(2))
+        .expect("second page");
+    assert_eq!(
+        second
+            .items
+            .iter()
+            .map(|member| member.principal_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["m_a", "m_b"]
+    );
+    assert!(second.has_more);
+    let third = runtime
+        .list_members(
+            &owner,
+            channel_id.as_str(),
+            second.next_cursor.as_deref(),
+            Some(2),
+        )
+        .expect("third page");
+    assert_eq!(
+        third
+            .items
+            .iter()
+            .map(|member| member.principal_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["m_c", "sub"]
+    );
+    assert!(!third.has_more);
+    assert!(third.next_cursor.is_none());
+
+    assert!(runtime
+        .list_members(&owner, channel_id.as_str(), Some("bad"), Some(2))
+        .is_err());
+    assert!(runtime
+        .list_members(&owner, channel_id.as_str(), None, Some(0))
+        .is_err());
+    assert!(runtime
+        .list_members(&owner, channel_id.as_str(), None, Some(201))
         .is_err());
 }

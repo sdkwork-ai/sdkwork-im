@@ -72,8 +72,12 @@ func (a *DataApi) ChannelsDelete(channelId string) (struct{}, error) {
 }
 
 // List members of a data channel
-func (a *DataApi) ChannelsMembersList(channelId string) (sdktypes.DataChannelsMembersListResponse, error) {
-    raw, err := a.client.Get(ImApiPath(fmt.Sprintf("/data/channels/%s/members", SerializePathParameter(channelId, PathParameterSpec{Name: "channelId", Style: "simple", Explode: false}))), nil, nil)
+func (a *DataApi) ChannelsMembersList(channelId string, pageSize *int, cursor *string) (sdktypes.DataChannelsMembersListResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Get(AppendQueryString(ImApiPath(fmt.Sprintf("/data/channels/%s/members", SerializePathParameter(channelId, PathParameterSpec{Name: "channelId", Style: "simple", Explode: false}))), query), nil, nil)
     if err != nil {
         var zero sdktypes.DataChannelsMembersListResponse
         return zero, err

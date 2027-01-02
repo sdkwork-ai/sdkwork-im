@@ -237,9 +237,13 @@ class DataChannelsMembersApi:
         self._client = client
 
 
-    def list(self, channel_id: str) -> DataChannelsMembersListResponse:
+    def list(self, channel_id: str, page_size: Optional[int] = None, cursor: Optional[str] = None) -> DataChannelsMembersListResponse:
         """List members of a data channel"""
-        return self._client.get(f"/im/v3/api/data/channels/{serialize_path_parameter(channel_id, {'name': 'channelId', 'style': 'simple', 'explode': False})}/members")
+        query = build_query_string([
+            {'name': 'page_size', 'value': page_size, 'style': 'form', 'explode': True, 'allow_reserved': False},
+            {'name': 'cursor', 'value': cursor, 'style': 'form', 'explode': True, 'allow_reserved': False},
+        ])
+        return self._client.get(_append_query_string(f"/im/v3/api/data/channels/{serialize_path_parameter(channel_id, {'name': 'channelId', 'style': 'simple', 'explode': False})}/members", query))
 
     def create(self, channel_id: str, body: AddDataMemberRequest) -> DataChannelsMembersCreateResponse201:
         """Add or join a data channel member"""

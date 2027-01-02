@@ -11053,6 +11053,9 @@ paths:
         - data
       operationId: data.channels.members.list
       summary: List members of a data channel
+      parameters:
+        - $ref: '#/components/parameters/PageSizeQuery'
+        - $ref: '#/components/parameters/CursorQuery'
       responses:
         '200':
           description: OK

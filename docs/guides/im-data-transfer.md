@@ -25,6 +25,9 @@ bulk lanes.
   the owner can grant `publisher`, and publishers manage only `member`/`subscriber`.
 - `broadcast`: subscribers self-join; only owner/publisher roles can publish.
 
+Member listing is cursor paginated (`page_size` default 20, maximum 200) and ordered
+by role rank (owner, publisher, member, subscriber) then principal id.
+
 ## HTTP Quick Start
 
 ```bash

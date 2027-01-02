@@ -63,9 +63,14 @@ namespace Sdkwork.Im.Sdk.Generated.Api
         /// <summary>
         /// List members of a data channel
         /// </summary>
-        public async Task<Sdkwork.Im.Sdk.Generated.Models.DataChannelsMembersListResponse?> ChannelsMembersListAsync(string channelId)
+        public async Task<Sdkwork.Im.Sdk.Generated.Models.DataChannelsMembersListResponse?> ChannelsMembersListAsync(string channelId, int? pageSize = null, string? cursor = null)
         {
-            return await _client.GetAsync<Sdkwork.Im.Sdk.Generated.Models.DataChannelsMembersListResponse>(ApiPaths.ImPath($"/data/channels/{SerializePathParameter(channelId, new PathParameterSpec("channelId", "simple", false))}/members"));
+            var queryString = BuildQueryString(new[]
+            {
+                new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+                new QueryParameterSpec("cursor", cursor, "form", true, false, null),
+            });
+            return await _client.GetAsync<Sdkwork.Im.Sdk.Generated.Models.DataChannelsMembersListResponse>(ApiPaths.AppendQueryString(ApiPaths.ImPath($"/data/channels/{SerializePathParameter(channelId, new PathParameterSpec("channelId", "simple", false))}/members"), queryString));
         }
 
         /// <summary>

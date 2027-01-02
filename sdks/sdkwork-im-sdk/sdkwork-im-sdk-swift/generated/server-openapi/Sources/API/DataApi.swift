@@ -37,8 +37,12 @@ public class DataApi {
     }
 
     /// List members of a data channel
-    public func channelsMembersList(channelId: String) async throws -> DataChannelsMembersListResponse? {
-        return try await client.get(ApiPaths.imPath("/data/channels/\(serializePathParameter(channelId, PathParameterSpec(name: "channelId", style: "simple", explode: false)))/members"), responseType: DataChannelsMembersListResponse.self)
+    public func channelsMembersList(channelId: String, pageSize: Int? = nil, cursor: String? = nil) async throws -> DataChannelsMembersListResponse? {
+        let query = buildQueryString([
+            QueryParameterSpec(name: "page_size", value: pageSize, style: "form", explode: true, allowReserved: false, contentType: nil),
+            QueryParameterSpec(name: "cursor", value: cursor, style: "form", explode: true, allowReserved: false, contentType: nil)
+        ])
+        return try await client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/data/channels/\(serializePathParameter(channelId, PathParameterSpec(name: "channelId", style: "simple", explode: false)))/members"), query), responseType: DataChannelsMembersListResponse.self)
     }
 
     /// Add or join a data channel member

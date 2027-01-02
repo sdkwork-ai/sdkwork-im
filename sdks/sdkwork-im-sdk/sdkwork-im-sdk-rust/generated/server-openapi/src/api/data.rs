@@ -50,8 +50,12 @@ impl DataApi {
     }
 
     /// List members of a data channel
-    pub async fn channels_members_list(&self, channel_id: &str) -> Result<DataMemberListData, SdkworkError> {
-        let path = im_path(&format!("/data/channels/{}/members", serialize_path_parameter(channel_id, PathParameterSpec::new("channelId", "simple", false))));
+    pub async fn channels_members_list(&self, channel_id: &str, page_size: Option<i64>, cursor: Option<&str>) -> Result<DataMemberListData, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+        ]);
+        let path = append_query_string(im_path(&format!("/data/channels/{}/members", serialize_path_parameter(channel_id, PathParameterSpec::new("channelId", "simple", false)))), &query);
         self.client.get(&path, None, None).await
     }
 

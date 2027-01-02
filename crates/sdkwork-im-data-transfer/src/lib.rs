@@ -22,7 +22,7 @@ pub use model::{
     ChannelMemberView, ChannelSubscriptionView, CreateChannelOutcome, CreateChannelRequest,
     DataCaller, DataChannel, DataChannelMode, DataDelivery, DataDeliveryTier, DataMember,
     DataMemberRole, DataMessage, DataTransferStats, DataTransportProtocol, ListChannelsOutcome,
-    PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
+    ListMembersOutcome, PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
 };
 pub use runtime::{
     DataLinkReceiver, DataLinkRegistration, DataLinkTryRecvError, DataTransferRuntime, LinkKey,

@@ -48,8 +48,12 @@ public class DataApi {
     }
 
     /** List members of a data channel */
-    public DataChannelsMembersListResponse channelsMembersList(String channelId) throws Exception {
-        Object raw = client.get(ApiPaths.imPath("/data/channels/" + serializePathParameter(channelId, new PathParameterSpec("channelId", "simple", false)) + "/members"));
+    public DataChannelsMembersListResponse channelsMembersList(String channelId, Integer pageSize, String cursor) throws Exception {
+        String query = buildQueryString(List.of(
+            new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            new QueryParameterSpec("cursor", cursor, "form", true, false, null)
+        ));
+        Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.imPath("/data/channels/" + serializePathParameter(channelId, new PathParameterSpec("channelId", "simple", false)) + "/members"), query));
         return client.convertValue(raw, new TypeReference<DataChannelsMembersListResponse>() {});
     }
 

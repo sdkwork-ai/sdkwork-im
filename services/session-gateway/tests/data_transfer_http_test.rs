@@ -254,6 +254,41 @@ async fn data_channel_http_direct_group_and_broadcast_lifecycle() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(members["data"]["items"].as_array().expect("members").len(), 2);
 
+    let (status, first_members_page) = send(
+        &app,
+        request(
+            "GET",
+            &format!("/im/v3/api/data/channels/{group_id}/members?page_size=1"),
+            "2",
+            "d_two",
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "member page 1: {first_members_page}");
+    assert_eq!(first_members_page["data"]["items"][0]["principalId"], "1");
+    assert_eq!(first_members_page["data"]["pageInfo"]["hasMore"], true);
+    let member_cursor = first_members_page["data"]["pageInfo"]["nextCursor"]
+        .as_str()
+        .expect("member cursor")
+        .to_owned();
+    let (status, second_members_page) = send(
+        &app,
+        request(
+            "GET",
+            &format!(
+                "/im/v3/api/data/channels/{group_id}/members?page_size=1&cursor={member_cursor}"
+            ),
+            "2",
+            "d_two",
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "member page 2: {second_members_page}");
+    assert_eq!(second_members_page["data"]["items"][0]["principalId"], "2");
+    assert_eq!(second_members_page["data"]["pageInfo"]["hasMore"], false);
+
     // Broadcast channel: subscriber self-joins, cannot publish, owner publishes.
     let (status, broadcast) = send(
         &app,

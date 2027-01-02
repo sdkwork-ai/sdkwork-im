@@ -73,7 +73,9 @@ All JSON responses use the SDKWork response envelope. All `u64`/`int64` wire fie
 (`ttlMs`, `maxPayloadBytes`, `createdAtMs`, `updatedAtMs`, `seq`, `payloadBytes`,
 `checksum`, counters) are decimal strings and generated SDKs preserve them as strings.
 Payloads are base64-encoded strings so arbitrary binary data is supported.
-List endpoints use opaque cursor pagination with `page_size`.
+List endpoints use opaque cursor pagination with `page_size` (default 20, maximum
+200). Channel members are ordered by role rank (owner, publisher, member, subscriber)
+then principal id, and the cursor is stable across pages.
 
 ## 5. CCP And UDP Wire Contract
 

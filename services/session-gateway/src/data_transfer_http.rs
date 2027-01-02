@@ -254,21 +254,28 @@ pub(crate) async fn list_data_members(
     headers: HeaderMap,
     State(state): State<AppState>,
     Path(channel_id): Path<String>,
+    Query(query): Query<DataListQuery>,
 ) -> Result<Json<SdkWorkApiResponse<serde_json::Value>>, ApiError> {
     let auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
     let caller = caller_from_auth(&auth);
-    let members = state
-        .data_transfer
-        .list_members(&caller, channel_id.as_str())?;
+    let page_size = match query.page_size {
+        Some(value) => usize::try_from(value).map_err(|_| {
+            ApiError::bad_request("page_size_invalid", "page_size must be a positive integer")
+        })?,
+        None => 20,
+    };
+    let outcome = state.data_transfer.list_members(
+        &caller,
+        channel_id.as_str(),
+        query.cursor.as_deref(),
+        Some(page_size),
+    )?;
     let data = DataMemberListData {
-        items: members
-            .into_iter()
-            .map(DataMemberView::from)
-            .collect(),
+        items: outcome.items.into_iter().map(DataMemberView::from).collect(),
         page_info: DataPageInfoView {
             mode: "cursor".into(),
-            next_cursor: None,
-            has_more: false,
+            next_cursor: outcome.next_cursor,
+            has_more: outcome.has_more,
         },
     };
     Ok(Json(SdkWorkApiResponse::success(

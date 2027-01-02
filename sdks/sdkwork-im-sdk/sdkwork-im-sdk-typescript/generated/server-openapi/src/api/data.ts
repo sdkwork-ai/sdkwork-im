@@ -46,6 +46,11 @@ export class DataChannelsMessagesApi {
   }
 }
 
+export interface DataChannelsMembersListParams {
+  pageSize?: number;
+  cursor?: string;
+}
+
 export class DataChannelsMembersApi {
   private client: HttpClient;
 
@@ -55,8 +60,12 @@ export class DataChannelsMembersApi {
 
 
 /** List members of a data channel */
-  async list(channelId: string, requestOptions?: ApiRequestOptions): Promise<DataMemberListData> {
-    return this.client.request<DataMemberListData>(imApiPath(`/data/channels/${serializePathParameter(channelId, { name: 'channelId', style: 'simple', explode: false })}/members`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  async list(channelId: string, params?: DataChannelsMembersListParams, requestOptions?: ApiRequestOptions): Promise<DataMemberListData> {
+    const query = buildQueryString([
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<DataMemberListData>(appendQueryString(imApiPath(`/data/channels/${serializePathParameter(channelId, { name: 'channelId', style: 'simple', explode: false })}/members`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
   }
 
 /** Add or join a data channel member */

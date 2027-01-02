@@ -59,8 +59,12 @@ class DataApi {
   }
 
   /// List members of a data channel
-  Future<DataChannelsMembersListResponse?> channelsMembersList(String channelId) async {
-    final response = await _client.get(ApiPaths.imPath('/data/channels/${serializePathParameter(channelId, const PathParameterSpec('channelId', 'simple', false))}/members'));
+  Future<DataChannelsMembersListResponse?> channelsMembersList(String channelId, [int? pageSize, String? cursor]) async {
+    final query = buildQueryString([
+      QueryParameterSpec('page_size', pageSize, 'form', true, false, null),
+      QueryParameterSpec('cursor', cursor, 'form', true, false, null)
+    ]);
+    final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.imPath('/data/channels/${serializePathParameter(channelId, const PathParameterSpec('channelId', 'simple', false))}/members'), query));
     return (() {
       final map = sdkworkResponseAsMap(response);
       return map == null ? null : DataChannelsMembersListResponse.fromJson(map);

@@ -14,8 +14,8 @@ use crate::fragment::payload_checksum;
 use crate::model::{
     ChannelMemberView, ChannelSubscriptionView, CreateChannelOutcome, CreateChannelRequest,
     DataCaller, DataChannel, DataChannelMode, DataDelivery, DataDeliveryTier, DataMember,
-    DataMemberRole, DataMessage, DataTransferStats, ListChannelsOutcome, PublishOutcome,
-    PublishRequest, PullOutcome, UpdateChannelRequest,
+    DataMemberRole, DataMessage, DataTransferStats, ListChannelsOutcome, ListMembersOutcome,
+    PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
 };
 
 const DEFAULT_PAGE_SIZE: usize = 20;
@@ -1013,9 +1013,21 @@ impl DataTransferRuntime {
         &self,
         caller: &DataCaller,
         channel_id: &str,
-    ) -> DataTransferResult<Vec<ChannelMemberView>> {
+        cursor: Option<&str>,
+        page_size: Option<usize>,
+    ) -> DataTransferResult<ListMembersOutcome> {
         validate_caller(caller)?;
         validate_identifier("channelId", channel_id)?;
+        let page_size = page_size.unwrap_or(DEFAULT_PAGE_SIZE);
+        if page_size == 0 || page_size > MAX_PAGE_SIZE {
+            return Err(DataTransferError::InvalidRequest(format!(
+                "pageSize must be between 1 and {MAX_PAGE_SIZE}"
+            )));
+        }
+        let cursor_value = match cursor {
+            Some(value) if !value.trim().is_empty() => Some(decode_member_cursor(value)?),
+            _ => None,
+        };
         let cell = self.channel_cell(channel_id)?;
         let state = lock_channel(cell.as_ref())?;
         self.verify_scope(&state.channel, caller)?;
@@ -1036,7 +1048,32 @@ impl DataTransferRuntime {
                 .cmp(&role_rank(right.role))
                 .then_with(|| left.principal_id.cmp(&right.principal_id))
         });
-        Ok(members)
+        let filtered: Vec<ChannelMemberView> = members
+            .into_iter()
+            .filter(|member| match &cursor_value {
+                Some((cursor_rank, cursor_principal)) => {
+                    let rank = role_rank(member.role);
+                    rank > *cursor_rank
+                        || (rank == *cursor_rank
+                            && member.principal_id.as_str() > cursor_principal.as_str())
+                }
+                None => true,
+            })
+            .collect();
+        let has_more = filtered.len() > page_size;
+        let items: Vec<ChannelMemberView> = filtered.into_iter().take(page_size).collect();
+        let next_cursor = if has_more {
+            items
+                .last()
+                .map(|member| encode_member_cursor(member.role, &member.principal_id))
+        } else {
+            None
+        };
+        Ok(ListMembersOutcome {
+            items,
+            next_cursor,
+            has_more,
+        })
     }
 
     pub fn publish(
@@ -1697,6 +1734,34 @@ fn validate_metadata(metadata: &BTreeMap<String, String>) -> DataTransferResult<
         }
     }
     Ok(())
+}
+
+fn encode_member_cursor(role: DataMemberRole, principal_id: &str) -> String {
+    let raw = format!("{}:{}", role_rank(role), principal_id);
+    format!("dm1.{}", base64url_encode(raw.as_bytes()))
+}
+
+fn decode_member_cursor(cursor: &str) -> DataTransferResult<(u8, String)> {
+    let encoded = cursor.strip_prefix("dm1.").ok_or_else(|| {
+        DataTransferError::InvalidRequest("cursor is not a data member cursor".into())
+    })?;
+    let bytes = base64url_decode(encoded).ok_or_else(|| {
+        DataTransferError::InvalidRequest("cursor encoding is invalid".into())
+    })?;
+    let raw = String::from_utf8(bytes)
+        .map_err(|_| DataTransferError::InvalidRequest("cursor must be utf-8".into()))?;
+    let (rank_raw, principal_id) = raw
+        .split_once(':')
+        .ok_or_else(|| DataTransferError::InvalidRequest("cursor is malformed".into()))?;
+    let rank = rank_raw
+        .parse::<u8>()
+        .map_err(|_| DataTransferError::InvalidRequest("cursor role rank is invalid".into()))?;
+    if rank > role_rank(DataMemberRole::Subscriber) || principal_id.trim().is_empty() {
+        return Err(DataTransferError::InvalidRequest(
+            "cursor member identity is invalid".into(),
+        ));
+    }
+    Ok((rank, principal_id.to_owned()))
 }
 
 fn encode_channel_cursor(updated_at_ms: u64, channel_id: &str) -> String {
