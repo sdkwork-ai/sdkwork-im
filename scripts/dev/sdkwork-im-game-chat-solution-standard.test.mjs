@@ -182,7 +182,7 @@ assert.match(cloudServiceMessaging, /pub fn dissolve_game_room_sync/);
 assert.match(cloudServiceMessaging, /pub fn join_game_room_sync/);
 assert.match(cloudServiceMessaging, /pub fn leave_game_room_sync/);
 assert.match(cloudServiceMessaging, /GAME_ROOM_SETTINGS_KEY/);
-assert.match(cloudPaths, /\/im\/v3\/api\/cloud\/game-rooms/);
+assert.match(cloudPaths, /\/im\/v3\/api\/cloud\/game_rooms/);
 assert.match(cloudManifest, /cloudGameRooms\.list/);
 assert.match(cloudManifest, /cloudGameRooms\.create/);
 assert.match(cloudManifest, /cloudGameRooms\.retrieve/);

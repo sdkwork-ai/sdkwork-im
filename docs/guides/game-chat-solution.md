@@ -206,14 +206,14 @@ conversation pipeline without a second message authority.
 
 | Operation | Path | Auth | Behavior |
 | --- | --- | --- | --- |
-| `cloudGameRooms.list` | `GET /im/v3/api/cloud/game-rooms` | server key | Cursor page of rooms in the credential's tenant/application/environment, optional `status=active\|dissolved` |
-| `cloudGameRooms.create` | `POST /im/v3/api/cloud/game-rooms` | server key | Create room from `gameId`, `name`, `ownerUserId`, optional `memberUserIds`, `maxMembers`, `metadata`; validates users are active app users |
-| `cloudGameRooms.retrieve` | `GET /im/v3/api/cloud/game-rooms/{roomId}` | server key | Fetch one room in scope |
-| `cloudGameRooms.update` | `PATCH /im/v3/api/cloud/game-rooms/{roomId}` | server key | Update `name`, `maxMembers` (never below active member count), `metadata` |
-| `cloudGameRooms.delete` | `DELETE /im/v3/api/cloud/game-rooms/{roomId}` | server key | Dissolve room, mark members left, retain settings for audit |
-| `cloudClient.gameRooms.list` | `GET /im/v3/api/cloud/client/game-rooms` | user token | List active game rooms in the user's application scope |
-| `cloudClient.gameRooms.join` | `POST /im/v3/api/cloud/client/game-rooms/{roomId}/join` | user token | Idempotent join with atomic capacity check; full room returns `409` |
-| `cloudClient.gameRooms.leave` | `POST /im/v3/api/cloud/client/game-rooms/{roomId}/leave` | user token | Leave room (owner must dissolve instead) |
+| `cloudGameRooms.list` | `GET /im/v3/api/cloud/game_rooms` | server key | Cursor page of rooms in the credential's tenant/application/environment, optional `status=active\|dissolved` |
+| `cloudGameRooms.create` | `POST /im/v3/api/cloud/game_rooms` | server key | Create room from `gameId`, `name`, `ownerUserId`, optional `memberUserIds`, `maxMembers`, `metadata`; validates users are active app users |
+| `cloudGameRooms.retrieve` | `GET /im/v3/api/cloud/game_rooms/{roomId}` | server key | Fetch one room in scope |
+| `cloudGameRooms.update` | `PATCH /im/v3/api/cloud/game_rooms/{roomId}` | server key | Update `name`, `maxMembers` (never below active member count), `metadata` |
+| `cloudGameRooms.delete` | `DELETE /im/v3/api/cloud/game_rooms/{roomId}` | server key | Dissolve room, mark members left, retain settings for audit |
+| `cloudClient.gameRooms.list` | `GET /im/v3/api/cloud/client/game_rooms` | user token | List active game rooms in the user's application scope |
+| `cloudClient.gameRooms.join` | `POST /im/v3/api/cloud/client/game_rooms/{roomId}/join` | user token | Idempotent join with atomic capacity check; full room returns `409` |
+| `cloudClient.gameRooms.leave` | `POST /im/v3/api/cloud/client/game_rooms/{roomId}/leave` | user token | Leave room (owner must dissolve instead) |
 
 All queries bind `tenant_id`, `organization_id`, `application_id`, and
 `environment` from the verified credential; a room created in one application

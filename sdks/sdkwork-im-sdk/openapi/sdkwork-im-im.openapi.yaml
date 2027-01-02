@@ -11113,7 +11113,7 @@ paths:
       x-sdkwork-auth-mode: api-key-or-dual-token
       x-sdkwork-owner: sdkwork-im
       x-sdkwork-api-authority: sdkwork-im.im
-  /im/v3/api/cloud/game-rooms:
+  /im/v3/api/cloud/game_rooms:
     get:
       tags:
         - cloud
@@ -11290,7 +11290,7 @@ paths:
       x-sdkwork-auth-mode: api-key-or-dual-token
       x-sdkwork-owner: sdkwork-im
       x-sdkwork-api-authority: sdkwork-im.im
-  /im/v3/api/cloud/game-rooms/{roomId}:
+  /im/v3/api/cloud/game_rooms/{roomId}:
     get:
       tags:
         - cloud
@@ -11529,7 +11529,7 @@ paths:
       x-sdkwork-auth-mode: api-key-or-dual-token
       x-sdkwork-owner: sdkwork-im
       x-sdkwork-api-authority: sdkwork-im.im
-  /im/v3/api/cloud/client/game-rooms:
+  /im/v3/api/cloud/client/game_rooms:
     get:
       tags:
         - cloud
@@ -11615,7 +11615,7 @@ paths:
       x-sdkwork-auth-mode: api-key-or-dual-token
       x-sdkwork-owner: sdkwork-im
       x-sdkwork-api-authority: sdkwork-im.im
-  /im/v3/api/cloud/client/game-rooms/{roomId}/join:
+  /im/v3/api/cloud/client/game_rooms/{roomId}/join:
     post:
       tags:
         - cloud
@@ -11699,7 +11699,7 @@ paths:
       x-sdkwork-auth-mode: api-key-or-dual-token
       x-sdkwork-owner: sdkwork-im
       x-sdkwork-api-authority: sdkwork-im.im
-  /im/v3/api/cloud/client/game-rooms/{roomId}/leave:
+  /im/v3/api/cloud/client/game_rooms/{roomId}/leave:
     post:
       tags:
         - cloud
