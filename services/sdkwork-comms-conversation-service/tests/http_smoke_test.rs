@@ -3031,6 +3031,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
     assert_eq!(post_response.status(), StatusCode::CREATED);
 
     let history_response = app
+        .clone()
         .oneshot(
             Request::builder()
                 .method("GET")
