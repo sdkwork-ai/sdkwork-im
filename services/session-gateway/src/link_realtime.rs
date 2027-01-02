@@ -5,6 +5,8 @@ use im_app_context::AppContext;
 use im_domain_core::realtime::RealtimeEventWindow;
 use sdkwork_im_ccp_control::{ControlFrame, ErrorFrame, HeartbeatFrame};
 use sdkwork_im_ccp_core::{CcpEnvelope, CcpRoute, TransportBinding};
+use sdkwork_im_data_transfer::wire::CCP_DATA_ERROR_SCHEMA;
+use sdkwork_im_data_transfer::{DataLinkRegistration, DataTransferRuntime};
 use sdkwork_im_runtime_link::{
     LinkBufferedPushDrainDriver, LinkBufferedPushDrainStatus, LinkBufferedPushFetchedWindow,
     LinkBufferedPushPlan, LinkGoAwayDirective, LinkOutboundQueueState, LinkSession,
@@ -16,6 +18,10 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 use crate::ApiError;
 use crate::client_route_registration::ClientRouteRegistration;
+use crate::data_transfer_protocol::{
+    data_caller_from_auth, data_error_payload, data_frame_payload, data_frame_schema,
+    execute_stream_data_command,
+};
 use crate::link_business_contract::{
     LinkClientBusinessFrame, validate_link_client_business_envelope,
 };
@@ -88,12 +94,15 @@ pub(crate) struct RealtimeFramedSessionInput {
     pub device_id: String,
     pub resume_after_seq: Option<u64>,
     pub runtime: Arc<RealtimeDeliveryRuntime>,
+    pub data_transfer: Arc<DataTransferRuntime>,
     pub route_owner: ClientRouteRegistration,
 }
 
 #[derive(Clone, Copy)]
 struct FramedRealtimeSessionContext<'a> {
     runtime: &'a Arc<RealtimeDeliveryRuntime>,
+    data_transfer: &'a Arc<DataTransferRuntime>,
+    data_link: &'a DataLinkRegistration,
     route_owner: &'a ClientRouteRegistration,
     auth: &'a AppContext,
     tenant_id: &'a str,
@@ -120,6 +129,7 @@ where
         device_id,
         resume_after_seq,
         runtime,
+        data_transfer,
         route_owner,
     } = session;
     let tenant_id = auth.tenant_id.clone();
@@ -227,6 +237,11 @@ where
         )
         .map_err(|error| error.message)?;
 
+    let data_caller = data_caller_from_auth(&auth, Some(device_id.as_str()));
+    let (data_link, mut data_receiver) = data_transfer
+        .register_link(&data_caller, device_id.as_str())
+        .map_err(|error| error.to_string())?;
+
     send_framed_realtime_connected(
         &mut writer,
         &ccp,
@@ -298,6 +313,22 @@ where
 
     loop {
         tokio::select! {
+            delivery = data_receiver.recv() => {
+                let Some(delivery) = delivery else {
+                    break;
+                };
+                let bytes = ccp
+                    .encode_business(
+                        &route,
+                        "evt",
+                        data_frame_schema(),
+                        data_frame_payload(&delivery),
+                    )
+                    .map_err(|error| format!("data frame encode failed: {error}"))?;
+                write_framed_bytes(&mut writer, bytes.as_slice())
+                    .await
+                    .map_err(|error| format!("data frame write failed: {error}"))?;
+            }
             route_epoch_changed = route_epoch_receiver.changed() => {
                 if route_epoch_changed.is_err() {
                     break;
@@ -327,6 +358,8 @@ where
                     push_plan,
                     FramedRealtimeSessionContext {
                         runtime: &runtime,
+                        data_transfer: &data_transfer,
+                        data_link: &data_link,
                         route_owner: &route_owner,
                         auth: &auth,
                         tenant_id: tenant_id.as_str(),
@@ -416,6 +449,8 @@ where
                             &envelope,
                             FramedRealtimeSessionContext {
                                 runtime: &runtime,
+                                data_transfer: &data_transfer,
+                                data_link: &data_link,
                                 route_owner: &route_owner,
                                 auth: &auth,
                                 tenant_id: tenant_id.as_str(),
@@ -854,9 +889,41 @@ where
         return true;
     }
 
-    let frame = match serde_json::from_str::<StreamClientFrameEnvelope>(envelope.payload.as_str()) {
-        Ok(frame) => frame,
-        Err(_) => {
+    let raw_value: Option<serde_json::Value> =
+        serde_json::from_str(envelope.payload.as_str()).ok();
+    let frame = match raw_value.as_ref() {
+        Some(raw) => {
+            let frame_type = raw
+                .get("type")
+                .and_then(|value| value.as_str())
+                .unwrap_or("")
+                .to_owned();
+            if frame_type.starts_with("data.") {
+                StreamClientFrameEnvelope {
+                    frame_type,
+                    items: Vec::new(),
+                    after_seq: None,
+                    limit: None,
+                    acked_seq: None,
+                }
+            } else {
+                match serde_json::from_value::<StreamClientFrameEnvelope>(raw.clone()) {
+                    Ok(frame) => frame,
+                    Err(_) => {
+                        let _ = send_framed_business_error(
+                            writer,
+                            context.ccp,
+                            context.route,
+                            "invalid_frame",
+                            "frame must be valid json",
+                        )
+                        .await;
+                        return true;
+                    }
+                }
+            }
+        }
+        None => {
             let _ = send_framed_business_error(
                 writer,
                 context.ccp,
@@ -1014,6 +1081,47 @@ where
                             code: "events_pull_blocking_join_failed",
                             message: join_error.to_string(),
                         },
+                    )
+                    .await;
+                    true
+                }
+            }
+        }
+        "data.subscribe" | "data.publish" | "data.pull" | "data.ack" => {
+            let raw_payload = raw_value.unwrap_or(serde_json::Value::Null);
+            let data_caller = data_caller_from_auth(context.auth, Some(context.device_id));
+            let (kind, schema, payload) = match execute_stream_data_command(
+                context.data_transfer,
+                context.data_link,
+                &data_caller,
+                context.device_id,
+                frame.frame_type.as_str(),
+                &raw_payload,
+            ) {
+                Some(value) => value,
+                None => (
+                    "error",
+                    CCP_DATA_ERROR_SCHEMA,
+                    data_error_payload(
+                        &sdkwork_im_data_transfer::DataTransferError::InvalidRequest(format!(
+                            "unsupported data command: {}",
+                            frame.frame_type
+                        )),
+                    ),
+                ),
+            };
+            match context
+                .ccp
+                .encode_business(context.route, kind, schema, payload)
+            {
+                Ok(bytes) => write_framed_bytes(writer, bytes.as_slice()).await.is_ok(),
+                Err(error) => {
+                    let _ = send_framed_business_error(
+                        writer,
+                        context.ccp,
+                        context.route,
+                        "data_response_encode_failed",
+                        error,
                     )
                     .await;
                     true

@@ -38,6 +38,12 @@ pub struct AuthOkFrame {
     pub actor_kind: String,
     pub device_id: Option<String>,
     pub session_id: Option<String>,
+    /// Opaque short-lived token enabling subsequent UDP data datagrams without
+    /// re-running IAM verification on every packet (ccp/udp/1 only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub udp_session_token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub udp_session_ttl_secs: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

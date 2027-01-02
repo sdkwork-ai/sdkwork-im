@@ -9,6 +9,7 @@ use axum::http::HeaderMap;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use im_app_context::{AppContext, has_websocket_upgrade_auth_headers};
+use sdkwork_im_data_transfer::DataTransferRuntime;
 use sdkwork_im_runtime_link::{
     LinkWebsocketMode, LinkWebsocketUpgradeHandoff, prepare_websocket_upgrade,
     supported_websocket_subprotocols,
@@ -35,6 +36,7 @@ pub(crate) struct RealtimeWebsocketUpgradeContext {
     auth: AppContext,
     device_id: String,
     runtime: Arc<RealtimeDeliveryRuntime>,
+    data_transfer: Arc<DataTransferRuntime>,
     route_owner: ClientRouteRegistration,
     frame_rate_limiter: crate::websocket_frame_rate_limit::WebsocketFrameRateLimiter,
 }
@@ -45,6 +47,7 @@ pub(crate) struct RealtimeWebsocketUpgradeCommand<'a> {
     auth: AppContext,
     device_id: String,
     runtime: Arc<RealtimeDeliveryRuntime>,
+    data_transfer: Arc<DataTransferRuntime>,
     route_owner: ClientRouteRegistration,
     frame_rate_limiter: crate::websocket_frame_rate_limit::WebsocketFrameRateLimiter,
     semaphore_permit: OwnedSemaphorePermit,
@@ -129,6 +132,7 @@ pub(crate) async fn realtime_websocket(
             auth: context.auth,
             device_id: context.device_id,
             runtime: context.runtime,
+            data_transfer: context.data_transfer,
             route_owner: context.route_owner,
             frame_rate_limiter: state.websocket_frame_rate_limiter.clone(),
             semaphore_permit: permit,
@@ -152,6 +156,7 @@ pub(crate) fn upgrade_realtime_websocket(command: RealtimeWebsocketUpgradeComman
         auth,
         device_id,
         runtime,
+        data_transfer,
         route_owner,
         frame_rate_limiter,
         semaphore_permit,
@@ -174,6 +179,7 @@ pub(crate) fn upgrade_realtime_websocket(command: RealtimeWebsocketUpgradeComman
         auth,
         device_id,
         runtime,
+        data_transfer,
         route_owner,
         frame_rate_limiter,
     );
@@ -210,6 +216,7 @@ pub(crate) fn prepare_realtime_websocket_upgrade(
     auth: AppContext,
     device_id: String,
     runtime: Arc<RealtimeDeliveryRuntime>,
+    data_transfer: Arc<DataTransferRuntime>,
     route_owner: ClientRouteRegistration,
     frame_rate_limiter: crate::websocket_frame_rate_limit::WebsocketFrameRateLimiter,
 ) -> LinkWebsocketUpgradeHandoff<RealtimeWebsocketUpgradeContext> {
@@ -219,6 +226,7 @@ pub(crate) fn prepare_realtime_websocket_upgrade(
             auth,
             device_id,
             runtime,
+            data_transfer,
             route_owner,
             frame_rate_limiter,
         },
@@ -235,6 +243,7 @@ pub(crate) async fn serve_realtime_websocket_upgrade(
         auth,
         device_id,
         runtime,
+        data_transfer,
         route_owner,
         frame_rate_limiter,
     } = context;
@@ -256,6 +265,7 @@ pub(crate) async fn serve_realtime_websocket_upgrade(
         auth,
         device_id,
         runtime,
+        data_transfer,
         route_owner.clone(),
         map_runtime_link_websocket_mode(mode),
         frame_rate_limiter,
@@ -341,6 +351,7 @@ mod tests {
             },
             "d_pad".into(),
             runtime.clone(),
+            Arc::new(sdkwork_im_data_transfer::DataTransferRuntime::from_env()),
             crate::client_route_registration::ClientRouteRegistration::new(
                 "node_a".into(),
                 Arc::new(crate::RealtimeClusterBridge::default()),

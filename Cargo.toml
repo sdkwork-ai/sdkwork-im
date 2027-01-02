@@ -66,6 +66,7 @@ members = [
     "crates/sdkwork-im-ccp-control",
     "crates/sdkwork-im-ccp-core",
     "crates/sdkwork-im-ccp-registry",
+    "crates/sdkwork-im-data-transfer",
     "crates/im-domain-core",
     "crates/im-portal-snapshots",
     "crates/im-domain-events",
@@ -277,6 +278,7 @@ sdkwork-im-ccp-codec-json = { path = "crates/sdkwork-im-ccp-codec-json" }
 sdkwork-im-ccp-control = { path = "crates/sdkwork-im-ccp-control" }
 sdkwork-im-ccp-core = { path = "crates/sdkwork-im-ccp-core" }
 sdkwork-im-ccp-registry = { path = "crates/sdkwork-im-ccp-registry" }
+sdkwork-im-data-transfer = { path = "crates/sdkwork-im-data-transfer" }
 
 # Workspace-inherited member dependencies required by SDKWork verification.
 sdkwork-im-api-registry = { path = "crates/sdkwork-im-api-registry" }

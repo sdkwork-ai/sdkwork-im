@@ -133,6 +133,7 @@ pub(crate) async fn realtime_websocket_after_auth_init_frame(
         auth,
         device_id,
         state.realtime_runtime.clone(),
+        state.data_transfer.clone(),
         state.client_route_registration.clone(),
         state.websocket_frame_rate_limiter.clone(),
     );

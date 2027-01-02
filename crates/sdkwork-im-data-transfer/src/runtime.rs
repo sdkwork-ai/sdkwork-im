@@ -1,0 +1,1484 @@
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use dashmap::DashMap;
+use sdkwork_utils_rust::{base64url_decode, base64url_encode};
+use tokio::sync::mpsc;
+
+use crate::config::DataTransferConfig;
+use crate::error::{DataTransferError, DataTransferResult};
+use crate::fragment::payload_checksum;
+use crate::model::{
+    ChannelMemberView, ChannelSubscriptionView, CreateChannelOutcome, CreateChannelRequest,
+    DataCaller, DataChannel, DataChannelMode, DataDelivery, DataDeliveryTier, DataMember,
+    DataMemberRole, DataMessage, DataTransferStats, DataTransportProtocol, ListChannelsOutcome,
+    PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
+};
+
+const DEFAULT_PAGE_SIZE: usize = 20;
+const MAX_PAGE_SIZE: usize = 200;
+const MAX_NAME_BYTES: usize = 128;
+const MAX_CONTENT_TYPE_BYTES: usize = 128;
+const MAX_METADATA_ENTRIES: usize = 32;
+const MAX_METADATA_KEY_BYTES: usize = 64;
+const MAX_METADATA_VALUE_BYTES: usize = 256;
+const MAX_CLIENT_MESSAGE_ID_BYTES: usize = 128;
+const MAX_PRINCIPAL_ID_BYTES: usize = 128;
+const MAX_PRIORITY: u8 = 255;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LinkKey {
+    pub tenant_id: String,
+    pub organization_id: String,
+    pub principal_id: String,
+    pub principal_kind: String,
+    pub device_id: String,
+}
+
+impl LinkKey {
+    pub fn new(caller: &DataCaller, device_id: &str) -> Self {
+        Self {
+            tenant_id: caller.tenant_id.clone(),
+            organization_id: caller.organization_id.clone(),
+            principal_id: caller.principal_id.clone(),
+            principal_kind: caller.principal_kind.clone(),
+            device_id: device_id.to_owned(),
+        }
+    }
+}
+
+struct LinkEntry {
+    generation: u64,
+    sender: mpsc::Sender<DataDelivery>,
+    channels: HashSet<String>,
+}
+
+struct LinkRegistrationInner {
+    internal: Arc<DataTransferRuntimeInner>,
+    key: LinkKey,
+    generation: u64,
+}
+
+impl Drop for LinkRegistrationInner {
+    fn drop(&mut self) {
+        self.internal
+            .unregister_link(self.key.clone(), self.generation);
+    }
+}
+
+/// Registration for one connected transport link (WebSocket, TCP, QUIC, ...).
+/// Dropping the last clone removes the link from the fanout table.
+#[derive(Clone)]
+pub struct DataLinkRegistration {
+    inner: Arc<LinkRegistrationInner>,
+}
+
+impl DataLinkRegistration {
+    pub fn key(&self) -> &LinkKey {
+        &self.inner.key
+    }
+}
+
+struct ChannelCell {
+    state: Mutex<ChannelState>,
+}
+
+struct ChannelState {
+    channel: DataChannel,
+    members: HashMap<String, DataMember>,
+    seq: u64,
+    log: VecDeque<DataMessage>,
+    dedup: HashMap<String, u64>,
+    dedup_order: VecDeque<String>,
+    cursors: HashMap<String, u64>,
+    trimmed_through_seq: u64,
+}
+
+struct TokenBucket {
+    tokens: f64,
+    last_refill: Instant,
+    rate_per_second: f64,
+    burst: f64,
+}
+
+impl TokenBucket {
+    fn new(rate_per_second: f64, burst: f64) -> Self {
+        Self {
+            tokens: burst,
+            last_refill: Instant::now(),
+            rate_per_second,
+            burst,
+        }
+    }
+
+    fn try_acquire(&mut self, now: Instant) -> Result<(), u64> {
+        let elapsed = now.saturating_duration_since(self.last_refill).as_secs_f64();
+        if elapsed > 0.0 {
+            self.tokens = (self.tokens + elapsed * self.rate_per_second).min(self.burst);
+            self.last_refill = now;
+        }
+        if self.tokens >= 1.0 {
+            self.tokens -= 1.0;
+            return Ok(());
+        }
+        let deficit = 1.0 - self.tokens;
+        let wait_secs = if self.rate_per_second > 0.0 {
+            deficit / self.rate_per_second
+        } else {
+            1.0
+        };
+        let retry_after_ms = (wait_secs * 1000.0).ceil().max(1.0) as u64;
+        Err(retry_after_ms)
+    }
+}
+
+#[derive(Default)]
+struct Metrics {
+    total_channels_created: AtomicU64,
+    total_channels_deleted: AtomicU64,
+    total_messages_published: AtomicU64,
+    total_message_bytes: AtomicU64,
+    total_deliveries: AtomicU64,
+    total_realtime_dropped: AtomicU64,
+    total_backpressure_dropped: AtomicU64,
+    total_rate_limited: AtomicU64,
+    total_duplicates: AtomicU64,
+    total_trimmed_messages: AtomicU64,
+}
+
+struct DataTransferRuntimeInner {
+    config: DataTransferConfig,
+    channels: DashMap<String, Arc<ChannelCell>>,
+    direct_channels: DashMap<String, String>,
+    tenant_counts: DashMap<String, Arc<Mutex<usize>>>,
+    total_channels: AtomicUsize,
+    links: DashMap<LinkKey, LinkEntry>,
+    rate_buckets: DashMap<String, TokenBucket>,
+    next_link_generation: AtomicU64,
+    metrics: Metrics,
+}
+
+/// Generic data transfer engine shared by HTTP management routes, CCP stream
+/// links (WebSocket/TCP/QUIC), and UDP datagram ingress.
+#[derive(Clone)]
+pub struct DataTransferRuntime {
+    inner: Arc<DataTransferRuntimeInner>,
+}
+
+impl DataTransferRuntime {
+    pub fn new(config: DataTransferConfig) -> Self {
+        Self {
+            inner: Arc::new(DataTransferRuntimeInner {
+                config,
+                channels: DashMap::new(),
+                direct_channels: DashMap::new(),
+                tenant_counts: DashMap::new(),
+                total_channels: AtomicUsize::new(0),
+                links: DashMap::new(),
+                rate_buckets: DashMap::new(),
+                next_link_generation: AtomicU64::new(1),
+                metrics: Metrics::default(),
+            }),
+        }
+    }
+
+    pub fn from_env() -> Self {
+        Self::new(DataTransferConfig::from_env())
+    }
+
+    pub fn config(&self) -> &DataTransferConfig {
+        &self.inner.config
+    }
+
+    pub fn check_ready(&self) -> DataTransferResult<()> {
+        if self.inner.config.max_total_channels == 0 {
+            return Err(DataTransferError::Internal(
+                "data transfer capacity configuration is invalid".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn create_channel(
+        &self,
+        caller: &DataCaller,
+        request: CreateChannelRequest,
+    ) -> DataTransferResult<CreateChannelOutcome> {
+        validate_caller(caller)?;
+        if let Some(name) = request.name.as_deref() {
+            validate_optional_string("name", name, MAX_NAME_BYTES)?;
+        }
+        validate_metadata(&request.metadata)?;
+        let tier = request.delivery_class.unwrap_or(DataDeliveryTier::Realtime);
+        let mut protocols = request
+            .allowed_protocols
+            .clone()
+            .unwrap_or_else(|| DataTransportProtocol::ALL.to_vec());
+        if protocols.is_empty() {
+            return Err(DataTransferError::InvalidRequest(
+                "allowedProtocols must not be empty".into(),
+            ));
+        }
+        protocols.sort_by_key(|protocol| protocol.as_str());
+        protocols.dedup();
+        for protocol in &protocols {
+            protocol.validate_for_tier(tier)?;
+        }
+
+        let direct_key = if request.mode == DataChannelMode::Direct {
+            let peer = request
+                .direct_peer_principal_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    DataTransferError::InvalidRequest(
+                        "directPeerPrincipalId is required for direct channels".into(),
+                    )
+                })?;
+            validate_identifier("directPeerPrincipalId", peer)?;
+            if peer == caller.principal_id {
+                return Err(DataTransferError::InvalidRequest(
+                    "direct channel peer must differ from the caller".into(),
+                ));
+            }
+            let mut members = vec![caller.principal_id.as_str(), peer];
+            members.sort_unstable();
+            Some(format!(
+                "{}:{}:{}:{}",
+                caller.tenant_id, caller.organization_id, members[0], members[1]
+            ))
+        } else {
+            if request.direct_peer_principal_id.is_some() {
+                return Err(DataTransferError::InvalidRequest(
+                    "directPeerPrincipalId is only valid for direct channels".into(),
+                ));
+            }
+            None
+        };
+
+        if let Some(key) = direct_key.as_deref()
+            && let Some(existing_id) = self.inner.direct_channels.get(key)
+        {
+            if let Some(cell) = self.inner.channels.get(existing_id.value().as_str()) {
+                let state = lock_channel(cell.value())?;
+                self.verify_scope(&state.channel, caller)?;
+                return Ok(CreateChannelOutcome {
+                    channel: state.channel.clone(),
+                    created: false,
+                });
+            }
+        }
+
+        let max_members_limit = self.inner.config.max_members_for_mode(request.mode);
+        let max_members = match request.max_members {
+            Some(value) => {
+                if value == 0 {
+                    return Err(DataTransferError::InvalidRequest(
+                        "maxMembers must be greater than zero".into(),
+                    ));
+                }
+                if value > max_members_limit {
+                    return Err(DataTransferError::InvalidRequest(format!(
+                        "maxMembers exceeds configured limit of {max_members_limit}"
+                    )));
+                }
+                if request.mode == DataChannelMode::Direct && value != 2 {
+                    return Err(DataTransferError::InvalidRequest(
+                        "direct channels always have exactly 2 members".into(),
+                    ));
+                }
+                value
+            }
+            None => {
+                if request.mode == DataChannelMode::Direct {
+                    2
+                } else {
+                    max_members_limit
+                }
+            }
+        };
+        let max_payload_cap = self.inner.config.max_payload_for_tier(tier);
+        let max_payload_bytes = match request.max_payload_bytes {
+            Some(value) => {
+                if value == 0 {
+                    return Err(DataTransferError::InvalidRequest(
+                        "maxPayloadBytes must be greater than zero".into(),
+                    ));
+                }
+                if value > max_payload_cap || value > self.inner.config.max_payload_bytes_cap {
+                    return Err(DataTransferError::PayloadTooLarge {
+                        max: max_payload_cap.min(self.inner.config.max_payload_bytes_cap),
+                        actual: value,
+                    });
+                }
+                value
+            }
+            None => max_payload_cap,
+        };
+        let ttl_ms = match request.ttl_ms {
+            Some(value) => {
+                if value == 0 {
+                    return Err(DataTransferError::InvalidRequest(
+                        "ttlMs must be greater than zero".into(),
+                    ));
+                }
+                value
+            }
+            None => self.inner.config.default_ttl_for_tier(tier),
+        };
+        let max_retained = match request.max_retained_messages {
+            Some(value) => {
+                if value == 0 {
+                    return Err(DataTransferError::InvalidRequest(
+                        "maxRetainedMessages must be greater than zero".into(),
+                    ));
+                }
+                value.min(self.inner.config.max_queued_messages_per_channel)
+            }
+            None => self
+                .inner
+                .config
+                .default_retained_for_tier(tier)
+                .min(self.inner.config.max_queued_messages_per_channel),
+        };
+
+        let tenant_counter = self
+            .inner
+            .tenant_counts
+            .entry(caller.tenant_id.clone())
+            .or_insert_with(|| Arc::new(Mutex::new(0)))
+            .clone();
+        let mut tenant_count = tenant_counter
+            .lock()
+            .map_err(|_| DataTransferError::Internal("tenant channel counter poisoned".into()))?;
+        if *tenant_count >= self.inner.config.max_channels_per_tenant {
+            return Err(DataTransferError::CapacityExceeded(
+                "tenant channel limit reached",
+            ));
+        }
+        let total_now = self.inner.total_channels.load(Ordering::Relaxed);
+        if total_now >= self.inner.config.max_total_channels {
+            return Err(DataTransferError::CapacityExceeded(
+                "node channel limit reached",
+            ));
+        }
+        *tenant_count += 1;
+        self.inner
+            .total_channels
+            .fetch_add(1, Ordering::Relaxed);
+
+        let now_ms = now_ms();
+        let channel_id = generate_id("dch");
+        let mut members = HashMap::new();
+        members.insert(
+            caller.principal_id.clone(),
+            DataMember {
+                channel_id: channel_id.clone(),
+                principal_id: caller.principal_id.clone(),
+                principal_kind: caller.principal_kind.clone(),
+                role: DataMemberRole::Owner,
+                joined_at_ms: now_ms,
+            },
+        );
+        if request.mode == DataChannelMode::Direct
+            && let Some(peer) = request.direct_peer_principal_id.as_deref()
+        {
+            let peer_kind = request
+                .direct_peer_principal_kind
+                .clone()
+                .unwrap_or_else(|| "user".to_owned());
+            members.insert(
+                peer.to_owned(),
+                DataMember {
+                    channel_id: channel_id.clone(),
+                    principal_id: peer.to_owned(),
+                    principal_kind: peer_kind,
+                    role: DataMemberRole::Member,
+                    joined_at_ms: now_ms,
+                },
+            );
+        }
+        let channel = DataChannel {
+            channel_id: channel_id.clone(),
+            tenant_id: caller.tenant_id.clone(),
+            organization_id: caller.organization_id.clone(),
+            name: request.name,
+            mode: request.mode,
+            delivery_class: tier,
+            allowed_protocols: protocols,
+            max_members,
+            max_payload_bytes,
+            ttl_ms,
+            max_retained_messages: max_retained,
+            created_by: caller.principal_id.clone(),
+            created_at_ms: now_ms,
+            updated_at_ms: now_ms,
+            direct_key: direct_key.clone(),
+            metadata: request.metadata,
+        };
+        let cell = Arc::new(ChannelCell {
+            state: Mutex::new(ChannelState {
+                channel: channel.clone(),
+                members,
+                seq: 0,
+                log: VecDeque::new(),
+                dedup: HashMap::new(),
+                dedup_order: VecDeque::new(),
+                cursors: HashMap::new(),
+                trimmed_through_seq: 0,
+            }),
+        });
+        self.inner.channels.insert(channel_id.clone(), cell);
+        if let Some(key) = direct_key {
+            self.inner.direct_channels.insert(key, channel_id);
+        }
+        self.inner
+            .metrics
+            .total_channels_created
+            .fetch_add(1, Ordering::Relaxed);
+        Ok(CreateChannelOutcome {
+            channel,
+            created: true,
+        })
+    }
+
+    pub fn get_channel(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+    ) -> DataTransferResult<DataChannel> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        let cell = self.channel_cell(channel_id)?;
+        let state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        if !state.members.contains_key(caller.principal_id.as_str()) {
+            return Err(DataTransferError::AccessDenied);
+        }
+        Ok(state.channel.clone())
+    }
+
+    pub fn update_channel(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+        request: UpdateChannelRequest,
+    ) -> DataTransferResult<DataChannel> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        if let Some(name) = request.name.as_deref() {
+            validate_optional_string("name", name, MAX_NAME_BYTES)?;
+        }
+        if let Some(metadata) = request.metadata.as_ref() {
+            validate_metadata(metadata)?;
+        }
+        let cell = self.channel_cell(channel_id)?;
+        let mut state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        let role = member_role(&state.members, caller.principal_id.as_str())?;
+        if !role.can_manage_channel() {
+            return Err(DataTransferError::AccessDenied);
+        }
+        let next_tier = request
+            .delivery_class
+            .unwrap_or(state.channel.delivery_class);
+        let next_protocols = match request.allowed_protocols {
+            Some(values) => {
+                if values.is_empty() {
+                    return Err(DataTransferError::InvalidRequest(
+                        "allowedProtocols must not be empty".into(),
+                    ));
+                }
+                let mut values = values;
+                values.sort_by_key(|protocol| protocol.as_str());
+                values.dedup();
+                for protocol in &values {
+                    protocol.validate_for_tier(next_tier)?;
+                }
+                values
+            }
+            None => {
+                if request.delivery_class.is_some() {
+                    let mut existing = state.channel.allowed_protocols.clone();
+                    existing.retain(|protocol| protocol.validate_for_tier(next_tier).is_ok());
+                    if existing.is_empty() {
+                        existing = DataTransportProtocol::ALL.to_vec();
+                    }
+                    existing
+                } else {
+                    state.channel.allowed_protocols.clone()
+                }
+            }
+        };
+        if let Some(ttl_ms) = request.ttl_ms {
+            if ttl_ms == 0 {
+                return Err(DataTransferError::InvalidRequest(
+                    "ttlMs must be greater than zero".into(),
+                ));
+            }
+            state.channel.ttl_ms = ttl_ms;
+        }
+        if let Some(max_retained) = request.max_retained_messages {
+            if max_retained == 0 {
+                return Err(DataTransferError::InvalidRequest(
+                    "maxRetainedMessages must be greater than zero".into(),
+                ));
+            }
+            state.channel.max_retained_messages =
+                max_retained.min(self.inner.config.max_queued_messages_per_channel);
+            trim_log(
+                &mut state,
+                &self.inner.metrics,
+                state.channel.max_retained_messages,
+            );
+        }
+        state.channel.delivery_class = next_tier;
+        state.channel.allowed_protocols = next_protocols;
+        if let Some(name) = request.name {
+            state.channel.name = if name.trim().is_empty() {
+                None
+            } else {
+                Some(name)
+            };
+        }
+        if let Some(metadata) = request.metadata {
+            state.channel.metadata = metadata;
+        }
+        state.channel.updated_at_ms = now_ms();
+        Ok(state.channel.clone())
+    }
+
+    pub fn delete_channel(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+    ) -> DataTransferResult<DataChannel> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        let cell = self.channel_cell(channel_id)?;
+        let channel = {
+            let state = lock_channel(cell.as_ref())?;
+            self.verify_scope(&state.channel, caller)?;
+            let role = member_role(&state.members, caller.principal_id.as_str())?;
+            if !role.can_manage_channel() {
+                return Err(DataTransferError::AccessDenied);
+            }
+            state.channel.clone()
+        };
+        self.inner.channels.remove(channel_id);
+        if let Some(key) = channel.direct_key.as_deref() {
+            self.inner.direct_channels.remove(key);
+        }
+        if let Some(counter) = self.inner.tenant_counts.get(channel.tenant_id.as_str())
+            && let Ok(mut count) = counter.lock()
+        {
+            *count = count.saturating_sub(1);
+        }
+        self.inner.total_channels.fetch_sub(1, Ordering::Relaxed);
+        self.inner
+            .metrics
+            .total_channels_deleted
+            .fetch_add(1, Ordering::Relaxed);
+        for mut entry in self.inner.links.iter_mut() {
+            entry.value_mut().channels.remove(channel_id);
+        }
+        Ok(channel)
+    }
+
+    pub fn list_channels(
+        &self,
+        caller: &DataCaller,
+        cursor: Option<&str>,
+        page_size: Option<usize>,
+    ) -> DataTransferResult<ListChannelsOutcome> {
+        validate_caller(caller)?;
+        let page_size = page_size.unwrap_or(DEFAULT_PAGE_SIZE);
+        if page_size == 0 || page_size > MAX_PAGE_SIZE {
+            return Err(DataTransferError::InvalidRequest(format!(
+                "pageSize must be between 1 and {MAX_PAGE_SIZE}"
+            )));
+        }
+        let cursor_value = match cursor {
+            Some(value) if !value.trim().is_empty() => Some(decode_channel_cursor(value)?),
+            _ => None,
+        };
+        let mut rows: Vec<DataChannel> = Vec::new();
+        for entry in self.inner.channels.iter() {
+            let state = lock_channel(entry.value().as_ref())?;
+            if state.channel.tenant_id != caller.tenant_id
+                || state.channel.organization_id != caller.organization_id
+            {
+                continue;
+            }
+            if !state.members.contains_key(caller.principal_id.as_str()) {
+                continue;
+            }
+            rows.push(state.channel.clone());
+        }
+        rows.sort_by(|left, right| {
+            right
+                .updated_at_ms
+                .cmp(&left.updated_at_ms)
+                .then_with(|| left.channel_id.cmp(&right.channel_id))
+        });
+        let filtered: Vec<DataChannel> = rows
+            .into_iter()
+            .filter(|channel| match &cursor_value {
+                Some((cursor_updated_at, cursor_id)) => {
+                    channel.updated_at_ms < *cursor_updated_at
+                        || (channel.updated_at_ms == *cursor_updated_at
+                            && channel.channel_id.as_str() > cursor_id.as_str())
+                }
+                None => true,
+            })
+            .collect();
+        let has_more = filtered.len() > page_size;
+        let items: Vec<DataChannel> = filtered.into_iter().take(page_size).collect();
+        let next_cursor = if has_more {
+            items
+                .last()
+                .map(|channel| encode_channel_cursor(channel.updated_at_ms, &channel.channel_id))
+        } else {
+            None
+        };
+        Ok(ListChannelsOutcome {
+            items,
+            next_cursor,
+            has_more,
+        })
+    }
+
+    pub fn add_member(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+        principal_id: &str,
+        principal_kind: &str,
+        role: Option<DataMemberRole>,
+    ) -> DataTransferResult<DataMember> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        validate_identifier("principalId", principal_id)?;
+        let cell = self.channel_cell(channel_id)?;
+        let mut state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        let caller_role = member_role(&state.members, caller.principal_id.as_str())?;
+        let is_self = caller.principal_id == principal_id;
+        let mode = state.channel.mode;
+        if mode == DataChannelMode::Direct {
+            if state.members.contains_key(principal_id) {
+                return Err(DataTransferError::MemberAlreadyExists);
+            }
+            return Err(DataTransferError::InvalidChannelMode(
+                "direct channels have a fixed two-member set",
+            ));
+        }
+        let requested_role = match role {
+            Some(DataMemberRole::Owner) => {
+                return Err(DataTransferError::InvalidRequest(
+                    "owner role cannot be assigned through member add".into(),
+                ));
+            }
+            Some(value) => value,
+            None => {
+                if mode == DataChannelMode::Broadcast && is_self {
+                    DataMemberRole::Subscriber
+                } else {
+                    DataMemberRole::Member
+                }
+            }
+        };
+        if !caller_role.can_manage_members() {
+            let allowed_self_join = is_self
+                && mode == DataChannelMode::Broadcast
+                && requested_role == DataMemberRole::Subscriber;
+            if !allowed_self_join {
+                return Err(DataTransferError::AccessDenied);
+            }
+        }
+        if let Some(existing) = state.members.get(principal_id) {
+            if caller_role.can_manage_members() && existing.role != requested_role {
+                let previous = existing.clone();
+                if let Some(entry) = state.members.get_mut(principal_id) {
+                    entry.role = requested_role;
+                }
+                state.channel.updated_at_ms = now_ms();
+                return Ok(state
+                    .members
+                    .get(principal_id)
+                    .cloned()
+                    .unwrap_or(previous));
+            }
+            return Err(DataTransferError::MemberAlreadyExists);
+        }
+        let configured_limit = self.inner.config.max_members_for_mode(mode);
+        let effective_limit = state.channel.max_members.min(configured_limit);
+        if state.members.len() >= effective_limit {
+            return Err(DataTransferError::CapacityExceeded(
+                "channel member limit reached",
+            ));
+        }
+        let member = DataMember {
+            channel_id: channel_id.to_owned(),
+            principal_id: principal_id.to_owned(),
+            principal_kind: if principal_kind.trim().is_empty() {
+                "user".to_owned()
+            } else {
+                principal_kind.to_owned()
+            },
+            role: requested_role,
+            joined_at_ms: now_ms(),
+        };
+        state.members.insert(principal_id.to_owned(), member.clone());
+        state.cursors.entry(principal_id.to_owned()).or_insert(0);
+        state.channel.updated_at_ms = now_ms();
+        Ok(member)
+    }
+
+    pub fn remove_member(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+        principal_id: &str,
+    ) -> DataTransferResult<DataMember> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        validate_identifier("principalId", principal_id)?;
+        let cell = self.channel_cell(channel_id)?;
+        let mut state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        let caller_role = member_role(&state.members, caller.principal_id.as_str())?;
+        if state.channel.mode == DataChannelMode::Direct {
+            return Err(DataTransferError::InvalidChannelMode(
+                "direct channel membership is fixed; delete the channel instead",
+            ));
+        }
+        let target = state
+            .members
+            .get(principal_id)
+            .cloned()
+            .ok_or(DataTransferError::MemberNotFound)?;
+        let is_self = caller.principal_id == principal_id;
+        if target.role == DataMemberRole::Owner {
+            return Err(DataTransferError::InvalidRequest(
+                "channel owner cannot be removed".into(),
+            ));
+        }
+        if !is_self && !caller_role.can_manage_members() {
+            return Err(DataTransferError::AccessDenied);
+        }
+        state.members.remove(principal_id);
+        state.cursors.remove(principal_id);
+        state.channel.updated_at_ms = now_ms();
+        Ok(target)
+    }
+
+    pub fn list_members(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+    ) -> DataTransferResult<Vec<ChannelMemberView>> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        let cell = self.channel_cell(channel_id)?;
+        let state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        member_role(&state.members, caller.principal_id.as_str())?;
+        let mut members: Vec<ChannelMemberView> = state
+            .members
+            .values()
+            .map(|member| ChannelMemberView {
+                channel_id: member.channel_id.clone(),
+                principal_id: member.principal_id.clone(),
+                principal_kind: member.principal_kind.clone(),
+                role: member.role,
+                joined_at_ms: member.joined_at_ms,
+            })
+            .collect();
+        members.sort_by(|left, right| {
+            role_rank(left.role)
+                .cmp(&role_rank(right.role))
+                .then_with(|| left.principal_id.cmp(&right.principal_id))
+        });
+        Ok(members)
+    }
+
+    pub fn publish(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+        request: PublishRequest,
+    ) -> DataTransferResult<PublishOutcome> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        if let Some(client_message_id) = request.client_message_id.as_deref() {
+            validate_optional_string(
+                "clientMessageId",
+                client_message_id,
+                MAX_CLIENT_MESSAGE_ID_BYTES,
+            )?;
+        }
+        if request.payload.is_empty() {
+            return Err(DataTransferError::InvalidRequest(
+                "payload must not be empty".into(),
+            ));
+        }
+        let cell = self.channel_cell(channel_id)?;
+        let mut state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        let caller_role = member_role(&state.members, caller.principal_id.as_str())?;
+        let channel_snapshot = state.channel.clone();
+        if !caller_role.can_publish(channel_snapshot.mode) {
+            return Err(DataTransferError::AccessDenied);
+        }
+        let tier = request
+            .delivery_class
+            .unwrap_or(channel_snapshot.delivery_class);
+        let protocol = request
+            .protocol
+            .unwrap_or_else(|| tier.default_protocol());
+        protocol.validate_for_tier(tier)?;
+        if !channel_snapshot.allowed_protocols.contains(&protocol) {
+            return Err(DataTransferError::InvalidRequest(
+                "protocol is not allowed for this channel".into(),
+            ));
+        }
+        let max_payload = channel_snapshot
+            .max_payload_bytes
+            .min(self.inner.config.max_payload_for_tier(tier))
+            .min(self.inner.config.max_payload_bytes_cap);
+        if request.payload.len() > max_payload {
+            return Err(DataTransferError::PayloadTooLarge {
+                max: max_payload,
+                actual: request.payload.len(),
+            });
+        }
+        let now = now_ms();
+        let dedup_key = request.client_message_id.as_ref().map(|client_id| {
+            format!("{}:{}", caller.principal_id, client_id)
+        });
+        if let Some(key) = dedup_key.as_deref()
+            && let Some(existing_seq) = state.dedup.get(key).copied()
+            && let Some(existing) = state.log.iter().find(|message| message.seq == existing_seq)
+        {
+            self.inner
+                .metrics
+                .total_duplicates
+                .fetch_add(1, Ordering::Relaxed);
+            return Ok(PublishOutcome {
+                message: existing.clone(),
+                duplicate: true,
+                delivered_links: 0,
+                dropped_links: 0,
+                trimmed_messages: 0,
+            });
+        }
+
+        let bucket_key = format!("{}:{}", caller.tenant_id, caller.principal_id);
+        {
+            let mut bucket = self
+                .inner
+                .rate_buckets
+                .entry(bucket_key)
+                .or_insert_with(|| {
+                    TokenBucket::new(
+                        self.inner.config.publish_rate_per_second,
+                        self.inner.config.publish_burst,
+                    )
+                });
+            if let Err(retry_after_ms) = bucket.try_acquire(Instant::now()) {
+                self.inner
+                    .metrics
+                    .total_rate_limited
+                    .fetch_add(1, Ordering::Relaxed);
+                return Err(DataTransferError::RateLimited { retry_after_ms });
+            }
+        }
+
+        let content_type = request
+            .content_type
+            .clone()
+            .unwrap_or_else(|| "application/octet-stream".to_owned());
+        if content_type.len() > MAX_CONTENT_TYPE_BYTES {
+            return Err(DataTransferError::InvalidRequest(format!(
+                "contentType exceeds {MAX_CONTENT_TYPE_BYTES} bytes"
+            )));
+        }
+        if content_type.trim().is_empty() {
+            return Err(DataTransferError::InvalidRequest(
+                "contentType must not be empty".into(),
+            ));
+        }
+        let ttl_ms = request
+            .ttl_ms
+            .unwrap_or(channel_snapshot.ttl_ms)
+            .max(1);
+        let expires_at_ms = Some(now.saturating_add(ttl_ms));
+        let seq = state.seq.saturating_add(1);
+        state.seq = seq;
+        let message = DataMessage {
+            message_id: generate_id("dmsg"),
+            channel_id: channel_id.to_owned(),
+            tenant_id: channel_snapshot.tenant_id.clone(),
+            organization_id: channel_snapshot.organization_id.clone(),
+            seq,
+            sender_principal_id: caller.principal_id.clone(),
+            sender_principal_kind: caller.principal_kind.clone(),
+            sender_device_id: caller.device_id.clone(),
+            client_message_id: request.client_message_id.clone(),
+            delivery_class: tier,
+            protocol,
+            priority: request.priority.unwrap_or(0).min(MAX_PRIORITY),
+            content_type,
+            checksum: payload_checksum(request.payload.as_slice()),
+            payload: request.payload,
+            created_at_ms: now,
+            expires_at_ms,
+        };
+
+        state.log.push_back(message.clone());
+        if let Some(key) = dedup_key {
+            if !state.dedup.contains_key(key.as_str()) {
+                state.dedup_order.push_back(key.clone());
+            }
+            state.dedup.insert(key, seq);
+            while state.dedup_order.len() > self.inner.config.max_dedup_entries_per_channel {
+                if let Some(oldest) = state.dedup_order.pop_front() {
+                    state.dedup.remove(oldest.as_str());
+                }
+            }
+        }
+        let trimmed_messages = trim_log(
+            &mut state,
+            &self.inner.metrics,
+            channel_snapshot.max_retained_messages,
+        );
+        self.prune_expired_front(&mut state, now);
+
+        let shared_message = Arc::new(message.clone());
+        let mut delivered_links = 0usize;
+        let mut dropped_links = 0usize;
+        for entry in self.inner.links.iter() {
+            let key = entry.key();
+            if key.tenant_id != channel_snapshot.tenant_id
+                || key.organization_id != channel_snapshot.organization_id
+            {
+                continue;
+            }
+            if !entry.value().channels.contains(channel_id) {
+                continue;
+            }
+            if request
+                .exclude_device_id
+                .as_deref()
+                .is_some_and(|excluded| key.device_id == excluded && key.principal_id == caller.principal_id)
+            {
+                continue;
+            }
+            if !state.members.contains_key(key.principal_id.as_str()) {
+                continue;
+            }
+            let delivery = DataDelivery {
+                message: Arc::clone(&shared_message),
+                channel_mode: channel_snapshot.mode,
+            };
+            match entry.value().sender.try_send(delivery) {
+                Ok(()) => {
+                    delivered_links += 1;
+                    self.inner
+                        .metrics
+                        .total_deliveries
+                        .fetch_add(1, Ordering::Relaxed);
+                }
+                Err(mpsc::error::TrySendError::Full(_)) => {
+                    dropped_links += 1;
+                    if tier == DataDeliveryTier::Realtime {
+                        self.inner
+                            .metrics
+                            .total_realtime_dropped
+                            .fetch_add(1, Ordering::Relaxed);
+                    } else {
+                        self.inner
+                            .metrics
+                            .total_backpressure_dropped
+                            .fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+                Err(mpsc::error::TrySendError::Closed(_)) => {}
+            }
+        }
+        self.inner
+            .metrics
+            .total_messages_published
+            .fetch_add(1, Ordering::Relaxed);
+        self.inner
+            .metrics
+            .total_message_bytes
+            .fetch_add(message.payload.len() as u64, Ordering::Relaxed);
+        Ok(PublishOutcome {
+            message,
+            duplicate: false,
+            delivered_links,
+            dropped_links,
+            trimmed_messages,
+        })
+    }
+
+    pub fn pull_messages(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+        after_seq: Option<u64>,
+        limit: Option<usize>,
+    ) -> DataTransferResult<PullOutcome> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        let limit = limit.unwrap_or(100);
+        if limit == 0 || limit > 500 {
+            return Err(DataTransferError::InvalidRequest(
+                "limit must be between 1 and 500".into(),
+            ));
+        }
+        let cell = self.channel_cell(channel_id)?;
+        let state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        member_role(&state.members, caller.principal_id.as_str())?;
+        let acked_seq = acked_seq_for(&state, caller.principal_id.as_str());
+        let cursor = after_seq.unwrap_or(acked_seq);
+        let now = now_ms();
+        let mut items = Vec::new();
+        let mut last_scanned = cursor;
+        let mut has_more = false;
+        for message in state.log.iter() {
+            if message.seq <= cursor {
+                continue;
+            }
+            if message
+                .expires_at_ms
+                .is_some_and(|expires_at| expires_at <= now)
+            {
+                last_scanned = last_scanned.max(message.seq);
+                continue;
+            }
+            if items.len() >= limit {
+                has_more = true;
+                break;
+            }
+            last_scanned = last_scanned.max(message.seq);
+            items.push(message.clone());
+        }
+        let next_after_seq = if items.is_empty() && !has_more {
+            state.seq.max(cursor)
+        } else {
+            last_scanned.max(cursor)
+        };
+        Ok(PullOutcome {
+            channel_id: channel_id.to_owned(),
+            items,
+            next_after_seq,
+            has_more,
+            trimmed_through_seq: state.trimmed_through_seq,
+            acked_seq: acked_seq_for(&state, caller.principal_id.as_str()),
+        })
+    }
+
+    pub fn ack(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+        acked_seq: u64,
+    ) -> DataTransferResult<(u64, u64)> {
+        validate_caller(caller)?;
+        validate_identifier("channelId", channel_id)?;
+        let cell = self.channel_cell(channel_id)?;
+        let mut state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        member_role(&state.members, caller.principal_id.as_str())?;
+        let bounded = acked_seq.min(state.seq);
+        let entry = state
+            .cursors
+            .entry(caller.principal_id.clone())
+            .or_insert(0);
+        if bounded > *entry {
+            *entry = bounded;
+        }
+        Ok((*entry, state.trimmed_through_seq))
+    }
+
+    pub fn register_link(
+        &self,
+        caller: &DataCaller,
+        device_id: &str,
+    ) -> DataTransferResult<(DataLinkRegistration, mpsc::Receiver<DataDelivery>)> {
+        validate_caller(caller)?;
+        validate_identifier("deviceId", device_id)?;
+        let key = LinkKey::new(caller, device_id);
+        let (sender, receiver) = mpsc::channel(self.inner.config.link_queue_capacity.max(16));
+        let generation = self
+            .inner
+            .next_link_generation
+            .fetch_add(1, Ordering::Relaxed);
+        self.inner.links.insert(
+            key.clone(),
+            LinkEntry {
+                generation,
+                sender,
+                channels: HashSet::new(),
+            },
+        );
+        let registration = DataLinkRegistration {
+            inner: Arc::new(LinkRegistrationInner {
+                internal: Arc::clone(&self.inner),
+                key,
+                generation,
+            }),
+        };
+        Ok((registration, receiver))
+    }
+
+    pub fn refresh_link_subscriptions(
+        &self,
+        registration: &DataLinkRegistration,
+        channel_ids: &[String],
+    ) -> DataTransferResult<Vec<ChannelSubscriptionView>> {
+        let key = &registration.inner.key;
+        let mut views = Vec::with_capacity(channel_ids.len());
+        let mut validated = HashSet::new();
+        for channel_id in channel_ids {
+            validate_identifier("channelId", channel_id)?;
+            let cell = self.channel_cell(channel_id)?;
+            let state = lock_channel(cell.as_ref())?;
+            self.verify_scope(&state.channel, &caller_from_link(key))?;
+            member_role(&state.members, key.principal_id.as_str())?;
+            if validated.insert(channel_id.clone()) {
+                let acked = acked_seq_for(&state, key.principal_id.as_str());
+                let latest = state.seq;
+                let pending = state
+                    .log
+                    .iter()
+                    .filter(|message| message.seq > acked)
+                    .count() as u64;
+                views.push(ChannelSubscriptionView {
+                    channel_id: channel_id.clone(),
+                    mode: state.channel.mode,
+                    delivery_class: state.channel.delivery_class,
+                    allowed_protocols: state.channel.allowed_protocols.clone(),
+                    latest_seq: latest,
+                    acked_seq: acked,
+                    pending_count: pending,
+                });
+            }
+        }
+        let Some(mut entry) = self.inner.links.get_mut(key) else {
+            return Err(DataTransferError::LinkNotFound);
+        };
+        if entry.generation != registration.inner.generation {
+            return Err(DataTransferError::LinkNotFound);
+        }
+        entry.channels = validated;
+        Ok(views)
+    }
+
+    pub fn stats(&self) -> DataTransferStats {
+        let pending_messages: u64 = self
+            .inner
+            .channels
+            .iter()
+            .map(|entry| {
+                entry
+                    .value()
+                    .state
+                    .lock()
+                    .map(|state| state.log.len() as u64)
+                    .unwrap_or(0)
+            })
+            .sum();
+        DataTransferStats {
+            channel_count: self.inner.channels.len() as u64,
+            active_link_count: self.inner.links.len() as u64,
+            total_channels_created: self
+                .inner
+                .metrics
+                .total_channels_created
+                .load(Ordering::Relaxed),
+            total_channels_deleted: self
+                .inner
+                .metrics
+                .total_channels_deleted
+                .load(Ordering::Relaxed),
+            total_messages_published: self
+                .inner
+                .metrics
+                .total_messages_published
+                .load(Ordering::Relaxed),
+            total_message_bytes: self
+                .inner
+                .metrics
+                .total_message_bytes
+                .load(Ordering::Relaxed),
+            total_deliveries: self
+                .inner
+                .metrics
+                .total_deliveries
+                .load(Ordering::Relaxed),
+            total_realtime_dropped: self
+                .inner
+                .metrics
+                .total_realtime_dropped
+                .load(Ordering::Relaxed),
+            total_backpressure_dropped: self
+                .inner
+                .metrics
+                .total_backpressure_dropped
+                .load(Ordering::Relaxed),
+            total_rate_limited: self
+                .inner
+                .metrics
+                .total_rate_limited
+                .load(Ordering::Relaxed),
+            total_duplicates: self
+                .inner
+                .metrics
+                .total_duplicates
+                .load(Ordering::Relaxed),
+            total_trimmed_messages: self
+                .inner
+                .metrics
+                .total_trimmed_messages
+                .load(Ordering::Relaxed),
+            pending_messages,
+        }
+    }
+
+    pub fn channel_latest_seq(
+        &self,
+        caller: &DataCaller,
+        channel_id: &str,
+    ) -> DataTransferResult<u64> {
+        validate_caller(caller)?;
+        let cell = self.channel_cell(channel_id)?;
+        let state = lock_channel(cell.as_ref())?;
+        self.verify_scope(&state.channel, caller)?;
+        member_role(&state.members, caller.principal_id.as_str())?;
+        Ok(state.seq)
+    }
+
+    fn channel_cell(&self, channel_id: &str) -> DataTransferResult<Arc<ChannelCell>> {
+        self.inner
+            .channels
+            .get(channel_id)
+            .map(|entry| Arc::clone(entry.value()))
+            .ok_or(DataTransferError::ChannelNotFound)
+    }
+
+    fn verify_scope(&self, channel: &DataChannel, caller: &DataCaller) -> DataTransferResult<()> {
+        if channel.tenant_id == caller.tenant_id
+            && channel.organization_id == caller.organization_id
+        {
+            Ok(())
+        } else {
+            Err(DataTransferError::ChannelNotFound)
+        }
+    }
+
+    fn prune_expired_front(&self, state: &mut ChannelState, now: u64) {
+        while let Some(front) = state.log.front() {
+            if front
+                .expires_at_ms
+                .is_some_and(|expires_at| expires_at <= now)
+            {
+                if let Some(removed) = state.log.pop_front() {
+                    state.trimmed_through_seq = state.trimmed_through_seq.max(removed.seq);
+                    self.inner
+                        .metrics
+                        .total_trimmed_messages
+                        .fetch_add(1, Ordering::Relaxed);
+                }
+            } else {
+                break;
+            }
+        }
+    }
+}
+
+impl DataTransferRuntimeInner {
+    fn unregister_link(&self, key: LinkKey, generation: u64) {
+        let remove = self
+            .links
+            .get(&key)
+            .is_some_and(|entry| entry.generation == generation);
+        if remove {
+            self.links.remove(&key);
+        }
+    }
+}
+
+fn caller_from_link(key: &LinkKey) -> DataCaller {
+    DataCaller::new(
+        key.tenant_id.clone(),
+        key.organization_id.clone(),
+        key.principal_id.clone(),
+        key.principal_kind.clone(),
+    )
+    .with_device(key.device_id.clone())
+}
+
+fn lock_channel(cell: &ChannelCell) -> DataTransferResult<MutexGuard<'_, ChannelState>> {
+    cell.state
+        .lock()
+        .map_err(|_| DataTransferError::Internal("data channel state lock poisoned".into()))
+}
+
+fn member_role(
+    members: &HashMap<String, DataMember>,
+    principal_id: &str,
+) -> DataTransferResult<DataMemberRole> {
+    members
+        .get(principal_id)
+        .map(|member| member.role)
+        .ok_or(DataTransferError::AccessDenied)
+}
+
+fn acked_seq_for(state: &ChannelState, principal_id: &str) -> u64 {
+    let cursor = state
+        .cursors
+        .get(principal_id)
+        .copied()
+        .unwrap_or(0);
+    cursor.max(state.trimmed_through_seq).min(state.seq)
+}
+
+fn role_rank(role: DataMemberRole) -> u8 {
+    match role {
+        DataMemberRole::Owner => 0,
+        DataMemberRole::Publisher => 1,
+        DataMemberRole::Member => 2,
+        DataMemberRole::Subscriber => 3,
+    }
+}
+
+fn trim_log(state: &mut ChannelState, metrics: &Metrics, max_retained: usize) -> usize {
+    let mut trimmed = 0usize;
+    while state.log.len() > max_retained {
+        if let Some(removed) = state.log.pop_front() {
+            state.trimmed_through_seq = state.trimmed_through_seq.max(removed.seq);
+            trimmed += 1;
+            metrics
+                .total_trimmed_messages
+                .fetch_add(1, Ordering::Relaxed);
+        } else {
+            break;
+        }
+    }
+    trimmed
+}
+
+fn validate_caller(caller: &DataCaller) -> DataTransferResult<()> {
+    validate_identifier("tenantId", caller.tenant_id.as_str())?;
+    validate_identifier("principalId", caller.principal_id.as_str())?;
+    if caller.organization_id.trim().is_empty() {
+        return Err(DataTransferError::InvalidRequest(
+            "organizationId must not be empty".into(),
+        ));
+    }
+    if caller.principal_kind.trim().is_empty() {
+        return Err(DataTransferError::InvalidRequest(
+            "principalKind must not be empty".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_identifier(field: &str, value: &str) -> DataTransferResult<()> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_PRINCIPAL_ID_BYTES {
+        return Err(DataTransferError::InvalidRequest(format!(
+            "{field} must contain 1 to {MAX_PRINCIPAL_ID_BYTES} bytes"
+        )));
+    }
+    if trimmed.chars().any(|ch| ch.is_control()) {
+        return Err(DataTransferError::InvalidRequest(format!(
+            "{field} must not contain control characters"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_optional_string(field: &str, value: &str, max_bytes: usize) -> DataTransferResult<()> {
+    if value.len() > max_bytes {
+        return Err(DataTransferError::InvalidRequest(format!(
+            "{field} exceeds {max_bytes} bytes"
+        )));
+    }
+    if value.chars().any(|ch| ch.is_control()) {
+        return Err(DataTransferError::InvalidRequest(format!(
+            "{field} must not contain control characters"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> DataTransferResult<()> {
+    if metadata.len() > MAX_METADATA_ENTRIES {
+        return Err(DataTransferError::InvalidRequest(format!(
+            "metadata exceeds {MAX_METADATA_ENTRIES} entries"
+        )));
+    }
+    for (key, value) in metadata {
+        if key.is_empty() || key.len() > MAX_METADATA_KEY_BYTES {
+            return Err(DataTransferError::InvalidRequest(format!(
+                "metadata key must contain 1 to {MAX_METADATA_KEY_BYTES} bytes"
+            )));
+        }
+        if value.len() > MAX_METADATA_VALUE_BYTES {
+            return Err(DataTransferError::InvalidRequest(format!(
+                "metadata value exceeds {MAX_METADATA_VALUE_BYTES} bytes"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn encode_channel_cursor(updated_at_ms: u64, channel_id: &str) -> String {
+    let raw = format!("{updated_at_ms}:{channel_id}");
+    format!("dc1.{}", base64url_encode(raw.as_bytes()))
+}
+
+fn decode_channel_cursor(cursor: &str) -> DataTransferResult<(u64, String)> {
+    let encoded = cursor.strip_prefix("dc1.").ok_or_else(|| {
+        DataTransferError::InvalidRequest("cursor is not a data channel cursor".into())
+    })?;
+    let bytes = base64url_decode(encoded).ok_or_else(|| {
+        DataTransferError::InvalidRequest("cursor encoding is invalid".into())
+    })?;
+    let raw = String::from_utf8(bytes)
+        .map_err(|_| DataTransferError::InvalidRequest("cursor must be utf-8".into()))?;
+    let (updated_raw, channel_id) = raw
+        .split_once(':')
+        .ok_or_else(|| DataTransferError::InvalidRequest("cursor is malformed".into()))?;
+    let updated_at_ms = updated_raw
+        .parse::<u64>()
+        .map_err(|_| DataTransferError::InvalidRequest("cursor timestamp is invalid".into()))?;
+    if channel_id.trim().is_empty() {
+        return Err(DataTransferError::InvalidRequest(
+            "cursor channel id is invalid".into(),
+        ));
+    }
+    Ok((updated_at_ms, channel_id.to_owned()))
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
+}
+
+fn generate_id(prefix: &str) -> String {
+    let random_high = rand::random::<u64>();
+    let random_low = rand::random::<u64>();
+    format!("{prefix}_{random_high:016x}{random_low:016x}")
+}

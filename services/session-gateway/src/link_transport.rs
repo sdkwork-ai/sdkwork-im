@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::auth_context::RealtimeAuthContextResolver;
 use axum::http::{HeaderMap, HeaderValue, header};
@@ -8,11 +9,17 @@ use im_app_context::{AppContext, AppContextError};
 use sdkwork_im_ccp_binding_udp::{CCP_UDP_MAX_DATAGRAM_BYTES, UdpBinding};
 use sdkwork_im_ccp_codec_json::JsonEnvelopeCodec;
 use sdkwork_im_ccp_control::{AuthBindFrame, AuthOkFrame, ControlFrame, ErrorFrame};
-use sdkwork_im_ccp_core::{CcpEnvelope, ProtocolVersion, TransportBinding};
+use sdkwork_im_ccp_core::{CcpEnvelope, CcpRoute, ProtocolVersion, TransportBinding};
+use sdkwork_im_data_transfer::error::DataTransferError;
+use sdkwork_im_data_transfer::wire::{
+    CCP_DATA_ERROR_SCHEMA, CCP_DATA_FRAGMENT_SCHEMA, DataErrorPayload, build_fragment_view,
+};
+use sdkwork_im_data_transfer::{DataLinkRegistration, DataTransferRuntime};
 use sdkwork_im_runtime_link::{
     LinkConnectionKey, LinkConnectionRecord, LinkConnectionRegistry, LinkHelloError, LinkSession,
     LinkShardDispatcher, LinkTransportKind, OutboundQueuePolicy,
 };
+use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::sync::Semaphore;
@@ -22,15 +29,25 @@ use tracing::{info, warn};
 use crate::client_route_registration::ClientRouteRegistration;
 use crate::client_route_state::ClientRouteState;
 use crate::cluster_route_event_auth::validate_link_bind_addr_for_cleartext_tokens;
+use crate::data_transfer_protocol::{
+    data_caller_from_auth, data_error_payload, execute_stream_data_command,
+};
+use crate::link_business_contract::{
+    LinkClientBusinessFrame, validate_link_client_business_envelope,
+};
 use crate::link_framing::{
     read_framed_envelope, send_framed_control_frame, send_framed_error_and_close,
 };
 use crate::link_quic::{resolve_quic_bind_addr, spawn_quic_listener};
 use crate::link_realtime::{RealtimeFramedSessionInput, serve_realtime_framed_session};
+use crate::trace_identity::new_server_trace_id;
 use crate::{ApiError, RealtimePlaneAssembly};
 
 const REALTIME_TCP_BIND_ENV: &str = "SDKWORK_IM_REALTIME_TCP_BIND_ADDR";
 const REALTIME_UDP_BIND_ENV: &str = "SDKWORK_IM_REALTIME_UDP_BIND_ADDR";
+const REALTIME_UDP_DATA_SESSION_TTL_SECS_ENV: &str =
+    "SDKWORK_IM_REALTIME_UDP_DATA_SESSION_TTL_SECS";
+const REALTIME_UDP_DATA_SESSION_TTL_DEFAULT_SECS: u32 = 300;
 const REALTIME_MAX_LINK_CONNECTIONS_ENV: &str = "SDKWORK_IM_REALTIME_MAX_LINK_CONNECTIONS";
 const REALTIME_MAX_LINK_CONNECTIONS_DEFAULT: usize = 10_000;
 const REALTIME_HANDSHAKE_TIMEOUT_SECS_ENV: &str = "SDKWORK_IM_REALTIME_HANDSHAKE_TIMEOUT_SECS";
@@ -52,6 +69,16 @@ struct StreamLinkAuthResult {
 }
 
 #[derive(Clone)]
+struct UdpDataPeer {
+    token: String,
+    caller: sdkwork_im_data_transfer::DataCaller,
+    device_id: String,
+    peer_addr: Arc<Mutex<SocketAddr>>,
+    expires_at: Arc<Mutex<Instant>>,
+    link: DataLinkRegistration,
+}
+
+#[derive(Clone)]
 pub struct LinkTransportRuntime {
     assembly: RealtimePlaneAssembly,
     node_id: String,
@@ -60,6 +87,7 @@ pub struct LinkTransportRuntime {
     connection_semaphore: Arc<Semaphore>,
     route_registration: ClientRouteRegistration,
     auth_resolver: RealtimeAuthContextResolver,
+    udp_data_peers: Arc<Mutex<HashMap<String, UdpDataPeer>>>,
 }
 
 impl LinkTransportRuntime {
@@ -85,6 +113,7 @@ impl LinkTransportRuntime {
             connection_semaphore: Arc::new(Semaphore::new(resolve_max_link_connections())),
             route_registration,
             auth_resolver,
+            udp_data_peers: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -130,6 +159,7 @@ impl LinkTransportRuntime {
                 device_id: auth.device_id,
                 resume_after_seq: auth.resume_after_seq,
                 runtime: self.assembly.realtime_runtime(),
+                data_transfer: self.assembly.data_transfer_runtime(),
                 route_owner: self.route_registration.clone(),
             },
         )
@@ -282,7 +312,7 @@ impl LinkTransportRuntime {
             tokio::spawn(async move {
                 let _permit = permit;
                 if let Err(error) = runtime
-                    .serve_udp_datagram(reply_socket.as_ref(), peer_addr, datagram.as_slice())
+                    .serve_udp_datagram(&reply_socket, peer_addr, datagram.as_slice())
                     .await
                 {
                     warn!(
@@ -328,6 +358,7 @@ impl LinkTransportRuntime {
                 device_id: auth.device_id,
                 resume_after_seq: auth.resume_after_seq,
                 runtime: self.assembly.realtime_runtime(),
+                data_transfer: self.assembly.data_transfer_runtime(),
                 route_owner: self.route_registration.clone(),
             },
         )
@@ -489,6 +520,8 @@ impl LinkTransportRuntime {
             actor_kind: auth.actor_kind.clone(),
             device_id: Some(device_id.clone()),
             session_id: auth.session_id.clone(),
+            udp_session_token: None,
+            udp_session_ttl_secs: None,
         });
         send_framed_control_frame(writer, binding.clone(), &auth_ok).await?;
 
@@ -560,9 +593,172 @@ impl LinkTransportRuntime {
         })
     }
 
+    fn register_udp_data_peer(
+        &self,
+        auth: &AppContext,
+        device_id: &str,
+        session_id: Option<&str>,
+        peer_addr: SocketAddr,
+        socket: Arc<UdpSocket>,
+    ) -> Result<(String, u32), String> {
+        let ttl_secs = resolve_udp_data_session_ttl();
+        let ttl = Duration::from_secs(u64::from(ttl_secs));
+        let mut caller = data_caller_from_auth(auth, Some(device_id));
+        if let Some(session_id) = session_id {
+            caller = caller.with_session(session_id);
+        }
+        let mut peers = self
+            .udp_data_peers
+            .lock()
+            .map_err(|_| "udp data peer registry poisoned".to_owned())?;
+        for peer in peers.values() {
+            if peer.caller.tenant_id == caller.tenant_id
+                && peer.caller.organization_id == caller.organization_id
+                && peer.caller.principal_id == caller.principal_id
+                && peer.caller.principal_kind == caller.principal_kind
+                && peer.device_id == device_id
+            {
+                if let Ok(mut addr) = peer.peer_addr.lock() {
+                    *addr = peer_addr;
+                }
+                if let Ok(mut expires_at) = peer.expires_at.lock() {
+                    *expires_at = Instant::now() + ttl;
+                }
+                return Ok((peer.token.clone(), ttl_secs));
+            }
+        }
+        let data_transfer = self.assembly.data_transfer_runtime();
+        let (link, receiver) = data_transfer
+            .register_link(&caller, device_id)
+            .map_err(|error| error.to_string())?;
+        let token = format!("udp_{:032x}", rand::random::<u128>());
+        let peer_addr_shared = Arc::new(Mutex::new(peer_addr));
+        let expires_at = Arc::new(Mutex::new(Instant::now() + ttl));
+        peers.insert(
+            token.clone(),
+            UdpDataPeer {
+                token: token.clone(),
+                caller: caller.clone(),
+                device_id: device_id.to_owned(),
+                peer_addr: peer_addr_shared.clone(),
+                expires_at: expires_at.clone(),
+                link,
+            },
+        );
+        drop(peers);
+        let route = CcpRoute::new(
+            caller.tenant_id.clone(),
+            Some(caller.principal_id.clone()),
+            Some(device_id.to_owned()),
+        );
+        let peers_registry = self.udp_data_peers.clone();
+        let device_id_owned = device_id.to_owned();
+        tokio::spawn(async move {
+            run_udp_data_peer_task(
+                socket,
+                receiver,
+                peer_addr_shared,
+                expires_at,
+                data_transfer,
+                peers_registry,
+                token,
+                route,
+                device_id_owned,
+            )
+            .await;
+        });
+        Ok((token, ttl_secs))
+    }
+
+    fn handle_udp_data_command(
+        &self,
+        envelope: &CcpEnvelope,
+        payload_value: &Value,
+        frame_type: &str,
+    ) -> Vec<u8> {
+        let validation = validate_link_client_business_envelope(
+            envelope,
+            &LinkClientBusinessFrame {
+                frame_type: frame_type.to_owned(),
+            },
+        );
+        if let Err(message) = validation {
+            return encode_udp_data_error(&DataTransferError::InvalidRequest(message));
+        }
+        if !matches!(frame_type, "data.subscribe" | "data.publish" | "data.pull" | "data.ack") {
+            return encode_udp_data_error(&DataTransferError::InvalidRequest(format!(
+                "unsupported udp data command: {frame_type}"
+            )));
+        }
+        let Some(token) = payload_value
+            .get("dataSessionToken")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
+            return encode_udp_data_error(&DataTransferError::InvalidRequest(
+                "dataSessionToken is required for udp data frames".into(),
+            ));
+        };
+        let peer = {
+            let peers = match self.udp_data_peers.lock() {
+                Ok(guard) => guard,
+                Err(_) => {
+                    return encode_udp_data_error(&DataTransferError::Internal(
+                        "udp data peer registry poisoned".into(),
+                    ));
+                }
+            };
+            match peers.get(token) {
+                Some(peer)
+                    if peer
+                        .expires_at
+                        .lock()
+                        .map(|expires| Instant::now() < *expires)
+                        .unwrap_or(false) =>
+                {
+                    Some(peer.clone())
+                }
+                _ => None,
+            }
+        };
+        let Some(peer) = peer else {
+            return encode_udp_data_error(&DataTransferError::InvalidRequest(
+                "udp data session token is invalid or expired".into(),
+            ));
+        };
+        if let Ok(mut expires_at) = peer.expires_at.lock() {
+            *expires_at =
+                Instant::now() + Duration::from_secs(u64::from(resolve_udp_data_session_ttl()));
+        }
+        let data_transfer = self.assembly.data_transfer_runtime();
+        let response = execute_stream_data_command(
+            &data_transfer,
+            &peer.link,
+            &peer.caller,
+            peer.device_id.as_str(),
+            frame_type,
+            payload_value,
+        );
+        let Some((kind, schema, value)) = response else {
+            return encode_udp_data_error(&DataTransferError::InvalidRequest(format!(
+                "unsupported udp data command: {frame_type}"
+            )));
+        };
+        let route = CcpRoute::new(
+            peer.caller.tenant_id.clone(),
+            Some(peer.caller.principal_id.clone()),
+            Some(peer.device_id.clone()),
+        );
+        match encode_udp_business_envelope(Some(route), kind, schema, value) {
+            Ok(bytes) => bytes,
+            Err(error) => encode_udp_data_error(&DataTransferError::Internal(error)),
+        }
+    }
+
     async fn serve_udp_datagram(
         &self,
-        socket: &UdpSocket,
+        socket: &Arc<UdpSocket>,
         peer_addr: SocketAddr,
         datagram: &[u8],
     ) -> Result<(), String> {
@@ -573,6 +769,29 @@ impl LinkTransportRuntime {
             .map_err(|error| format!("udp datagram decode failed: {error}"))?;
         if envelope.binding != TransportBinding::Udp1 {
             return Err("udp datagram must use ccp/udp/1 binding".into());
+        }
+
+        if matches!(envelope.kind.as_str(), "cmd" | "ack") {
+            let payload_value: Value = serde_json::from_str(envelope.payload.as_str())
+                .map_err(|error| format!("udp data payload is not valid json: {error}"))?;
+            let frame_type = payload_value
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
+            let response_bytes = self.handle_udp_data_command(&envelope, &payload_value, frame_type.as_str());
+            socket
+                .send_to(response_bytes.as_slice(), peer_addr)
+                .await
+                .map_err(|error| format!("udp data response send failed: {error}"))?;
+            info!(
+                target: "sdkwork.im",
+                event = "im.link.udp.data_responded",
+                peer = %peer_addr,
+                frame = frame_type.as_str(),
+                "udp data datagram handled"
+            );
+            return Ok(());
         }
 
         let response = match decode_control_frame(&envelope, envelope.kind.as_str())? {
@@ -639,11 +858,16 @@ impl LinkTransportRuntime {
                     })
                 } else {
                     link_session.mark_authenticated();
-                    let device_id = auth_bind_frame
+                    let device_id = match auth_bind_frame
                         .device_id
                         .clone()
                         .or_else(|| auth.device_id.clone())
-                        .expect("device_id validated above");
+                    {
+                        Some(value) => value,
+                        None => {
+                            return Err("udp auth_bind device_id validation failed".into());
+                        }
+                    };
                     if let Err(error) = self.route_registration.prepare_active_client_route(
                         &auth,
                         device_id.as_str(),
@@ -668,12 +892,29 @@ impl LinkTransportRuntime {
                             shard_id,
                             session_id: auth_bind_frame.session_id.clone(),
                         });
+                        let session_id = auth_bind_frame
+                            .session_id
+                            .as_deref()
+                            .or(auth.session_id.as_deref());
+                        let (udp_session_token, udp_session_ttl_secs) = self
+                            .register_udp_data_peer(
+                                &auth,
+                                device_id.as_str(),
+                                session_id,
+                                peer_addr,
+                                socket.clone(),
+                            )
+                            .map_err(|error| {
+                                format!("udp data session registration failed: {error}")
+                            })?;
                         ControlFrame::AuthOk(AuthOkFrame {
                             tenant_id: auth.tenant_id,
                             principal_id: auth.actor_id,
                             actor_kind: auth.actor_kind,
                             device_id: Some(device_id),
                             session_id: auth_bind_frame.session_id,
+                            udp_session_token: Some(udp_session_token),
+                            udp_session_ttl_secs: Some(udp_session_ttl_secs),
                         })
                     }
                 }
@@ -686,6 +927,7 @@ impl LinkTransportRuntime {
         };
 
         let response_envelope = encode_udp_control_envelope(&response)?;
+        let _ = &response_envelope;
         socket
             .send_to(response_envelope.as_slice(), peer_addr)
             .await
@@ -698,6 +940,136 @@ impl LinkTransportRuntime {
             "udp link datagram handled"
         );
         Ok(())
+    }
+}
+
+fn resolve_udp_data_session_ttl() -> u32 {
+    std::env::var(REALTIME_UDP_DATA_SESSION_TTL_SECS_ENV)
+        .ok()
+        .and_then(|value| value.trim().parse::<u32>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(REALTIME_UDP_DATA_SESSION_TTL_DEFAULT_SECS)
+}
+
+fn encode_udp_business_envelope(
+    route: Option<CcpRoute>,
+    kind: &str,
+    schema: &str,
+    payload: Value,
+) -> Result<Vec<u8>, String> {
+    let trace_id = new_server_trace_id();
+    let envelope = CcpEnvelope::new(
+        ProtocolVersion::new("ccp", 1, 0),
+        TransportBinding::Udp1,
+        kind,
+        schema,
+        None,
+        route,
+        std::iter::empty::<String>(),
+        Some(trace_id),
+        payload.to_string(),
+    );
+    UdpBinding::new()
+        .encode(&envelope, &JsonEnvelopeCodec::new())
+        .map(|message| message.payload)
+        .map_err(|error| format!("udp data envelope encode failed: {error}"))
+}
+
+fn encode_udp_data_error(error: &DataTransferError) -> Vec<u8> {
+    let payload = data_error_payload(error);
+    encode_udp_business_envelope(None, "error", CCP_DATA_ERROR_SCHEMA, payload).unwrap_or_default()
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_udp_data_peer_task(
+    socket: Arc<UdpSocket>,
+    mut receiver: tokio::sync::mpsc::Receiver<sdkwork_im_data_transfer::DataDelivery>,
+    peer_addr: Arc<Mutex<SocketAddr>>,
+    expires_at: Arc<Mutex<Instant>>,
+    data_transfer: Arc<DataTransferRuntime>,
+    peers: Arc<Mutex<HashMap<String, UdpDataPeer>>>,
+    token: String,
+    route: CcpRoute,
+    device_id: String,
+) {
+    loop {
+        let expired = expires_at
+            .lock()
+            .map(|deadline| Instant::now() >= *deadline)
+            .unwrap_or(true);
+        if expired {
+            break;
+        }
+        let sleep = tokio::time::sleep(Duration::from_millis(500));
+        tokio::pin!(sleep);
+        tokio::select! {
+            _ = &mut sleep => continue,
+            delivery = receiver.recv() => {
+                let Some(delivery) = delivery else {
+                    break;
+                };
+                let payload_len = delivery.message.payload.len();
+                if payload_len == 0 {
+                    continue;
+                }
+                let chunk_size = data_transfer
+                    .config()
+                    .udp_fragment_payload_bytes
+                    .max(256);
+                let fragment_count = payload_len.div_ceil(chunk_size);
+                let mut send_failed = false;
+                for (index, chunk) in delivery.message.payload.chunks(chunk_size).enumerate() {
+                    let fragment = build_fragment_view(
+                        &delivery.message,
+                        delivery.channel_mode,
+                        index,
+                        fragment_count,
+                        chunk,
+                    );
+                    let value = match serde_json::to_value(fragment) {
+                        Ok(value) => value,
+                        Err(_) => {
+                            send_failed = true;
+                            break;
+                        }
+                    };
+                    let bytes = match encode_udp_business_envelope(
+                        Some(route.clone()),
+                        "evt",
+                        CCP_DATA_FRAGMENT_SCHEMA,
+                        value,
+                    ) {
+                        Ok(bytes) => bytes,
+                        Err(_) => {
+                            send_failed = true;
+                            break;
+                        }
+                    };
+                    let target = peer_addr
+                        .lock()
+                        .map(|addr| *addr)
+                        .unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], 0)));
+                    if let Err(error) = socket.send_to(bytes.as_slice(), target).await {
+                        warn!(
+                            target: "sdkwork.im",
+                            event = "im.link.udp.data_push_failed",
+                            peer = %target,
+                            device_id = %device_id,
+                            %error,
+                            "udp data push failed"
+                        );
+                        send_failed = true;
+                        break;
+                    }
+                }
+                if send_failed {
+                    break;
+                }
+            }
+        }
+    }
+    if let Ok(mut map) = peers.lock() {
+        map.remove(token.as_str());
     }
 }
 
@@ -1208,7 +1580,7 @@ mod tests {
                 for _ in 0..2 {
                     let (length, peer) = socket.recv_from(&mut buffer).await.expect("udp recv");
                     runtime
-                        .serve_udp_datagram(socket.as_ref(), peer, &buffer[..length])
+                        .serve_udp_datagram(&socket, peer, &buffer[..length])
                         .await
                         .expect("udp datagram should be handled");
                 }
@@ -1284,7 +1656,7 @@ mod tests {
                 let mut buffer = vec![0_u8; CCP_UDP_MAX_DATAGRAM_BYTES];
                 let (length, peer) = socket.recv_from(&mut buffer).await.expect("udp recv");
                 runtime
-                    .serve_udp_datagram(socket.as_ref(), peer, &buffer[..length])
+                    .serve_udp_datagram(&socket, peer, &buffer[..length])
                     .await
                     .expect("udp datagram should be handled");
             }

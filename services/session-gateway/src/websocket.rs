@@ -26,10 +26,16 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio::time::{interval, timeout};
 
+use sdkwork_im_data_transfer::{DataLinkRegistration, DataTransferRuntime};
+
 use crate::{
     RealtimeDeliveryRuntime, RealtimeEventWindowQuery, RealtimeRuntimeError,
     RealtimeSubscriptionItemInput,
     client_route_registration::ClientRouteRegistration,
+    data_transfer_protocol::{
+        data_caller_from_auth, data_frame_payload, data_frame_schema,
+        execute_stream_data_command,
+    },
     link_business_contract::{LinkClientBusinessFrame, validate_link_client_business_envelope},
     realtime::RealtimeWindowCheckpoint,
     trace_identity::new_server_trace_id,
@@ -118,6 +124,8 @@ struct ClientFrameEnvelope {
     acked_seq: Option<u64>,
     #[serde(default)]
     nack_through_seq: Option<u64>,
+    #[serde(skip)]
+    raw_payload: Option<Value>,
 }
 
 #[derive(Debug)]
@@ -376,6 +384,7 @@ pub async fn serve_realtime_websocket<R: RealtimeRouteOwner>(
     auth: AppContext,
     device_id: String,
     runtime: Arc<RealtimeDeliveryRuntime>,
+    data_transfer: Arc<DataTransferRuntime>,
     route_owner: R,
     wire_mode: RealtimeWebsocketMode,
     frame_rate_limiter: crate::websocket_frame_rate_limit::WebsocketFrameRateLimiter,
@@ -604,6 +613,12 @@ pub async fn serve_realtime_websocket<R: RealtimeRouteOwner>(
     activate_link_session(&mut link_session, &checkpoint);
     let mut outbound_queue =
         link_session.start_outbound_queue(resume_after_seq, checkpoint.latest_realtime_seq);
+    let data_caller = data_caller_from_auth(&auth, Some(device_id.as_str()));
+    let (data_link, mut data_receiver) =
+        match data_transfer.register_link(&data_caller, device_id.as_str()) {
+            Ok(value) => value,
+            Err(_) => return,
+        };
 
     if !ensure_current_route_session_or_close(&mut socket, &route_owner, &auth, device_id.as_str())
         .await
@@ -751,6 +766,27 @@ pub async fn serve_realtime_websocket<R: RealtimeRouteOwner>(
 
     loop {
         tokio::select! {
+            delivery = data_receiver.recv() => {
+                last_activity = tokio::time::Instant::now();
+                let Some(delivery) = delivery else {
+                    break;
+                };
+                let payload = data_frame_payload(&delivery);
+                if send_business_payload(
+                    &mut socket,
+                    wire_mode,
+                    &ccp_runtime,
+                    &route,
+                    "evt",
+                    data_frame_schema(),
+                    payload,
+                )
+                .await
+                .is_err()
+                {
+                    break;
+                }
+            }
             // Server-initiated heartbeat: periodically send a heartbeat frame to keep
             // the connection alive through proxies/LBs and to detect silent peer disconnects.
             // Also enforces idle timeout so sessions that stop making progress are reclaimed.
@@ -818,6 +854,8 @@ pub async fn serve_realtime_websocket<R: RealtimeRouteOwner>(
                 if !handle_route_epoch_change(
                     &mut socket,
                     &runtime,
+                    &data_transfer,
+                    &data_link,
                     &route_owner,
                     &auth,
                     auth.tenant_id.as_str(),
@@ -1043,6 +1081,8 @@ pub async fn serve_realtime_websocket<R: RealtimeRouteOwner>(
                 let keep_open = handle_client_message(
                     &mut socket,
                     &runtime,
+                    &data_transfer,
+                    &data_link,
                     &route_owner,
                     &auth,
                     auth.tenant_id.as_str(),
@@ -1080,6 +1120,8 @@ struct CcpHandshakeContext<'a> {
 async fn handle_route_epoch_change(
     socket: &mut WebSocket,
     runtime: &RealtimeDeliveryRuntime,
+    data_transfer: &Arc<DataTransferRuntime>,
+    data_link: &DataLinkRegistration,
     route_owner: &dyn RealtimeRouteOwner,
     auth: &AppContext,
     tenant_id: &str,
@@ -1103,6 +1145,8 @@ async fn handle_route_epoch_change(
             let keep_open = handle_client_message(
                 socket,
                 runtime,
+                data_transfer,
+                data_link,
                 route_owner,
                 auth,
                 tenant_id,
@@ -1278,6 +1322,8 @@ async fn complete_ccp_handshake(
         actor_kind: link_session.actor_kind.clone(),
         device_id: Some(link_session.device_id.clone()),
         session_id: link_session.session_id.clone(),
+        udp_session_token: None,
+        udp_session_ttl_secs: None,
     });
     if context
         .ccp_runtime
@@ -1657,6 +1703,8 @@ impl BufferedPushDrainDriver<'_> {
 async fn handle_client_message(
     socket: &mut WebSocket,
     runtime: &RealtimeDeliveryRuntime,
+    data_transfer: &Arc<DataTransferRuntime>,
+    data_link: &DataLinkRegistration,
     route_owner: &dyn RealtimeRouteOwner,
     auth: &AppContext,
     tenant_id: &str,
@@ -2159,6 +2207,43 @@ async fn handle_client_message(
                     }
                     true
                 }
+                "data.subscribe" | "data.publish" | "data.pull" | "data.ack" => {
+                    let data_caller = data_caller_from_auth(auth, Some(device_id));
+                    let raw_payload = frame.raw_payload.clone().unwrap_or(Value::Null);
+                    match execute_stream_data_command(
+                        data_transfer,
+                        data_link,
+                        &data_caller,
+                        device_id,
+                        frame.frame_type.as_str(),
+                        &raw_payload,
+                    ) {
+                        Some((kind, schema, payload)) => {
+                            let _ = send_business_payload(
+                                socket,
+                                wire_mode,
+                                ccp_runtime,
+                                route,
+                                kind,
+                                schema,
+                                payload,
+                            )
+                            .await;
+                        }
+                        None => {
+                            let _ = send_business_error(
+                                socket,
+                                wire_mode,
+                                ccp_runtime,
+                                route,
+                                "frame_type_unsupported",
+                                format!("unsupported frame type: {}", frame.frame_type),
+                            )
+                            .await;
+                        }
+                    }
+                    true
+                }
                 "events.ack" => {
                     let Some(acked_seq) = frame.acked_seq else {
                         let _ = send_business_error(
@@ -2353,9 +2438,14 @@ fn decode_client_frame(
 ) -> Result<DecodedClientFrame, ClientFrameDecodeError> {
     match wire_mode {
         RealtimeWebsocketMode::LegacyJson => match message {
-            Message::Text(text) => serde_json::from_str(text.as_str())
-                .map(DecodedClientFrame::Business)
-                .map_err(|_| ClientFrameDecodeError::new("frame must be valid json")),
+            Message::Text(text) => {
+                let raw: Value = serde_json::from_str(text.as_str())
+                    .map_err(|_| ClientFrameDecodeError::new("frame must be valid json"))?;
+                let mut frame: ClientFrameEnvelope = serde_json::from_value(raw.clone())
+                    .map_err(|_| ClientFrameDecodeError::new("frame must be valid json"))?;
+                frame.raw_payload = Some(raw);
+                Ok(DecodedClientFrame::Business(frame))
+            }
             Message::Binary(_) => Err(ClientFrameDecodeError::new(
                 "binary websocket frames are not supported",
             )),
@@ -2385,10 +2475,13 @@ fn decode_client_frame(
                     ))),
                 };
             }
-            let frame: ClientFrameEnvelope = serde_json::from_str(envelope.payload.as_str())
-                .map_err(|error| {
-                    ClientFrameDecodeError::new(format!("ccp payload must be valid json: {error}"))
-                })?;
+            let raw: Value = serde_json::from_str(envelope.payload.as_str()).map_err(|error| {
+                ClientFrameDecodeError::new(format!("ccp payload must be valid json: {error}"))
+            })?;
+            let mut frame: ClientFrameEnvelope = serde_json::from_value(raw.clone()).map_err(|error| {
+                ClientFrameDecodeError::new(format!("ccp payload must be valid json: {error}"))
+            })?;
+            frame.raw_payload = Some(raw);
             if envelope.route.is_some() {
                 return Err(ClientFrameDecodeError::new(
                     ccp_client_route_metadata_error(),

@@ -43,7 +43,7 @@ fn test_realtime_websocket_upgrade_prepares_runtime_link_handoff_owner() {
         Some(crate::CCP_WEBSOCKET_SUBPROTOCOL),
         AppContext {
             tenant_id: "100001".into(),
-            organization_id: None,
+            organization_id: "0".into(),
             user_id: "1".into(),
             actor_id: "1".into(),
             actor_kind: "user".into(),
@@ -58,6 +58,7 @@ fn test_realtime_websocket_upgrade_prepares_runtime_link_handoff_owner() {
         },
         "d_pad".into(),
         runtime.clone(),
+        Arc::new(sdkwork_im_data_transfer::DataTransferRuntime::from_env()),
         crate::client_route_registration::ClientRouteRegistration::new(
             "node_a".into(),
             Arc::new(crate::RealtimeClusterBridge::default()),

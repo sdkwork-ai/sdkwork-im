@@ -1,0 +1,215 @@
+use std::sync::Arc;
+
+use im_app_context::AppContext;
+use sdkwork_im_data_transfer::error::DataTransferError;
+use sdkwork_im_data_transfer::model::{DataCaller, DataDeliveryTier, DataTransportProtocol};
+use sdkwork_im_data_transfer::wire::{
+    CCP_DATA_ACKED_SCHEMA, CCP_DATA_ACK_SCHEMA, CCP_DATA_ERROR_SCHEMA, CCP_DATA_FRAME_SCHEMA,
+    CCP_DATA_FRAGMENT_SCHEMA, CCP_DATA_PUBLISHED_SCHEMA, CCP_DATA_PUBLISH_SCHEMA,
+    CCP_DATA_PULL_SCHEMA, CCP_DATA_SUBSCRIBED_SCHEMA, CCP_DATA_SUBSCRIBE_SCHEMA,
+    CCP_DATA_WINDOW_SCHEMA, DataAckPayload, DataAckedPayload, DataErrorPayload, DataFramePayload,
+    DataPullPayload, DataPublishPayload, DataPublishedPayload, DataSubscribePayload,
+    DataSubscribedPayload, DataWindowPayload,
+};
+use sdkwork_im_data_transfer::{DataLinkRegistration, DataTransferRuntime};
+use serde_json::Value;
+
+pub(crate) fn data_caller_from_auth(auth: &AppContext, device_id: Option<&str>) -> DataCaller {
+    let mut caller = DataCaller::new(
+        auth.tenant_id.clone(),
+        auth.organization_id.clone(),
+        auth.actor_id.clone(),
+        auth.actor_kind.clone(),
+    );
+    let effective_device = device_id.or(auth.device_id.as_deref());
+    if let Some(device_id) = effective_device {
+        caller = caller.with_device(device_id);
+    }
+    if let Some(session_id) = auth.session_id.as_deref() {
+        caller = caller.with_session(session_id);
+    }
+    caller
+}
+
+pub(crate) fn data_command_kind(frame_type: &str) -> Option<(&'static str, &'static str)> {
+    match frame_type {
+        "data.subscribe" => Some(("cmd", CCP_DATA_SUBSCRIBE_SCHEMA)),
+        "data.publish" => Some(("cmd", CCP_DATA_PUBLISH_SCHEMA)),
+        "data.pull" => Some(("cmd", CCP_DATA_PULL_SCHEMA)),
+        "data.ack" => Some(("ack", CCP_DATA_ACK_SCHEMA)),
+        _ => None,
+    }
+}
+
+/// Executes one data command received from a connected stream link. Returns
+/// the CCP response `(kind, schema, payload)` ready to be written back.
+pub(crate) fn execute_stream_data_command(
+    data_transfer: &Arc<DataTransferRuntime>,
+    data_link: &DataLinkRegistration,
+    caller: &DataCaller,
+    device_id: &str,
+    frame_type: &str,
+    raw_payload: &Value,
+) -> Option<(&'static str, &'static str, Value)> {
+    let (_, _) = data_command_kind(frame_type)?;
+    let response = execute_command_inner(
+        data_transfer,
+        data_link,
+        caller,
+        device_id,
+        frame_type,
+        raw_payload,
+    );
+    Some(match response {
+        Ok((kind, schema, payload)) => (kind, schema, payload),
+        Err(error) => {
+            let payload = DataErrorPayload::from_error(&error);
+            let value = serde_json::to_value(payload).unwrap_or_else(|_| {
+                serde_json::json!({
+                    "type": "error",
+                    "code": error.code(),
+                    "message": error.to_string()
+                })
+            });
+            ("error", CCP_DATA_ERROR_SCHEMA, value)
+        }
+    })
+}
+
+fn execute_command_inner(
+    data_transfer: &Arc<DataTransferRuntime>,
+    data_link: &DataLinkRegistration,
+    caller: &DataCaller,
+    device_id: &str,
+    frame_type: &str,
+    raw_payload: &Value,
+) -> Result<(&'static str, &'static str, Value), DataTransferError> {
+    match frame_type {
+        "data.subscribe" => {
+            let payload: DataSubscribePayload = serde_json::from_value(raw_payload.clone())
+                .map_err(|error| {
+                    DataTransferError::InvalidRequest(format!(
+                        "invalid data.subscribe payload: {error}"
+                    ))
+                })?;
+            let views =
+                data_transfer.refresh_link_subscriptions(data_link, &payload.channel_ids)?;
+            let payload = DataSubscribedPayload::new(views);
+            let value = serde_json::to_value(payload).map_err(|error| {
+                DataTransferError::Internal(format!("serialize data.subscribed failed: {error}"))
+            })?;
+            Ok(("evt", CCP_DATA_SUBSCRIBED_SCHEMA, value))
+        }
+        "data.publish" => {
+            let payload: DataPublishPayload = serde_json::from_value(raw_payload.clone())
+                .map_err(|error| {
+                    DataTransferError::InvalidRequest(format!(
+                        "invalid data.publish payload: {error}"
+                    ))
+                })?;
+            let mut request = payload.into_domain()?;
+            if request.exclude_device_id.is_none() {
+                request.exclude_device_id = Some(device_id.to_owned());
+            }
+            let outcome = data_transfer.publish(caller, request.channel_id.as_str(), request)?;
+            let payload = DataPublishedPayload::new(
+                &outcome.message,
+                outcome.duplicate,
+                outcome.delivered_links,
+                outcome.dropped_links,
+            );
+            let value = serde_json::to_value(payload).map_err(|error| {
+                DataTransferError::Internal(format!("serialize data.published failed: {error}"))
+            })?;
+            Ok(("evt", CCP_DATA_PUBLISHED_SCHEMA, value))
+        }
+        "data.pull" => {
+            let payload: DataPullPayload =
+                serde_json::from_value(raw_payload.clone()).map_err(|error| {
+                    DataTransferError::InvalidRequest(format!(
+                        "invalid data.pull payload: {error}"
+                    ))
+                })?;
+            let outcome = data_transfer.pull_messages(
+                caller,
+                payload.channel_id.as_str(),
+                payload.after_seq,
+                payload.limit.map(|value| value as usize),
+            )?;
+            let payload = DataWindowPayload::new(outcome);
+            let value = serde_json::to_value(payload).map_err(|error| {
+                DataTransferError::Internal(format!("serialize data.window failed: {error}"))
+            })?;
+            Ok(("evt", CCP_DATA_WINDOW_SCHEMA, value))
+        }
+        "data.ack" => {
+            let payload: DataAckPayload =
+                serde_json::from_value(raw_payload.clone()).map_err(|error| {
+                    DataTransferError::InvalidRequest(format!(
+                        "invalid data.ack payload: {error}"
+                    ))
+                })?;
+            let (acked_seq, trimmed_through_seq) =
+                data_transfer.ack(caller, payload.channel_id.as_str(), payload.acked_seq)?;
+            let payload = DataAckedPayload {
+                frame_type: "data.acked".into(),
+                channel_id: payload.channel_id,
+                acked_seq,
+                trimmed_through_seq,
+            };
+            let value = serde_json::to_value(payload).map_err(|error| {
+                DataTransferError::Internal(format!("serialize data.acked failed: {error}"))
+            })?;
+            Ok(("ack", CCP_DATA_ACKED_SCHEMA, value))
+        }
+        other => Err(DataTransferError::InvalidRequest(format!(
+            "unsupported data command: {other}"
+        ))),
+    }
+}
+
+pub(crate) fn data_frame_payload(delivery: &sdkwork_im_data_transfer::DataDelivery) -> Value {
+    match serde_json::to_value(DataFramePayload::new(delivery)) {
+        Ok(value) => value,
+        Err(error) => serde_json::json!({
+            "type": "error",
+            "code": "data_serialize_failed",
+            "message": error.to_string()
+        }),
+    }
+}
+
+pub(crate) fn data_error_payload(error: &DataTransferError) -> Value {
+    serde_json::to_value(DataErrorPayload::from_error(error)).unwrap_or_else(|_| {
+        serde_json::json!({
+            "type": "error",
+            "code": error.code(),
+            "message": error.to_string()
+        })
+    })
+}
+
+pub(crate) fn data_fragment_schema() -> &'static str {
+    CCP_DATA_FRAGMENT_SCHEMA
+}
+
+pub(crate) fn data_frame_schema() -> &'static str {
+    CCP_DATA_FRAME_SCHEMA
+}
+
+pub(crate) fn default_protocol_for_transport(binding: &sdkwork_im_ccp_core::TransportBinding) -> DataTransportProtocol {
+    match binding {
+        sdkwork_im_ccp_core::TransportBinding::Udp1 => DataTransportProtocol::Udp,
+        sdkwork_im_ccp_core::TransportBinding::Tcp1 => DataTransportProtocol::Tcp,
+        sdkwork_im_ccp_core::TransportBinding::Quic1 => DataTransportProtocol::Quic,
+        sdkwork_im_ccp_core::TransportBinding::Ws1 => DataTransportProtocol::WebSocket,
+        _ => DataTransportProtocol::Http,
+    }
+}
+
+pub(crate) fn default_tier_for_transport(binding: &sdkwork_im_ccp_core::TransportBinding) -> DataDeliveryTier {
+    match binding {
+        sdkwork_im_ccp_core::TransportBinding::Udp1 => DataDeliveryTier::Realtime,
+        _ => DataDeliveryTier::Standard,
+    }
+}

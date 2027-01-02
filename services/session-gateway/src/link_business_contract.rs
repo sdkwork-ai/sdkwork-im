@@ -10,6 +10,10 @@ pub fn expected_link_business_contract(frame_type: &str) -> Option<(&'static str
         "subscriptions.sync" => Some(("cmd", "cc.realtime.subscriptions.sync.v1")),
         "events.pull" => Some(("cmd", "cc.realtime.events.pull.v1")),
         "events.ack" => Some(("ack", "cc.realtime.events.ack.v1")),
+        "data.subscribe" => Some(("cmd", "cc.data.subscribe.v1")),
+        "data.publish" => Some(("cmd", "cc.data.publish.v1")),
+        "data.pull" => Some(("cmd", "cc.data.pull.v1")),
+        "data.ack" => Some(("ack", "cc.data.ack.v1")),
         _ => None,
     }
 }

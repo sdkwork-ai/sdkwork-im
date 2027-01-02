@@ -66,6 +66,38 @@ fn api_error_kind(status: &axum::http::StatusCode) -> WebFrameworkErrorKind {
     }
 }
 
+impl From<sdkwork_im_data_transfer::DataTransferError> for ApiError {
+    fn from(value: sdkwork_im_data_transfer::DataTransferError) -> Self {
+        use sdkwork_im_data_transfer::DataTransferError;
+        let status = match &value {
+            DataTransferError::ChannelNotFound
+            | DataTransferError::MemberNotFound
+            | DataTransferError::LinkNotFound => axum::http::StatusCode::NOT_FOUND,
+            DataTransferError::AccessDenied => axum::http::StatusCode::FORBIDDEN,
+            DataTransferError::ChannelAlreadyExists
+            | DataTransferError::MemberAlreadyExists => axum::http::StatusCode::CONFLICT,
+            DataTransferError::InvalidRequest(_)
+            | DataTransferError::InvalidChannelMode(_)
+            | DataTransferError::FragmentError(_) => axum::http::StatusCode::BAD_REQUEST,
+            DataTransferError::PayloadTooLarge { .. } => {
+                axum::http::StatusCode::PAYLOAD_TOO_LARGE
+            }
+            DataTransferError::RateLimited { .. } => {
+                axum::http::StatusCode::TOO_MANY_REQUESTS
+            }
+            DataTransferError::CapacityExceeded(_) => {
+                axum::http::StatusCode::SERVICE_UNAVAILABLE
+            }
+            DataTransferError::Internal(_) => axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self {
+            status,
+            code: value.code(),
+            message: value.to_string(),
+        }
+    }
+}
+
 impl From<AppContextError> for ApiError {
     fn from(value: AppContextError) -> Self {
         Self {

@@ -10,6 +10,14 @@ pub const REALTIME_EVENTS: &str = "/im/v3/api/realtime/events";
 pub const PRESENCE_HEARTBEAT: &str = "/im/v3/api/presence/heartbeat";
 pub const PRESENCE_ME: &str = "/im/v3/api/presence/me";
 
+pub const DATA_CHANNELS: &str = "/im/v3/api/data/channels";
+pub const DATA_CHANNEL: &str = "/im/v3/api/data/channels/{channelId}";
+pub const DATA_CHANNEL_MEMBERS: &str = "/im/v3/api/data/channels/{channelId}/members";
+pub const DATA_CHANNEL_MEMBER: &str = "/im/v3/api/data/channels/{channelId}/members/{principalId}";
+pub const DATA_CHANNEL_MESSAGES: &str = "/im/v3/api/data/channels/{channelId}/messages";
+pub const DATA_CHANNEL_ACK: &str = "/im/v3/api/data/channels/{channelId}/ack";
+pub const DATA_STATS: &str = "/im/v3/api/data/stats";
+
 #[cfg(test)]
 mod tests {
     use super::*;

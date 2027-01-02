@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::extract::Extension;
 use axum::http::HeaderMap;
 use im_app_context::AppContext;
+use sdkwork_im_data_transfer::DataTransferRuntime;
 
 use crate::client_route_registration::ClientRouteRegistration;
 use crate::{ApiError, AppState, RealtimeDeliveryRuntime, resolve_requested_device_id};
@@ -11,6 +12,7 @@ pub(crate) struct RealtimeWebsocketRouteContext {
     pub auth: AppContext,
     pub device_id: String,
     pub runtime: Arc<RealtimeDeliveryRuntime>,
+    pub data_transfer: Arc<DataTransferRuntime>,
     pub route_owner: ClientRouteRegistration,
 }
 
@@ -47,6 +49,7 @@ pub(crate) async fn prepare_realtime_websocket_route(
         auth,
         device_id,
         runtime: state.realtime_runtime.clone(),
+        data_transfer: state.data_transfer.clone(),
         route_owner: state.client_route_registration.clone(),
     })
 }

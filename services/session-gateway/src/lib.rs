@@ -4,9 +4,10 @@ use axum::extract::Extension;
 use axum::http::HeaderMap;
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{delete, get, patch, post},
 };
 use im_app_context::AppContext;
+use sdkwork_im_data_transfer::DataTransferRuntime;
 use tokio::sync::Semaphore;
 
 mod api_error;
@@ -16,6 +17,8 @@ mod client_route_registration;
 mod client_route_state;
 mod cluster;
 mod cluster_route_event_auth;
+mod data_transfer_http;
+mod data_transfer_protocol;
 mod drain_timeout;
 mod gateway_embed;
 mod http_guardrails;
@@ -108,6 +111,7 @@ pub use websocket::{
 pub struct AppState {
     presence_runtime: Arc<PresenceRuntime>,
     realtime_runtime: Arc<RealtimeDeliveryRuntime>,
+    data_transfer: Arc<DataTransferRuntime>,
     client_route_state: ClientRouteState,
     client_route_registration: ClientRouteRegistration,
     websocket_connection_semaphore: Arc<Semaphore>,
@@ -193,6 +197,36 @@ pub fn build_domain_http_api_router(state: AppState) -> Router {
             "/im/v3/api/realtime/events",
             get(realtime_http_routes::list_realtime_events),
         )
+        .route(
+            "/im/v3/api/data/channels",
+            get(data_transfer_http::list_data_channels)
+                .post(data_transfer_http::create_data_channel),
+        )
+        .route(
+            "/im/v3/api/data/channels/{channelId}",
+            get(data_transfer_http::get_data_channel)
+                .patch(data_transfer_http::update_data_channel)
+                .delete(data_transfer_http::delete_data_channel),
+        )
+        .route(
+            "/im/v3/api/data/channels/{channelId}/members",
+            get(data_transfer_http::list_data_members)
+                .post(data_transfer_http::add_data_member),
+        )
+        .route(
+            "/im/v3/api/data/channels/{channelId}/members/{principalId}",
+            delete(data_transfer_http::remove_data_member),
+        )
+        .route(
+            "/im/v3/api/data/channels/{channelId}/messages",
+            get(data_transfer_http::list_data_messages)
+                .post(data_transfer_http::publish_data_message),
+        )
+        .route(
+            "/im/v3/api/data/channels/{channelId}/ack",
+            post(data_transfer_http::ack_data_messages),
+        )
+        .route("/im/v3/api/data/stats", get(data_transfer_http::get_data_stats))
         .with_state(state)
 }
 
@@ -279,6 +313,7 @@ impl AppState {
             .assembly
             .readiness()
             .with_iam_auth_pool(bootstrap.iam_auth_pool.clone());
+        state.data_transfer = bootstrap.assembly.data_transfer_runtime();
         state
     }
 
@@ -349,6 +384,7 @@ impl AppState {
             ),
             presence_runtime,
             realtime_runtime,
+            data_transfer: Arc::new(DataTransferRuntime::from_env()),
             client_route_state,
             websocket_connection_semaphore: Arc::new(Semaphore::new(max_connections)),
             preauth_websocket_connection_semaphore: Arc::new(Semaphore::new(
@@ -461,6 +497,10 @@ impl AppState {
 
     pub fn realtime_runtime(&self) -> Arc<RealtimeDeliveryRuntime> {
         self.realtime_runtime.clone()
+    }
+
+    pub fn data_transfer_runtime(&self) -> Arc<DataTransferRuntime> {
+        self.data_transfer.clone()
     }
 
     pub(crate) fn rpc_auth_resolver(&self) -> &RealtimeAuthContextResolver {

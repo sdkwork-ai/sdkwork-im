@@ -6,6 +6,8 @@ use sdkwork_im_contract_control::{
     RealtimeSubscriptionStore,
 };
 
+use sdkwork_im_data_transfer::DataTransferRuntime;
+
 use crate::{PresenceRuntime, RealtimeClusterBridge, RealtimeDeliveryRuntime, ServiceReadiness};
 
 #[derive(Clone)]
@@ -13,6 +15,7 @@ pub struct RealtimePlaneAssembly {
     realtime_cluster: Arc<RealtimeClusterBridge>,
     realtime_runtime: Arc<RealtimeDeliveryRuntime>,
     presence_runtime: Arc<PresenceRuntime>,
+    data_transfer_runtime: Arc<DataTransferRuntime>,
     readiness: ServiceReadiness,
 }
 
@@ -36,6 +39,7 @@ impl RealtimePlaneAssembly {
             realtime_cluster,
             realtime_runtime,
             presence_runtime,
+            data_transfer_runtime: Arc::new(DataTransferRuntime::from_env()),
             readiness: ServiceReadiness::from_env(),
         }
     }
@@ -103,6 +107,10 @@ impl RealtimePlaneAssembly {
 
     pub fn presence_runtime(&self) -> Arc<PresenceRuntime> {
         self.presence_runtime.clone()
+    }
+
+    pub fn data_transfer_runtime(&self) -> Arc<DataTransferRuntime> {
+        self.data_transfer_runtime.clone()
     }
 
     pub fn readiness(&self) -> ServiceReadiness {
