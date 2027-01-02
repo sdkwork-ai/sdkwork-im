@@ -60,6 +60,7 @@ pub(crate) fn api_error_kind(status: &axum::http::StatusCode) -> WebFrameworkErr
         StatusCode::NOT_FOUND => WebFrameworkErrorKind::NotFound,
         StatusCode::CONFLICT => WebFrameworkErrorKind::Conflict,
         StatusCode::PAYLOAD_TOO_LARGE => WebFrameworkErrorKind::PayloadTooLarge,
+        StatusCode::TOO_MANY_REQUESTS => WebFrameworkErrorKind::RateLimitExceeded,
         StatusCode::SERVICE_UNAVAILABLE => WebFrameworkErrorKind::DependencyUnavailable,
         StatusCode::NOT_IMPLEMENTED => WebFrameworkErrorKind::NotImplemented,
         _ => WebFrameworkErrorKind::InternalServerError,
