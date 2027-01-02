@@ -740,9 +740,29 @@ fn wire_views_serialize_int64_fields_as_decimal_strings() {
     assert_eq!(view.payload_bytes().expect("decode").len(), 5);
 
     let published = DataPublishedPayload::new(&outcome.message, false, 1, 0);
-    let text = serde_json::to_string(&published).expect("serialize published");
-    assert!(text.contains("\"frameType\"") || text.contains("\"type\""));
+    let published_json = serde_json::to_value(&published).expect("serialize published");
+    assert_eq!(published_json["deliveredLinks"], "1");
+    assert_eq!(published_json["droppedLinks"], "0");
     assert_eq!(CCP_DATA_PUBLISHED_SCHEMA, "cc.data.published.v1");
+
+    let fragment = sdkwork_im_data_transfer::wire::build_fragment_view(
+        &outcome.message,
+        DataChannelMode::Group,
+        0,
+        1,
+        b"hello",
+    );
+    let fragment_json = serde_json::to_value(&fragment).expect("serialize fragment");
+    assert_eq!(fragment_json["totalBytes"], "5");
+    assert_eq!(fragment_json["seq"], "1");
+
+    let error_payload = sdkwork_im_data_transfer::wire::DataErrorPayload::from_error(
+        &DataTransferError::RateLimited {
+            retry_after_ms: 50,
+        },
+    );
+    let error_json = serde_json::to_value(&error_payload).expect("serialize error");
+    assert_eq!(error_json["retryAfterMs"], "50");
 }
 
 #[test]

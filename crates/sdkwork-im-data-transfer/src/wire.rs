@@ -423,7 +423,9 @@ pub struct DataPublishedPayload {
     #[serde(rename = "type")]
     pub frame_type: String,
     pub duplicate: bool,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub delivered_links: u64,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub dropped_links: u64,
     pub message: DataMessageView,
 }
@@ -489,6 +491,7 @@ pub struct DataFragmentPayload {
         default
     )]
     pub expires_at_ms: Option<u64>,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub total_bytes: u64,
     #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub checksum: u64,
@@ -578,7 +581,11 @@ pub struct DataErrorPayload {
     pub frame_type: String,
     pub code: String,
     pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        with = "sdkwork_utils_rust::serde_uint64::option",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub retry_after_ms: Option<u64>,
 }
 
