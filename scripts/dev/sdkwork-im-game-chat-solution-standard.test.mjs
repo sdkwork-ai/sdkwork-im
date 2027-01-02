@@ -247,6 +247,59 @@ assert.match(flutterComposedGameHelpers, /createImGameSystemNoticeMessage/);
 assert.match(flutterComposedGameHelpers, /postGameQuickChat/);
 assert.match(tsSdkRoomsTest, /builds game quick chat, emote, system notice, and move DataParts/);
 assert.match(tsSdkCloudTest, /supports IM Cloud game room lifecycle for server keys and app users/);
+for (const [language, callsFile] of [
+  [
+    'typescript',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-typescript/generated/server-openapi/src/api/calls.ts',
+  ],
+  [
+    'python',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-python/generated/server-openapi/sdkwork_im_sdk_generated/api/calls.py',
+  ],
+  [
+    'go',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-go/generated/server-openapi/api/calls.go',
+  ],
+  [
+    'java',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-java/generated/server-openapi/src/main/java/com/sdkwork/im/sdk/generated/api/CallsApi.java',
+  ],
+  [
+    'kotlin',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-kotlin/generated/server-openapi/src/main/kotlin/com/sdkwork/im/sdk/generated/api/CallsApi.kt',
+  ],
+  [
+    'rust',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-rust/generated/server-openapi/src/api/calls.rs',
+  ],
+  [
+    'csharp',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-csharp/generated/server-openapi/Api/CallsApi.cs',
+  ],
+  [
+    'swift',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-swift/generated/server-openapi/Sources/API/CallsApi.swift',
+  ],
+  [
+    'flutter',
+    'sdks/sdkwork-im-sdk/sdkwork-im-sdk-flutter/generated/server-openapi/lib/src/api/calls.dart',
+  ],
+]) {
+  const callsSource = read(callsFile);
+  assert.match(
+    callsSource,
+    /\/calls\/sessions/,
+    `${language} generated SDK must include call session signaling operations`,
+  );
+  for (const segment of ['invite', 'accept', 'reject', 'end', 'signals', 'credentials']) {
+    assert.match(
+      callsSource,
+      new RegExp(segment, 'u'),
+      `${language} generated SDK must include call ${segment} operation`,
+    );
+  }
+}
+
 for (const [language, cloudFile, chatFile] of [
   [
     'typescript',
