@@ -2431,6 +2431,30 @@ async fn drain_runtime_owned_buffered_push(
     }
 }
 
+fn decode_client_business_payload(
+    raw: Value,
+) -> Result<ClientFrameEnvelope, serde_json::Error> {
+    let frame_type = raw
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    if frame_type.starts_with("data.") {
+        return Ok(ClientFrameEnvelope {
+            frame_type,
+            items: Vec::new(),
+            after_seq: None,
+            limit: None,
+            acked_seq: None,
+            nack_through_seq: None,
+            raw_payload: Some(raw),
+        });
+    }
+    let mut frame: ClientFrameEnvelope = serde_json::from_value(raw.clone())?;
+    frame.raw_payload = Some(raw);
+    Ok(frame)
+}
+
 fn decode_client_frame(
     message: Message,
     wire_mode: RealtimeWebsocketMode,
@@ -2441,9 +2465,8 @@ fn decode_client_frame(
             Message::Text(text) => {
                 let raw: Value = serde_json::from_str(text.as_str())
                     .map_err(|_| ClientFrameDecodeError::new("frame must be valid json"))?;
-                let mut frame: ClientFrameEnvelope = serde_json::from_value(raw.clone())
+                let frame = decode_client_business_payload(raw)
                     .map_err(|_| ClientFrameDecodeError::new("frame must be valid json"))?;
-                frame.raw_payload = Some(raw);
                 Ok(DecodedClientFrame::Business(frame))
             }
             Message::Binary(_) => Err(ClientFrameDecodeError::new(
@@ -2478,10 +2501,9 @@ fn decode_client_frame(
             let raw: Value = serde_json::from_str(envelope.payload.as_str()).map_err(|error| {
                 ClientFrameDecodeError::new(format!("ccp payload must be valid json: {error}"))
             })?;
-            let mut frame: ClientFrameEnvelope = serde_json::from_value(raw.clone()).map_err(|error| {
+            let frame = decode_client_business_payload(raw).map_err(|error| {
                 ClientFrameDecodeError::new(format!("ccp payload must be valid json: {error}"))
             })?;
-            frame.raw_payload = Some(raw);
             if envelope.route.is_some() {
                 return Err(ClientFrameDecodeError::new(
                     ccp_client_route_metadata_error(),

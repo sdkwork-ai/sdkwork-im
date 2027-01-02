@@ -2,7 +2,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use futures_util::{SinkExt, StreamExt};
+use http_body_util::BodyExt;
+use im_app_context::DualTokenRequestBuilderExt;
+use tower::ServiceExt;
 use sdkwork_im_ccp_binding_ws::{CCP_WS_SUBPROTOCOL, WsBinding, WsBindingMessage, WsOpcode};
 use sdkwork_im_ccp_codec::CcpCodec;
 use sdkwork_im_ccp_codec_json::JsonEnvelopeCodec;
@@ -391,6 +396,129 @@ async fn assert_ccp_overload_disconnect(socket: &mut RealtimeWsSocket) {
         }
         other => panic!("expected close frame after goaway, got {other:?}"),
     }
+}
+
+#[tokio::test]
+async fn test_realtime_websocket_data_channel_subscribe_publish_pull_ack() {
+    let _env = test_env::dev_test_environment();
+    let app = build_permissive_realtime_app();
+    let create_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/im/v3/api/data/channels")
+                .with_dual_token_tenant("100001")
+                .with_dual_token_user("1")
+                .with_dual_token_actor_kind("user")
+                .with_dual_token_session("s_pad")
+                .with_dual_token_device("d_pad")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "name": "ws-data",
+                        "mode": "group",
+                        "deliveryClass": "standard",
+                        "allowedProtocols": ["websocket", "tcp"]
+                    })
+                    .to_string(),
+                ))
+                .expect("create request"),
+        )
+        .await
+        .expect("create response");
+    assert_eq!(create_response.status(), StatusCode::CREATED);
+    let create_bytes = create_response
+        .into_body()
+        .collect()
+        .await
+        .expect("create body")
+        .to_bytes();
+    let create_json: serde_json::Value =
+        serde_json::from_slice(&create_bytes).expect("create json");
+    let channel_id = create_json["data"]["item"]["channelId"]
+        .as_str()
+        .expect("channel id")
+        .to_owned();
+
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener should bind");
+    let address = listener
+        .local_addr()
+        .expect("listener should expose local address");
+    let handle = tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("server should run");
+    });
+    let address = format!("127.0.0.1:{}", address.port());
+    let mut socket = connect_ccp_realtime_socket(&address).await;
+    let _connected = complete_ccp_realtime_handshake(&mut socket).await;
+
+    send_ccp_business_command(
+        &mut socket,
+        "cc.data.subscribe.v1",
+        json!({
+            "type": "data.subscribe",
+            "channelIds": [channel_id]
+        }),
+    )
+    .await;
+    let subscribed = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(subscribed["type"], "data.subscribed");
+    assert_eq!(subscribed["channels"][0]["channelId"], channel_id);
+
+    let payload = sdkwork_utils_rust::base64_encode(b"ws-data-frame");
+    send_ccp_business_command(
+        &mut socket,
+        "cc.data.publish.v1",
+        json!({
+            "type": "data.publish",
+            "channelId": channel_id,
+            "clientMessageId": "ws-1",
+            "deliveryClass": "standard",
+            "protocol": "websocket",
+            "payload": payload
+        }),
+    )
+    .await;
+    let published = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(published["type"], "data.published");
+    assert_eq!(published["message"]["seq"], "1");
+    assert_eq!(published["message"]["payload"], payload);
+
+    send_ccp_business_command(
+        &mut socket,
+        "cc.data.pull.v1",
+        json!({
+            "type": "data.pull",
+            "channelId": channel_id,
+            "afterSeq": "0",
+            "limit": 10
+        }),
+    )
+    .await;
+    let window = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(window["type"], "data.window");
+    assert_eq!(window["items"].as_array().expect("items").len(), 1);
+    assert_eq!(window["items"][0]["messageId"], published["message"]["messageId"]);
+    assert_eq!(window["nextAfterSeq"], "1");
+
+    send_ccp_business_frame(
+        &mut socket,
+        "cc.data.ack.v1",
+        "ack",
+        json!({
+            "type": "data.ack",
+            "channelId": channel_id,
+            "ackedSeq": "1"
+        }),
+    )
+    .await;
+    let acked = next_ccp_business_payload(&mut socket).await;
+    assert_eq!(acked["type"], "data.acked");
+    assert_eq!(acked["ackedSeq"], "1");
+
+    handle.abort();
 }
 
 #[tokio::test]

@@ -13,8 +13,8 @@ use crate::fragment::payload_checksum;
 use crate::model::{
     ChannelMemberView, ChannelSubscriptionView, CreateChannelOutcome, CreateChannelRequest,
     DataCaller, DataChannel, DataChannelMode, DataDelivery, DataDeliveryTier, DataMember,
-    DataMemberRole, DataMessage, DataTransferStats, DataTransportProtocol, ListChannelsOutcome,
-    PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
+    DataMemberRole, DataMessage, DataTransferStats, ListChannelsOutcome, PublishOutcome,
+    PublishRequest, PullOutcome, UpdateChannelRequest,
 };
 
 const DEFAULT_PAGE_SIZE: usize = 20;
