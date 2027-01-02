@@ -58,10 +58,12 @@ export function buildQuickStartSnippet(input: {
     `  -H "X-API-Key: ${serverKey}" -H "Content-Type: application/json" \\`,
     '  -d \'{"messageType":"text","payload":{"text":"Hello"},"clientMsgId":"welcome-1"}\'',
     '',
-    '# 4. Client SDK (Bearer user token): sync then send',
-    `curl ${base}/im/v3/api/cloud/client/sync -H "Authorization: Bearer <user-token>"`,
+    '# 4. Client SDK: send the same imut. user token in both Authorization and Access-Token headers',
+    `curl ${base}/im/v3/api/cloud/client/sync \\`,
+    '  -H "Authorization: Bearer <user-token>" -H "Access-Token: <user-token>"',
     `curl -X POST ${base}/im/v3/api/cloud/client/conversations/<conversationId>/messages \\`,
-    '  -H "Authorization: Bearer <user-token>" -H "Content-Type: application/json" \\',
+    '  -H "Authorization: Bearer <user-token>" -H "Access-Token: <user-token>" \\',
+    '  -H "Content-Type: application/json" \\',
     '  -d \'{"messageType":"text","payload":{"text":"Hi"},"clientMsgId":"c-1"}\'',
   ].join('\n');
 }

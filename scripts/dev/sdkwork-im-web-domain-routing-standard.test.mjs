@@ -29,8 +29,29 @@ const multiBrandBaseDomains = [
   'sdkwork.com',
   'birdcoder.com',
   'dtupay.com',
+  'noaper.com',
   'sdkwork.cn',
   'birdcoder.cn',
+  'dtupay.cn',
+  'noaper.cn',
+  'skubc.com',
+  'skubc.cn',
+  'zowalk.com',
+  'zowalk.cn',
+  'offer86.com',
+  'offer86.cn',
+  '86offer.com',
+  '86offer.cn',
+];
+// The demo edge keeps noaper ahead of dtupay in its published origin list.
+const demoBrandBaseDomains = [
+  'sdkwork.com',
+  'birdcoder.com',
+  'noaper.com',
+  'dtupay.com',
+  'sdkwork.cn',
+  'birdcoder.cn',
+  'noaper.cn',
   'dtupay.cn',
   'skubc.com',
   'skubc.cn',
@@ -41,14 +62,14 @@ const multiBrandBaseDomains = [
   '86offer.com',
   '86offer.cn',
 ];
-const cloudApiBaseUrlList = (role, environmentSuffix) =>
-  multiBrandBaseDomains.map((baseDomain) => `https://${role}${environmentSuffix}.${baseDomain}`).join(';');
+const cloudApiBaseUrlList = (role, environmentSuffix, baseDomains = multiBrandBaseDomains) =>
+  baseDomains.map((baseDomain) => `https://${role}${environmentSuffix}.${baseDomain}`).join(';');
 const expectedCloudApiBaseUrls = {
   development: cloudApiBaseUrlList('api', '-dev'),
   test: cloudApiBaseUrlList('api', '-test'),
   staging: cloudApiBaseUrlList('api', '-staging'),
   production: cloudApiBaseUrlList('api', ''),
-  demo: cloudApiBaseUrlList('api', '-demo'),
+  demo: cloudApiBaseUrlList('api', '-demo', demoBrandBaseDomains),
 };
 // Topology env files pin the primary brand origin for the server-side gateway
 // variable; the full multi-brand edge set lives in the deployment config and is
@@ -101,18 +122,30 @@ for (const deploymentProfile of ['cloud', 'standalone']) {
     );
     assert.match(profileSource, new RegExp(`SDKWORK_IM_ENVIRONMENT=${environment}`, 'u'));
     if (deploymentProfile === 'cloud') {
-      const appPublicUrl = expectedUrls[environment].replace(/\/$/u, '');
+      // OEM-bound profiles replace the canonical brand application entry and
+      // API/SDK gateway with the binding's own origins (OEM_DEPLOYMENT_SPEC);
+      // the remaining topology invariants still apply to the resolved values.
+      const oemApplicationBaseUrl = profileSource.match(
+        /^SDKWORK_OEM_APPLICATION_BASE_URL=(.+)$/mu,
+      )?.[1]?.trim();
+      const oemApiBaseUrl = profileSource.match(/^SDKWORK_OEM_API_BASE_URL=(.+)$/mu)?.[1]?.trim();
+      const appPublicUrl = oemApplicationBaseUrl
+        || expectedUrls[environment].replace(/\/$/u, '');
       // VITE build values carry no dev-port: the :3801 binding is a
       // dev-process/dev-server concern (SDKWORK_IM_WEB_DEV_INGRESS_BIND) and
       // must not leak into VITE build values.
-      const viteAppPublicUrl = appPublicUrl.replace(
-        /^http:\/\/im-dev\.sdkwork\.com:3801$/u,
-        'http://im-dev.sdkwork.com',
-      );
+      const viteAppPublicUrl = oemApplicationBaseUrl
+        || appPublicUrl.replace(
+          /^http:\/\/im-dev\.sdkwork\.com:3801$/u,
+          'http://im-dev.sdkwork.com',
+        );
       // Cloud realtime WebSocket rides the platform api edge — the same base
       // domain as the SDK base URL — because the application im-* edge only
       // proxies /api/ and serves static files, so a WS handshake there fails
       // with an unexpected HTTP 200 response.
+      // The cloud realtime edge stays on the canonical primary gateway host in
+      // the shared topology profile; OEM builds rewrite it from the binding's
+      // API base URL when materializing domain-named surface env files.
       const cloudWebSocketUrl = expectedPrimaryGatewayOrigins[environment]
         .replace(/^https:/u, 'wss:');
       assert.ok(
@@ -145,7 +178,7 @@ for (const deploymentProfile of ['cloud', 'standalone']) {
         /^wss?:\/\/im(?:-|\.)/u,
         'cloud env websocket base must ride the api-* platform edge, not the im-* application web ingress edge',
       );
-      const primaryGatewayOrigin = expectedPrimaryGatewayOrigins[environment];
+      const primaryGatewayOrigin = oemApiBaseUrl || expectedPrimaryGatewayOrigins[environment];
       assert.ok(
         profileSource.includes(`SDKWORK_IM_PLATFORM_API_GATEWAY_HTTP_URL=${primaryGatewayOrigin}`),
       );

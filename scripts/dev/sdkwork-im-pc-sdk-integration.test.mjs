@@ -224,7 +224,14 @@ assert.match(tauriCargoToml, /^\[workspace\]/mu, 'Tauri crate must be an indepen
 
 const tauriConfig = readJson('apps/sdkwork-im-pc/packages/sdkwork-im-pc-desktop/src-tauri/tauri.conf.json');
 assert.equal(tauriConfig.productName, 'Sdkwork IM PC');
-assert.equal(tauriConfig.identifier, 'com.sdkwork.chatpc');
+const { deriveNativeAppId: deriveImNativeAppId } = await import(
+  pathToFileURL(path.resolve(repoRoot, '..', 'sdkwork-specs', 'tools', 'oem-native-identity.mjs')).href
+);
+assert.equal(
+  tauriConfig.identifier,
+  deriveImNativeAppId('sdkwork.com', { app: 'im', variant: 'pc' }),
+  'Tauri identifier must use the derived family native id for the PC surface',
+);
 assert.equal(tauriConfig.build.devUrl, 'http://127.0.0.1:4176');
 assert.equal(
   tauriConfig.build.beforeDevCommand,

@@ -55,7 +55,12 @@ assert.equal(manifest.app.name, 'chat', 'platform_app identity name must be the 
 assert.equal(manifest.app.displayName, 'Sdkwork IM', 'display name may carry the product label');
 assert.equal(manifest.publish.config.workspaceRoot, 'apps/sdkwork-im-pc');
 assert.equal(manifest.devApp.sourceRoot, 'apps/sdkwork-im-pc');
-assert.equal(manifest.app.identifiers.desktopAppId, 'com.sdkwork.chat.desktop');
+// Native identities are derived from the owning domain (OEM_NATIVE_IDENTITY_SPEC):
+// family app `im` -> com.sdkwork.im.
+const { deriveNativeAppId } = await import(
+  pathToFileURL(path.join(repoRoot, '..', 'sdkwork-specs', 'tools', 'oem-native-identity.mjs')).href
+);
+assert.equal(manifest.app.identifiers.desktopAppId, deriveNativeAppId('sdkwork.com', { app: 'im' }));
 assert.equal(manifest.app.identifiers.containerImage, 'registry.sdkwork.com/apps/chat');
 assert.equal(manifest.artifacts.installConfig.installCommand, 'sdkwork install chat');
 assert.equal(manifest.artifacts.installConfig.launchCommand, 'sdkwork open chat');

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -69,7 +70,12 @@ test('cloud.development resolves the adaptive browser delivery against the deplo
   const delivery = adaptiveDelivery(plan);
   assert.equal(delivery.adaptive, true);
   assert.equal(delivery.browserVisibleOrigin, 'http://127.0.0.1:3801');
-  assert.equal(delivery.apiTargetOrigin, 'https://api-dev.sdkwork.com');
+  // The cloud.development profile is OEM-bound; the adaptive dev proxy targets
+  // the resolved application ingress origin of the selected binding.
+  const profileEnv = readFileSync(path.join(repoRoot, 'etc/topology/cloud.development.env'), 'utf8');
+  const appPublicHttpUrl = profileEnv.match(/^SDKWORK_IM_APPLICATION_PUBLIC_HTTP_URL=(.+)$/mu)?.[1]?.trim();
+  assert.ok(appPublicHttpUrl, 'cloud.development must resolve an application public HTTP URL');
+  assert.equal(delivery.apiTargetOrigin, appPublicHttpUrl);
   assert.deepEqual(delivery.renderers.map((renderer) => renderer.architecture), ['pc-web', 'h5']);
 });
 

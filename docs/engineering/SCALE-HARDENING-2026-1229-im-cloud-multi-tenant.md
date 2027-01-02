@@ -438,6 +438,56 @@ Executed on 2026-12-31:
     `check-rust-manifest-standard.mjs --root .` (0 errors), and
     `check-workspace-member-protocol.mjs --root .`: passed.
 
+### 2027-01-02 regression pass
+
+Executed on 2027-01-02:
+
+- `cargo test -p im-cloud-service --offline` (PostgreSQL `sdkwork_ai_dev`
+  profile, isolated offline workspace with the same sources): **15 integration
+  tests passed, 0 failed; 4 library unit tests passed, 0 failed**.
+- Commercial delivery gate alignment after the OEM native-identity and
+  multi-brand topology updates:
+  - `scripts/dev/sdkwork-im-runtime-standard.test.mjs` and
+    `scripts/dev/sdkwork-im-pc-sdk-integration.test.mjs` now derive the
+    expected native application id from `sdkwork-specs/tools/oem-native-identity.mjs`
+    (`com.sdkwork.im` and `com.sdkwork.im.pc`) instead of pinning the retired
+    `com.sdkwork.chat.desktop` / `com.sdkwork.chatpc` literals.
+  - `apps/sdkwork-im-flutter-mobile/config/host/flutter.development.example.json`
+    now records the derived `com.sdkwork.im.mobile` bundle/application id,
+    matching the Flutter manifest and Android `applicationId`.
+  - `scripts/dev/sdkwork-im-web-domain-routing-standard.test.mjs` includes the
+    `noaper.com` / `noaper.cn` brands (including the demo-edge ordering) and
+    resolves the OEM-bound cloud profile application/gateway origins
+    (`aidaxuesheng.com` / `api-<env>.aidaxuesheng.com`) while keeping the
+    websocket-on-platform-edge assertion.
+  - `scripts/dev/sdkwork-im-adaptive-web-topology.test.mjs` resolves the
+    `cloud.development` dev-proxy `apiTargetOrigin` from the materialized
+    profile's `SDKWORK_IM_APPLICATION_PUBLIC_HTTP_URL` (currently the OEM
+    application entry `https://aidaxuesheng.com`).
+  - `scripts/release/build-sdkwork-im-native-installer.mjs` macOS install
+    layout now emits `launchctl load /Library/LaunchDaemons/com.sdkwork.im.plist`
+    instead of the retired `com.sdkwork.chat.plist` unit path.
+  - `apps/sdkwork-im-pc/packages/sdkwork-im-console-cloud/src/ConsoleCloud.tsx`
+    quick-start snippet now sends the `imut.` user token in both
+    `Authorization` and `Access-Token` headers for client endpoints (matching
+    `ImCloudOpenApiResolver::resolve_dual_token`); a Bearer-only example was
+    rejected as `401`.
+- Re-run gates: `verify-repo.mjs --root .` passed;
+  `audit-oem-native-identity.mjs --root . --strict` (0 errors, 0 warnings);
+  `check-open-libs-standard.mjs --root .` ok; `check-tenant-isolation-sql`,
+  `check-api-operation-patterns`, `check-api-response-envelope`,
+  `check-pagination`, `check-i18n-standard` (8330 files),
+  `check-app-performance-standard` (5 client roots),
+  `check-app-performance-standard --recursive --check`, `check-pnpm-script-standard`,
+  `check-agent-workflow-standard`, `check-dependency-list-completeness`,
+  `materialize-topology-env --check` all passed. Cloud components: database
+  naming/framework standards, commercial deployment contract, component-spec
+  consistency, APIs authority, OpenAPI route coverage, cloud runtime env
+  contract, deployment security posture, production security standard,
+  multi-tenant isolation contract (716 Rust files, 0 gaps), cloud SDK module
+  tests (3 passed), 9-language SDK parity, PC/H5/Flutter architecture standards,
+  commercial readiness test (20 passed) all passed.
+
 ## 7. Follow-Up Roadmap (Not Required For This Change)
 
 - Evaluate declarative partitioning for the highest-volume log tables

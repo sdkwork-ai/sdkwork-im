@@ -1,5 +1,5 @@
 {
-  "bundleId": "com.sdkwork.im.sdkworkImFlutterMobile",
-  "applicationId": "com.sdkwork.im.sdkwork_im_flutter_mobile",
+  "bundleId": "com.sdkwork.im.mobile",
+  "applicationId": "com.sdkwork.im.mobile",
   "deepLinkScheme": "sdkworkim"
 }

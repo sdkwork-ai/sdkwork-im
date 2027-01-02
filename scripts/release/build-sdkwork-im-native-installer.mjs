@@ -1641,7 +1641,7 @@ function createMacosNativeInstallLayout(packageItem) {
       { path: MACOS_INSTALL_ROOT, owner: 'root', group: 'wheel', mode: '0755' },
     ],
     commands: {
-      start: 'sudo launchctl load /Library/LaunchDaemons/com.sdkwork.chat.plist',
+      start: `sudo launchctl load ${MACOS_LAUNCH_DAEMON_PATH}`,
       logs: 'sudo log stream --predicate \'process == "sdkwork-api-im-standalone-gateway"\'',
     },
   });
