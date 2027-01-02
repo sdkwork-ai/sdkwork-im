@@ -2934,7 +2934,7 @@ fn cloud_messages_are_moderated_and_audit_records_emitted() {
             },
         )
         .expect("clean cloud message posts");
-    assert!(clean.message_id.starts_with("immsg_"));
+    assert!(clean.message_id.starts_with("imm_"));
     let records = sink.records.lock().expect("records lock");
     assert_eq!(records.len(), 2);
     assert_eq!(records[0].action, ModerationAction::Block);
