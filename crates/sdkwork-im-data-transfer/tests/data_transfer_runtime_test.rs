@@ -1762,3 +1762,417 @@ fn subscriber_index_fans_out_only_to_channel_subscribers_and_cleans_up_closed_li
     assert_eq!(outcome.delivered_links, 0);
     assert_eq!(runtime.stats().total_messages_published, 12);
 }
+fn game_profile_metadata(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
+    entries
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+#[test]
+fn game_custom_transfer_profiles_are_validated_and_preserved() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner-profile");
+
+    let reliable = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                name: Some("chess-match".into()),
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Standard),
+                allowed_protocols: Some(vec![
+                    DataTransportProtocol::Tcp,
+                    DataTransportProtocol::WebSocket,
+                ]),
+                max_members: Some(8),
+                max_payload_bytes: Some(64 * 1024),
+                max_retained_messages: Some(512),
+                metadata: game_profile_metadata(&[
+                    ("sdkwork.game.key", "chess"),
+                    ("sdkwork.data.scenario", "reliable-event"),
+                    ("sdkwork.data.schema", "game.chess.move.v1"),
+                    ("sdkwork.data.schemaVersion", "1"),
+                    ("chess.variant", "standard"),
+                ]),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("reliable game profile");
+    assert_eq!(
+        reliable.channel.metadata.get("sdkwork.game.key").map(String::as_str),
+        Some("chess")
+    );
+    assert_eq!(
+        reliable.channel.metadata.get("chess.variant").map(String::as_str),
+        Some("standard")
+    );
+    assert_eq!(reliable.channel.max_members, 8);
+    assert_eq!(reliable.channel.max_retained_messages, 512);
+
+    let realtime = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                name: Some("arena-state".into()),
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Realtime),
+                allowed_protocols: Some(vec![
+                    DataTransportProtocol::Udp,
+                    DataTransportProtocol::WebSocket,
+                ]),
+                metadata: game_profile_metadata(&[
+                    ("sdkwork.game.key", "moba-arena"),
+                    ("sdkwork.data.scenario", "realtime-state"),
+                    ("sdkwork.data.schema", "game.moba.position.v1"),
+                    ("sdkwork.data.schemaVersion", "2"),
+                ]),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("realtime game profile");
+    assert_eq!(realtime.channel.delivery_class, DataDeliveryTier::Realtime);
+
+    let snapshot = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                name: Some("replay-snapshot".into()),
+                mode: DataChannelMode::Group,
+                delivery_class: Some(DataDeliveryTier::Bulk),
+                metadata: game_profile_metadata(&[
+                    ("sdkwork.game.key", "replay"),
+                    ("sdkwork.data.scenario", "bulk-snapshot"),
+                    ("sdkwork.data.schema", "game.replay.snapshot.v1"),
+                    ("sdkwork.data.schemaVersion", "1"),
+                ]),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("bulk game profile");
+    assert_eq!(snapshot.channel.delivery_class, DataDeliveryTier::Bulk);
+
+    let announcement = runtime
+        .create_channel(
+            &owner,
+            CreateChannelRequest {
+                name: Some("world-announcements".into()),
+                mode: DataChannelMode::Broadcast,
+                delivery_class: Some(DataDeliveryTier::Standard),
+                metadata: game_profile_metadata(&[
+                    ("sdkwork.game.key", "world"),
+                    ("sdkwork.data.scenario", "broadcast-announcement"),
+                    ("sdkwork.data.schema", "game.world.notice.v1"),
+                    ("sdkwork.data.schemaVersion", "1"),
+                ]),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("broadcast announcement profile");
+    assert_eq!(announcement.channel.mode, DataChannelMode::Broadcast);
+}
+
+#[test]
+fn invalid_game_transfer_profiles_are_rejected() {
+    let runtime = DataTransferRuntime::new(test_config());
+    let owner = caller("owner-invalid-profile");
+
+    let invalid_scenario = runtime.create_channel(
+        &owner,
+        CreateChannelRequest {
+            mode: DataChannelMode::Group,
+            delivery_class: Some(DataDeliveryTier::Standard),
+            metadata: game_profile_metadata(&[
+                ("sdkwork.game.key", "chess"),
+                ("sdkwork.data.scenario", "matchmaking"),
+            ]),
+            ..CreateChannelRequest::default()
+        },
+    );
+    assert!(matches!(invalid_scenario, Err(DataTransferError::InvalidRequest(_))));
+
+    let mismatched_tier = runtime.create_channel(
+        &owner,
+        CreateChannelRequest {
+            mode: DataChannelMode::Group,
+            delivery_class: Some(DataDeliveryTier::Realtime),
+            metadata: game_profile_metadata(&[
+                ("sdkwork.game.key", "chess"),
+                ("sdkwork.data.scenario", "reliable-event"),
+            ]),
+            ..CreateChannelRequest::default()
+        },
+    );
+    assert!(matches!(mismatched_tier, Err(DataTransferError::InvalidRequest(_))));
+
+    let broadcast_on_group = runtime.create_channel(
+        &owner,
+        CreateChannelRequest {
+            mode: DataChannelMode::Group,
+            delivery_class: Some(DataDeliveryTier::Standard),
+            metadata: game_profile_metadata(&[
+                ("sdkwork.game.key", "world"),
+                ("sdkwork.data.scenario", "broadcast-announcement"),
+            ]),
+            ..CreateChannelRequest::default()
+        },
+    );
+    assert!(matches!(broadcast_on_group, Err(DataTransferError::InvalidRequest(_))));
+
+    let invalid_schema = runtime.create_channel(
+        &owner,
+        CreateChannelRequest {
+            mode: DataChannelMode::Group,
+            delivery_class: Some(DataDeliveryTier::Standard),
+            metadata: game_profile_metadata(&[
+                ("sdkwork.game.key", "chess"),
+                ("sdkwork.data.scenario", "reliable-event"),
+                ("sdkwork.data.schema", "Game.Chess.Move"),
+            ]),
+            ..CreateChannelRequest::default()
+        },
+    );
+    assert!(matches!(invalid_schema, Err(DataTransferError::InvalidRequest(_))));
+
+    let invalid_version = runtime.create_channel(
+        &owner,
+        CreateChannelRequest {
+            mode: DataChannelMode::Group,
+            delivery_class: Some(DataDeliveryTier::Standard),
+            metadata: game_profile_metadata(&[
+                ("sdkwork.game.key", "chess"),
+                ("sdkwork.data.scenario", "reliable-event"),
+                ("sdkwork.data.schema", "game.chess.move.v1"),
+                ("sdkwork.data.schemaVersion", "0"),
+            ]),
+            ..CreateChannelRequest::default()
+        },
+    );
+    assert!(matches!(invalid_version, Err(DataTransferError::InvalidRequest(_))));
+
+    let channel_id = group_channel(&runtime, &owner);
+    let invalid_update = runtime.update_channel(
+        &owner,
+        channel_id.as_str(),
+        UpdateChannelRequest {
+            name: None,
+            delivery_class: None,
+            allowed_protocols: None,
+            ttl_ms: None,
+            max_retained_messages: None,
+            metadata: Some(game_profile_metadata(&[
+                ("sdkwork.game.key", "chess"),
+                ("sdkwork.data.scenario", "bulk-snapshot"),
+            ])),
+        },
+    );
+    assert!(matches!(invalid_update, Err(DataTransferError::InvalidRequest(_))));
+
+    let updated = runtime
+        .update_channel(
+            &owner,
+            channel_id.as_str(),
+            UpdateChannelRequest {
+                name: None,
+                delivery_class: None,
+                allowed_protocols: None,
+                ttl_ms: None,
+                max_retained_messages: None,
+                metadata: Some(game_profile_metadata(&[
+                    ("sdkwork.game.key", "chess"),
+                    ("sdkwork.data.scenario", "reliable-event"),
+                    ("sdkwork.data.schema", "game.chess.event.v2"),
+                    ("sdkwork.data.schemaVersion", "2"),
+                ])),
+            },
+        )
+        .expect("valid metadata update");
+    assert_eq!(
+        updated.metadata.get("sdkwork.data.schema").map(String::as_str),
+        Some("game.chess.event.v2")
+    );
+}
+
+#[test]
+fn snapshot_store_restores_channels_messages_and_cursors_after_restart() {
+    let path = std::env::temp_dir().join(format!(
+        "sdkwork-im-data-transfer-snapshot-{}-{}.json",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
+    let store = std::sync::Arc::new(
+        sdkwork_im_data_transfer::JsonFileSnapshotStore::new(path.clone()),
+    );
+    let owner = caller("alice");
+    let channel_id;
+    let published_seq;
+    {
+        let runtime = DataTransferRuntime::new(test_config())
+            .with_node_id("node-a")
+            .with_snapshot_store(store.clone());
+        channel_id = group_channel(&runtime, &owner);
+        runtime
+            .add_member(&owner, channel_id.as_str(), "bob", "user", Some(DataMemberRole::Member))
+            .expect("add member");
+        let outcome = runtime
+            .publish(
+                &owner,
+                channel_id.as_str(),
+                PublishRequest {
+                    client_message_id: Some("persist-1".into()),
+                    delivery_class: Some(DataDeliveryTier::Standard),
+                    protocol: Some(DataTransportProtocol::Tcp),
+                    priority: None,
+                    content_type: Some("application/json".into()),
+                    payload: b"{\"move\":1}".to_vec(),
+                    ttl_ms: None,
+                    exclude_device_id: None,
+                },
+            )
+            .expect("publish");
+        published_seq = outcome.message.seq;
+        runtime
+            .ack(&owner, channel_id.as_str(), published_seq)
+            .expect("ack");
+    }
+
+    let restored = DataTransferRuntime::new(test_config())
+        .with_node_id("node-a")
+        .with_snapshot_store(store.clone());
+    restored.load_snapshot().expect("load snapshot");
+    let fetched = restored
+        .get_channel(&owner, channel_id.as_str())
+        .expect("restored channel");
+    assert_eq!(fetched.channel_id, channel_id);
+    assert_eq!(restored.channel_latest_seq(&owner, channel_id.as_str()).expect("seq"), published_seq);
+    let pulled = restored
+        .pull_messages(&owner, channel_id.as_str(), None, Some(10))
+        .expect("pull restored");
+    assert_eq!(pulled.items.len(), 1);
+    assert_eq!(pulled.items[0].payload, b"{\"move\":1}");
+    assert_eq!(pulled.acked_seq, published_seq);
+    let members = restored
+        .list_members(&owner, channel_id.as_str(), None, Some(10))
+        .expect("list restored members");
+    assert!(members.items.iter().any(|member| member.principal_id == "bob"));
+    let _ = std::fs::remove_file(path);
+}
+
+#[derive(Default)]
+struct RecordingClusterTransport {
+    events: std::sync::Mutex<Vec<sdkwork_im_data_transfer::DataTransferClusterEvent>>,
+}
+
+impl sdkwork_im_data_transfer::DataTransferClusterTransport for RecordingClusterTransport {
+    fn publish_event(
+        &self,
+        event: sdkwork_im_data_transfer::DataTransferClusterEvent,
+    ) -> Result<(), String> {
+        self.events.lock().expect("events lock").push(event);
+        Ok(())
+    }
+}
+
+impl RecordingClusterTransport {
+    fn drain(&self) -> Vec<sdkwork_im_data_transfer::DataTransferClusterEvent> {
+        let mut guard = self.events.lock().expect("events lock");
+        std::mem::take(&mut *guard)
+    }
+}
+
+#[test]
+fn cluster_events_replicate_channel_members_messages_and_cursors_between_nodes() {
+    let hub = std::sync::Arc::new(RecordingClusterTransport::default());
+    let node_a = DataTransferRuntime::new(test_config())
+        .with_node_id("node-a")
+        .with_cluster_transport(hub.clone());
+    let node_b = DataTransferRuntime::new(test_config())
+        .with_node_id("node-b")
+        .with_cluster_transport(hub.clone());
+    let alice = caller_on("100001", "0", "alice").with_device("dev_a");
+    let bob = caller_on("100001", "0", "bob").with_device("dev_b");
+
+    let channel = node_a
+        .create_channel(
+            &alice,
+            CreateChannelRequest {
+                name: Some("cross-node-world".into()),
+                mode: DataChannelMode::Broadcast,
+                delivery_class: Some(DataDeliveryTier::Realtime),
+                allowed_protocols: Some(vec![DataTransportProtocol::WebSocket]),
+                ..CreateChannelRequest::default()
+            },
+        )
+        .expect("create channel")
+        .channel;
+    for event in hub.drain() {
+        node_b.apply_cluster_event(event).expect("apply create event");
+    }
+    let bob_member = node_a
+        .add_member(
+            &alice,
+            channel.channel_id.as_str(),
+            "bob",
+            "user",
+            Some(DataMemberRole::Subscriber),
+        )
+        .expect("add subscriber");
+    assert_eq!(bob_member.principal_id, "bob");
+    for event in hub.drain() {
+        node_b.apply_cluster_event(event).expect("apply member event");
+    }
+
+    let (registration, mut receiver) = node_b
+        .register_link(&bob, "dev_b")
+        .expect("register bob link");
+    node_b
+        .refresh_link_subscriptions(&registration, std::slice::from_ref(&channel.channel_id))
+        .expect("subscribe bob link on node b");
+
+    let published = node_a
+        .publish(
+            &alice,
+            channel.channel_id.as_str(),
+            PublishRequest {
+                client_message_id: Some("cross-node-1".into()),
+                delivery_class: Some(DataDeliveryTier::Realtime),
+                protocol: Some(DataTransportProtocol::WebSocket),
+                priority: None,
+                content_type: Some("application/json".into()),
+                payload: b"{\"emote\":\"gg\"}".to_vec(),
+                ttl_ms: None,
+                exclude_device_id: None,
+            },
+        )
+        .expect("publish on node a");
+    for event in hub.drain() {
+        node_b.apply_cluster_event(event).expect("apply message event");
+    }
+    let delivery = receiver
+        .try_recv()
+        .expect("remote node delivers replicated frame locally");
+    assert_eq!(delivery.message.message_id, published.message.message_id);
+    assert_eq!(delivery.message.payload, b"{\"emote\":\"gg\"}");
+
+    let pulled = node_b
+        .pull_messages(&bob, channel.channel_id.as_str(), Some(0), Some(10))
+        .expect("pull on node b");
+    assert_eq!(pulled.items.len(), 1);
+    assert_eq!(pulled.items[0].seq, 1);
+
+    let acked = node_b
+        .ack(&bob, channel.channel_id.as_str(), 1)
+        .expect("ack on node b");
+    assert_eq!(acked.0, 1);
+    for event in hub.drain() {
+        node_a.apply_cluster_event(event).expect("apply ack event");
+    }
+    let pulled_after_ack = node_a
+        .pull_messages(&bob, channel.channel_id.as_str(), None, Some(10))
+        .expect("pull on node a uses replicated ack cursor");
+    assert_eq!(pulled_after_ack.acked_seq, 1);
+    assert!(pulled_after_ack.items.is_empty());
+}

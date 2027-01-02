@@ -19,6 +19,7 @@ use sdkwork_im_contract_control::{
     PresenceStateStore, RealtimeCheckpointStore, RealtimeDisconnectFenceStore,
     RealtimeSubscriptionStore,
 };
+use sdkwork_im_data_transfer::{DataTransferClusterEvent, DataTransferRuntime};
 use sdkwork_im_runtime_route::{RouteStore, memory_route_store};
 use sdkwork_web_core::WebEnvironment;
 
@@ -104,6 +105,23 @@ pub struct RealtimePlaneBootstrap {
     pub iam_auth_pool: Option<Arc<sqlx::PgPool>>,
 }
 
+const DATA_TRANSFER_CLUSTER_TOPIC: &str = "data_transfer";
+
+struct RedisDataTransferClusterTransport {
+    bus: Arc<RedisClusterBus>,
+}
+
+impl sdkwork_im_data_transfer::DataTransferClusterTransport
+    for RedisDataTransferClusterTransport
+{
+    fn publish_event(&self, event: DataTransferClusterEvent) -> Result<(), String> {
+        let payload = serde_json::to_string(&event)
+            .map_err(|error| format!("serialize data transfer cluster event: {error}"))?;
+        self.bus
+            .publish_broadcast_event(DATA_TRANSFER_CLUSTER_TOPIC, payload.as_str())
+    }
+}
+
 pub async fn bootstrap_realtime_plane_from_env() -> Result<RealtimePlaneBootstrap, String> {
     let node_id = resolve_realtime_node_id_from_env();
     let cluster_enabled = resolve_route_store_redis_url().is_some();
@@ -146,6 +164,7 @@ pub async fn bootstrap_realtime_plane_from_env() -> Result<RealtimePlaneBootstra
     }
 
     let assembly = if let Some(pool) = postgres_pool {
+
         let disconnect_fence_store = Arc::new(PostgresRealtimeDisconnectFenceStore::from_pool(
             pool.clone(),
         ));
@@ -178,6 +197,12 @@ pub async fn bootstrap_realtime_plane_from_env() -> Result<RealtimePlaneBootstra
         })
     };
 
+    let mut data_transfer = DataTransferRuntime::from_env().with_node_id(node_id.clone());
+    if let Some(bus) = cluster_bus.as_ref() {
+        data_transfer = data_transfer
+            .with_cluster_transport(Arc::new(RedisDataTransferClusterTransport { bus: bus.clone() }));
+    }
+    let assembly = assembly.with_data_transfer_runtime(Arc::new(data_transfer));
     assembly.bind_node_runtime(node_id.as_str());
 
     let iam_auth_pool = crate::resolve_iam_auth_pool_from_env().await;
@@ -324,6 +349,7 @@ pub fn spawn_cluster_route_event_subscriber(
 ) -> Option<ClusterRouteEventSubscriber> {
     let cluster_bus = bootstrap.cluster_bus.as_ref()?.clone();
     let cluster = bootstrap.assembly.realtime_cluster();
+    let data_transfer = bootstrap.assembly.data_transfer_runtime();
     let node_id = bootstrap.node_id.clone();
     let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
     let handle = tokio::spawn(async move {
@@ -335,7 +361,7 @@ pub fn spawn_cluster_route_event_subscriber(
                     }
                     continue;
                 }
-                result = cluster_bus.subscribe_async() => result,
+                result = cluster_bus.subscribe_route_and_broadcast_async(DATA_TRANSFER_CLUSTER_TOPIC) => result,
             };
             let mut pubsub = match subscription {
                 Ok(pubsub) => pubsub,
@@ -373,6 +399,39 @@ pub fn spawn_cluster_route_event_subscriber(
                 };
                 let payload = message.get_payload::<String>().unwrap_or_default();
                 if payload.is_empty() {
+                    continue;
+                }
+                let channel_name = message
+                    .get_channel_name::<String>()
+                    .unwrap_or_default();
+                if channel_name
+                    == RedisClusterBus::broadcast_channel(DATA_TRANSFER_CLUSTER_TOPIC)
+                {
+                    let data_transfer_handle = data_transfer.clone();
+                    let payload_owned = payload.clone();
+                    let applied = tokio::task::spawn_blocking(move || {
+                        data_transfer_handle.apply_cluster_event_json(payload_owned.as_str())
+                    })
+                    .await;
+                    match applied {
+                        Ok(Ok(())) => {}
+                        Ok(Err(error)) => {
+                            warn!(
+                                target: "sdkwork.im",
+                                event = "im.data_transfer.cluster_ingress_failed",
+                                node_id = %node_id,
+                                error = %error,
+                            );
+                        }
+                        Err(join_error) => {
+                            warn!(
+                                target: "sdkwork.im",
+                                event = "im.data_transfer.cluster_ingress_task_failed",
+                                node_id = %node_id,
+                                error = %join_error,
+                            );
+                        }
+                    }
                     continue;
                 }
                 let cluster_handle = cluster.clone();

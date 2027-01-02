@@ -68,17 +68,17 @@ fn main() -> Result<(), String> {
     let channel_id = created.channel.channel_id;
 
     let register_started = Instant::now();
-    let mut links = Vec::with_capacity(links);
+    let mut link_registrations = Vec::with_capacity(links);
     for index in 0..links {
         let device_id = format!("player-{index}");
         let (registration, receiver) = runtime
             .register_link(&owner, device_id.as_str())
             .map_err(|error| format!("register link {index} failed: {error}"))?;
-        links.push((registration, receiver));
+        link_registrations.push((registration, receiver));
     }
     let subscribe_started = Instant::now();
     let channel_ids = vec![channel_id.clone()];
-    for (registration, _) in &links {
+    for (registration, _) in &link_registrations {
         runtime
             .refresh_link_subscriptions(registration, channel_ids.as_slice())
             .map_err(|error| format!("subscribe failed: {error}"))?;
@@ -110,12 +110,12 @@ fn main() -> Result<(), String> {
     let publish_elapsed = publish_started.elapsed();
     latencies_ns.sort_unstable();
     let stats = runtime.stats();
-    let expected_deliveries = links.len().saturating_mul(messages);
+    let expected_deliveries = link_registrations.len().saturating_mul(messages);
     let report = serde_json::json!({
         "suite": "sdkwork-im-game-data-channel-load",
         "capturedAt": "2027-01-02",
         "runtime": "sdkwork-im-data-transfer",
-        "simulatedLinks": links.len(),
+        "simulatedLinks": link_registrations.len(),
         "messages": messages,
         "mode": "broadcast",
         "deliveryTier": "realtime",
@@ -144,7 +144,7 @@ fn main() -> Result<(), String> {
         ));
     }
     // Keep receivers alive until the probe has finished collecting the report.
-    drop(links);
+    drop(link_registrations);
     let _ = Duration::from_millis(1);
     Ok(())
 }

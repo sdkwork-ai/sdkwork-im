@@ -18,10 +18,12 @@ use crate::error::CloudError;
 use crate::model::{
     AddMembersRequest, AppScope, ConversationCursor, ConversationMemberView, ConversationPageView,
     ConversationPreferencesRequest, ConversationPreferencesView, ConversationView,
-    CreateGroupConversationRequest, CursorPage, EditMessageRequest, IdCursor, MarkReadRequest,
+    CreateGameRoomRequest, CreateGroupConversationRequest, CursorPage, EditMessageRequest,
+    GameRoomPageView, GameRoomView, IdCursor, MarkReadRequest,
     MessagePageView, MessageView, PageInfo, ReadCursorView, SendMessageRequest,
     SyncEventPageView, SyncEventView,
-    TransferOwnerRequest, UpdateConversationRequest, UpdateMemberRequest, UserScope,
+    TransferOwnerRequest, UpdateConversationRequest, UpdateGameRoomRequest, UpdateMemberRequest,
+    UserScope,
 };
 use sdkwork_utils_rust::sha256_hash;
 
@@ -50,6 +52,9 @@ const MEMBER_COLUMNS: &str = "conversation_id, user_id, role, state, nickname, m
 const MAX_MESSAGE_PAYLOAD_BYTES: usize = 256 * 1024;
 const MAX_GROUP_MEMBERS: i64 = 100_000;
 const DEFAULT_GROUP_MAX_MEMBERS: i64 = 500;
+const GAME_ROOM_SETTINGS_KEY: &str = "sdkwork.gameRoom";
+const GAME_ROOM_COLUMNS: &str = "conversation_id, name, owner_user_id, status, member_count, \
+    max_members, settings_json, created_at, updated_at, dissolved_at";
 const MESSAGE_RECALL_WINDOW_SECONDS: i64 = 24 * 60 * 60;
 const MESSAGE_EDIT_WINDOW_SECONDS: i64 = 15 * 60;
 
@@ -673,6 +678,620 @@ impl CloudService {
             Some(&actor.user_id),
         )?
         .ok_or_else(|| CloudError::not_found("conversation not found"))?;
+        tx.commit()?;
+        Ok(view)
+    }
+
+    // -- game rooms (tenant/application scoped) ---------------------------
+
+    pub fn create_game_room_sync(
+        &self,
+        app: &AppScope,
+        request: &CreateGameRoomRequest,
+        actor_id: &str,
+    ) -> Result<GameRoomView, CloudError> {
+        validate_app_scope(app)?;
+        let game_id = normalize_name(&request.game_id, 64, "gameId")?;
+        let name = normalize_name(&request.name, 128, "game room name")?;
+        let owner_user_id = normalize_user_id(&request.owner_user_id)?;
+        let metadata = normalize_object(request.metadata.clone(), "metadata")?;
+        let max_members = request.max_members.unwrap_or(DEFAULT_GROUP_MAX_MEMBERS);
+        if !(1..=MAX_GROUP_MEMBERS).contains(&max_members) {
+            return Err(CloudError::bad_request(format!(
+                "maxMembers must be between 1 and {MAX_GROUP_MEMBERS}"
+            )));
+        }
+        let mut members: Vec<String> = vec![owner_user_id.clone()];
+        for member in &request.member_user_ids {
+            let member = normalize_user_id(member)?;
+            if !members.iter().any(|existing| existing == &member) {
+                members.push(member);
+            }
+        }
+        if members.len() as i64 > max_members {
+            return Err(CloudError::bad_request(
+                "member count exceeds maxMembers",
+            ));
+        }
+        if members.len() > 500 {
+            return Err(CloudError::bad_request(
+                "at most 500 members can be added when creating a game room",
+            ));
+        }
+        let mut client = self.connection()?;
+        let user_rows = client.query(
+            "SELECT user_id, status FROM im_cloud_users \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = ANY($5::text[])",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &members,
+            ],
+        )?;
+        let user_statuses: HashMap<String, String> = user_rows
+            .iter()
+            .map(|row| (row.get("user_id"), row.get("status")))
+            .collect();
+        for member in &members {
+            match user_statuses.get(member) {
+                None => return Err(CloudError::not_found("application user not found")),
+                Some(status) if status != "active" => {
+                    return Err(CloudError::bad_request(format!(
+                        "application user {member} is not active"
+                    )));
+                }
+                Some(_) => {}
+            }
+        }
+        let conversation_id = new_id("imgroom", 24);
+        let settings = json!({
+            GAME_ROOM_SETTINGS_KEY: {
+                "gameId": game_id,
+                "metadata": metadata,
+            }
+        });
+        let mut tx = client.transaction()?;
+        tx.execute(
+            "WITH inserted AS ( \
+             INSERT INTO im_cloud_conversations \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              conversation_type, name, owner_user_id, member_count, max_members, \
+              status, settings_json, created_by) \
+             VALUES ($1, $2, $3, $4, $5, 'group', $6, $7, $8, $9, 'active', $10, $11) \
+             RETURNING tenant_id, organization_id, application_id, environment, \
+                conversation_id, settings_json, created_at, updated_at) \
+             INSERT INTO im_cloud_conversations_detail \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              settings_json, created_at, updated_at) \
+             SELECT tenant_id, organization_id, application_id, environment, \
+                conversation_id, settings_json, created_at, updated_at FROM inserted \
+             WHERE inserted.tenant_id = $1 AND inserted.organization_id = $2",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &name,
+                &owner_user_id,
+                &(members.len() as i32),
+                &(max_members as i32),
+                &settings,
+                actor_id,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO im_cloud_conversation_counters \
+             (tenant_id, organization_id, application_id, environment, conversation_id) \
+             VALUES ($1, $2, $3, $4, $5)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO im_cloud_conversation_members \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              user_id, role, state, joined_at) \
+             SELECT $1, $2, $3, $4, $5, member.user_id, \
+                    CASE WHEN member.user_id = $7 THEN 'owner' ELSE 'member' END, \
+                    'joined', NOW() \
+             FROM unnest($6::text[]) AS member(user_id)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &members,
+                &owner_user_id,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO im_cloud_read_cursors \
+             (tenant_id, organization_id, application_id, environment, conversation_id, user_id) \
+             SELECT $1, $2, $3, $4, $5, member.user_id \
+             FROM unnest($6::text[]) AS member(user_id)",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &conversation_id,
+                &members,
+            ],
+        )?;
+        append_conversation_event(
+            &mut tx,
+            app,
+            &conversation_id,
+            "game_room.created",
+            &json!({
+                "conversationId": conversation_id,
+                "conversationType": "group",
+                "gameId": game_id,
+                "createdBy": actor_id,
+            }),
+        )?;
+        let view = load_game_room_view(&mut tx, app, &conversation_id)?
+            .ok_or_else(|| CloudError::not_found("game room not found"))?;
+        tx.commit()?;
+        Ok(view)
+    }
+
+    pub fn get_game_room_sync(
+        &self,
+        app: &AppScope,
+        room_id: &str,
+    ) -> Result<GameRoomView, CloudError> {
+        validate_app_scope(app)?;
+        let room_id = normalize_resource_id(room_id, "game room")?;
+        let mut client = self.connection()?;
+        load_game_room_view(&mut *client, app, &room_id)?
+            .ok_or_else(|| CloudError::not_found("game room not found"))
+    }
+
+    pub fn list_game_rooms_sync(
+        &self,
+        app: &AppScope,
+        limit: i64,
+        cursor: Option<&str>,
+        status: Option<&str>,
+    ) -> Result<GameRoomPageView, CloudError> {
+        validate_app_scope(app)?;
+        let limit = normalize_limit(limit, 30, 100)?;
+        let after = decode_id_cursor(cursor, "GameRooms")?;
+        let status = match status.map(str::trim).filter(|value| !value.is_empty()) {
+            Some(value) if matches!(value, "active" | "dissolved") => Some(value.to_owned()),
+            Some(_) => {
+                return Err(CloudError::bad_request(
+                    "status must be active or dissolved",
+                ));
+            }
+            None => None,
+        };
+        let mut client = self.connection()?;
+        let rows = client.query(
+            &format!(
+                "SELECT {GAME_ROOM_COLUMNS} FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_type = 'group' \
+                   AND settings_json ? '{GAME_ROOM_SETTINGS_KEY}' \
+                   AND ($5::text IS NULL OR status = $5) \
+                   AND ($6::text IS NULL OR conversation_id > $6) \
+                 ORDER BY conversation_id ASC LIMIT $7"
+            ),
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &status,
+                &after,
+                &(limit + 1),
+            ],
+        )?;
+        let has_more = rows.len() as i64 > limit;
+        let items: Vec<GameRoomView> = rows
+            .iter()
+            .take(limit as usize)
+            .map(game_room_from_row)
+            .collect();
+        let next_cursor = if has_more {
+            items
+                .last()
+                .map(|room| encode_cursor(&IdCursor { id: room.room_id.clone() }))
+                .transpose()?
+        } else {
+            None
+        };
+        Ok(GameRoomPageView {
+            items,
+            page_info: PageInfo::cursor(has_more, next_cursor),
+        })
+    }
+
+    pub fn update_game_room_sync(
+        &self,
+        app: &AppScope,
+        room_id: &str,
+        request: &UpdateGameRoomRequest,
+        actor_id: &str,
+    ) -> Result<GameRoomView, CloudError> {
+        validate_app_scope(app)?;
+        let room_id = normalize_resource_id(room_id, "game room")?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let current = tx
+            .query_opt(
+                "SELECT name, member_count, max_members, settings_json \
+                 FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 \
+                   AND conversation_type = 'group' \
+                   AND settings_json ? 'sdkwork.gameRoom' FOR UPDATE",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &room_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("game room not found"))?;
+        let current_name: String = current.get("name");
+        let member_count = i64::from(current.get::<_, i32>("member_count"));
+        let current_max = i64::from(current.get::<_, i32>("max_members"));
+        let mut settings: Value = current.get("settings_json");
+        let next_name = match request.name.as_deref() {
+            Some(name) => normalize_name(name, 128, "game room name")?,
+            None => current_name,
+        };
+        let next_max = match request.max_members {
+            Some(value) => {
+                if !(1..=MAX_GROUP_MEMBERS).contains(&value) {
+                    return Err(CloudError::bad_request(format!(
+                        "maxMembers must be between 1 and {MAX_GROUP_MEMBERS}"
+                    )));
+                }
+                if value < member_count {
+                    return Err(CloudError::bad_request(
+                        "maxMembers must not be smaller than the current member count",
+                    ));
+                }
+                value
+            }
+            None => current_max,
+        };
+        if let Some(metadata) = request.metadata.as_ref() {
+            let metadata = normalize_object(Some(metadata.clone()), "metadata")?;
+            let room = settings
+                .get_mut(GAME_ROOM_SETTINGS_KEY)
+                .and_then(Value::as_object_mut)
+                .ok_or_else(|| CloudError::internal("game room settings payload is invalid"))?;
+            room.insert("metadata".to_owned(), metadata);
+        }
+        tx.execute(
+            "UPDATE im_cloud_conversations \
+             SET name = $6, max_members = $7, settings_json = $8, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &room_id,
+                &next_name,
+                &(next_max as i32),
+                &settings,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversations_detail \
+             SET settings_json = $6, updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &room_id,
+                &settings,
+            ],
+        )?;
+        append_conversation_event(
+            &mut tx,
+            app,
+            &room_id,
+            "game_room.updated",
+            &json!({"conversationId": room_id, "updatedBy": actor_id}),
+        )?;
+        let view = load_game_room_view(&mut tx, app, &room_id)?
+            .ok_or_else(|| CloudError::not_found("game room not found"))?;
+        tx.commit()?;
+        Ok(view)
+    }
+
+    pub fn dissolve_game_room_sync(
+        &self,
+        app: &AppScope,
+        room_id: &str,
+        actor_id: &str,
+    ) -> Result<(), CloudError> {
+        validate_app_scope(app)?;
+        let room_id = normalize_resource_id(room_id, "game room")?;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let exists = tx
+            .query_opt(
+                "SELECT 1 FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 \
+                   AND conversation_type = 'group' \
+                   AND settings_json ? 'sdkwork.gameRoom' FOR UPDATE",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &room_id,
+                ],
+            )?
+            .is_some();
+        if !exists {
+            return Err(CloudError::not_found("game room not found"));
+        }
+        append_conversation_event(
+            &mut tx,
+            app,
+            &room_id,
+            "game_room.dissolved",
+            &json!({"conversationId": room_id, "dissolvedBy": actor_id}),
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversations \
+             SET status = 'dissolved', dissolved_at = NOW(), updated_at = NOW(), \
+                 member_count = 0 \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &room_id,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE im_cloud_conversation_members SET state = 'left', updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND state = 'joined'",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &room_id,
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn join_game_room_sync(
+        &self,
+        user: &UserScope,
+        room_id: &str,
+    ) -> Result<GameRoomView, CloudError> {
+        validate_user_scope(user)?;
+        let room_id = normalize_resource_id(room_id, "game room")?;
+        let app = &user.app;
+        let mut client = self.connection()?;
+        let active_users = client.query(
+            "SELECT user_id, status FROM im_cloud_users \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND user_id = $5",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &user.user_id,
+            ],
+        )?;
+        match active_users.first() {
+            Some(row) if row.get::<_, String>("status") == "active" => {}
+            Some(_) => return Err(CloudError::forbidden("application user is not active")),
+            None => return Err(CloudError::not_found("application user not found")),
+        }
+        let mut tx = client.transaction()?;
+        let room = tx
+            .query_opt(
+                "SELECT status, member_count, max_members FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 \
+                   AND conversation_type = 'group' \
+                   AND settings_json ? 'sdkwork.gameRoom' FOR UPDATE",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &room_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("game room not found"))?;
+        if room.get::<_, String>("status") != "active" {
+            return Err(CloudError::conflict("game room is dissolved"));
+        }
+        let existing_state: Option<String> = tx
+            .query_opt(
+                "SELECT state FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND user_id = $6",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &room_id,
+                    &user.user_id,
+                ],
+            )?
+            .map(|row| row.get("state"));
+        if existing_state.as_deref() == Some("joined") {
+            let view = load_game_room_view(&mut tx, app, &room_id)?
+                .ok_or_else(|| CloudError::not_found("game room not found"))?;
+            tx.commit()?;
+            return Ok(view);
+        }
+        let max_members = i64::from(room.get::<_, i32>("max_members"));
+        let member_count: i64 = tx.query_one(
+            "SELECT COUNT(*)::bigint FROM im_cloud_conversation_members \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND state = 'joined'",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &room_id,
+            ],
+        )?.get(0);
+        if member_count >= max_members {
+            return Err(CloudError::conflict("game room is full"));
+        }
+        tx.execute(
+            "INSERT INTO im_cloud_conversation_members \
+             (tenant_id, organization_id, application_id, environment, conversation_id, \
+              user_id, role, state, joined_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, 'member', 'joined', NOW()) \
+             ON CONFLICT (tenant_id, organization_id, application_id, environment, \
+                          conversation_id, user_id) \
+             DO UPDATE SET state = 'joined', role = 'member', updated_at = NOW(), \
+                 joined_at = COALESCE(im_cloud_conversation_members.joined_at, NOW())",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &room_id,
+                &user.user_id,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO im_cloud_read_cursors \
+             (tenant_id, organization_id, application_id, environment, conversation_id, user_id) \
+             VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &room_id,
+                &user.user_id,
+            ],
+        )?;
+        sync_game_room_member_count(&mut tx, app, &room_id)?;
+        append_conversation_event(
+            &mut tx,
+            app,
+            &room_id,
+            "game_room.joined",
+            &json!({"conversationId": room_id, "userId": user.user_id}),
+        )?;
+        let view = load_game_room_view(&mut tx, app, &room_id)?
+            .ok_or_else(|| CloudError::not_found("game room not found"))?;
+        tx.commit()?;
+        Ok(view)
+    }
+
+    pub fn leave_game_room_sync(
+        &self,
+        user: &UserScope,
+        room_id: &str,
+    ) -> Result<GameRoomView, CloudError> {
+        validate_user_scope(user)?;
+        let room_id = normalize_resource_id(room_id, "game room")?;
+        let app = &user.app;
+        let mut client = self.connection()?;
+        let mut tx = client.transaction()?;
+        let room = tx
+            .query_opt(
+                "SELECT status FROM im_cloud_conversations \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 \
+                   AND conversation_type = 'group' \
+                   AND settings_json ? 'sdkwork.gameRoom' FOR UPDATE",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &room_id,
+                ],
+            )?
+            .ok_or_else(|| CloudError::not_found("game room not found"))?;
+        if room.get::<_, String>("status") != "active" {
+            return Err(CloudError::conflict("game room is dissolved"));
+        }
+        let role: Option<String> = tx
+            .query_opt(
+                "SELECT role FROM im_cloud_conversation_members \
+                 WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+                   AND environment = $4 AND conversation_id = $5 AND user_id = $6 \
+                   AND state = 'joined'",
+                &[
+                    &app.tenant_id,
+                    &app.organization_id,
+                    &app.application_id,
+                    &app.environment,
+                    &room_id,
+                    &user.user_id,
+                ],
+            )?
+            .map(|row| row.get("role"));
+        let Some(role) = role else {
+            return Err(CloudError::not_found(
+                "the user is not a member of this game room",
+            ));
+        };
+        if role == "owner" {
+            return Err(CloudError::bad_request(
+                "the game room owner must dissolve the room instead of leaving",
+            ));
+        }
+        tx.execute(
+            "UPDATE im_cloud_conversation_members SET state = 'left', updated_at = NOW() \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 AND user_id = $6",
+            &[
+                &app.tenant_id,
+                &app.organization_id,
+                &app.application_id,
+                &app.environment,
+                &room_id,
+                &user.user_id,
+            ],
+        )?;
+        sync_game_room_member_count(&mut tx, app, &room_id)?;
+        append_conversation_event(
+            &mut tx,
+            app,
+            &room_id,
+            "game_room.left",
+            &json!({"conversationId": room_id, "userId": user.user_id}),
+        )?;
+        let view = load_game_room_view(&mut tx, app, &room_id)?
+            .ok_or_else(|| CloudError::not_found("game room not found"))?;
         tx.commit()?;
         Ok(view)
     }
@@ -2704,6 +3323,83 @@ fn append_user_events(
 /// Appends a conversation event to every joined member with one set-based
 /// statement instead of two round trips per member (previously O(members)
 /// statements per message, which dominated group-message latency).
+fn game_room_from_row(row: &postgres::Row) -> GameRoomView {
+    let settings: Value = row.get("settings_json");
+    let room = settings.get(GAME_ROOM_SETTINGS_KEY).cloned().unwrap_or_else(|| json!({}));
+    GameRoomView {
+        room_id: row.get("conversation_id"),
+        conversation_id: row.get("conversation_id"),
+        game_id: room
+            .get("gameId")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        name: row.get("name"),
+        owner_user_id: row.get("owner_user_id"),
+        status: row.get("status"),
+        member_count: i64::from(row.get::<_, i32>("member_count")),
+        max_members: i64::from(row.get::<_, i32>("max_members")),
+        metadata: room.get("metadata").cloned().unwrap_or_else(|| json!({})),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+        dissolved_at: row.get("dissolved_at"),
+    }
+}
+
+fn load_game_room_view(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    room_id: &str,
+) -> Result<Option<GameRoomView>, CloudError> {
+    let row = client.query_opt(
+        &format!(
+            "SELECT {GAME_ROOM_COLUMNS} FROM im_cloud_conversations \
+             WHERE tenant_id = $1 AND organization_id = $2 AND application_id = $3 \
+               AND environment = $4 AND conversation_id = $5 \
+               AND conversation_type = 'group' \
+               AND settings_json ? '{GAME_ROOM_SETTINGS_KEY}'"
+        ),
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &room_id,
+        ],
+    )?;
+    Ok(row.as_ref().map(game_room_from_row))
+}
+
+fn sync_game_room_member_count(
+    client: &mut impl GenericClient,
+    app: &AppScope,
+    room_id: &str,
+) -> Result<(), CloudError> {
+    client.execute(
+        "UPDATE im_cloud_conversations AS room \
+         SET member_count = ( \
+             SELECT COUNT(*)::int FROM im_cloud_conversation_members AS member \
+             WHERE member.tenant_id = room.tenant_id \
+               AND member.organization_id = room.organization_id \
+               AND member.application_id = room.application_id \
+               AND member.environment = room.environment \
+               AND member.conversation_id = room.conversation_id \
+               AND member.state = 'joined' \
+         ), updated_at = NOW() \
+         WHERE room.tenant_id = $1 AND room.organization_id = $2 \
+           AND room.application_id = $3 AND room.environment = $4 \
+           AND room.conversation_id = $5",
+        &[
+            &app.tenant_id,
+            &app.organization_id,
+            &app.application_id,
+            &app.environment,
+            &room_id,
+        ],
+    )?;
+    Ok(())
+}
+
 fn append_conversation_event(
     client: &mut impl GenericClient,
     app: &AppScope,

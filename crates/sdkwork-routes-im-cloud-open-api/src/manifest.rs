@@ -51,6 +51,27 @@ pub const ROUTES: &[HttpRoute] = &[
         paths::CONVERSATION_GROUPS,
         "cloudGroups.create",
     ),
+    route(HttpMethod::Get, paths::GAME_ROOMS, "cloudGameRooms.list"),
+    route(
+        HttpMethod::Post,
+        paths::GAME_ROOMS,
+        "cloudGameRooms.create",
+    ),
+    route(
+        HttpMethod::Get,
+        paths::GAME_ROOM,
+        "cloudGameRooms.retrieve",
+    ),
+    route(
+        HttpMethod::Patch,
+        paths::GAME_ROOM,
+        "cloudGameRooms.update",
+    ),
+    route(
+        HttpMethod::Delete,
+        paths::GAME_ROOM,
+        "cloudGameRooms.dissolve",
+    ),
     route(HttpMethod::Get, paths::USAGE, "cloudUsage.retrieve"),
     // Client API: application user token.
     route(HttpMethod::Get, paths::CLIENT_ME, "cloudClient.me.retrieve"),
@@ -168,6 +189,21 @@ pub const ROUTES: &[HttpRoute] = &[
         HttpMethod::Post,
         paths::CLIENT_LOGOUT,
         "cloudClient.logout",
+    ),
+    route(
+        HttpMethod::Get,
+        paths::CLIENT_GAME_ROOMS,
+        "cloudClient.gameRooms.list",
+    ),
+    route(
+        HttpMethod::Post,
+        paths::CLIENT_GAME_ROOM_JOIN,
+        "cloudClient.gameRooms.join",
+    ),
+    route(
+        HttpMethod::Post,
+        paths::CLIENT_GAME_ROOM_LEAVE,
+        "cloudClient.gameRooms.leave",
     ),
 ];
 

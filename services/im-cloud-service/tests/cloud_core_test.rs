@@ -2759,3 +2759,90 @@ fn user_management_events_write_scoped_audit_records() {
     assert_eq!(session_revoked.get::<_, String>("target_type"), "session");
     assert_eq!(session_revoked.get::<_, String>("target_id"), token.session_id);
 }
+
+#[test]
+fn cloud_game_rooms_are_tenant_application_scoped_and_enforce_capacity() {
+    let service = service();
+    let tenant = new_tenant();
+    let admin = admin_for(&tenant);
+    let app = create_app(&service, &admin, "game");
+    let credential = create_server_key(&service, &admin, &app.application_id, "development");
+    let scope = app_scope_from_credential(&credential);
+    for user_id in ["owner", "player", "late"] {
+        create_user(&service, &scope, user_id);
+    }
+
+    let room = service
+        .create_game_room_sync(
+            &scope,
+            &im_cloud_service::CreateGameRoomRequest {
+                game_id: "chess".to_owned(),
+                name: "Lobby 1".to_owned(),
+                owner_user_id: "owner".to_owned(),
+                member_user_ids: vec!["player".to_owned()],
+                max_members: Some(2),
+                metadata: Some(json!({"region": "eu-west", "ranked": true})),
+            },
+            "api-key",
+        )
+        .expect("create game room");
+    assert_eq!(room.game_id, "chess");
+    assert_eq!(room.member_count, 2);
+    assert_eq!(room.max_members, 2);
+    assert_eq!(room.metadata["region"], "eu-west");
+    assert_eq!(room.status, "active");
+
+    let page = service
+        .list_game_rooms_sync(&scope, 20, None, Some("active"))
+        .expect("list game rooms");
+    assert!(page.items.iter().any(|item| item.room_id == room.room_id));
+
+    let player = user_scope(&scope, "player");
+    let late = user_scope(&scope, "late");
+    let full = service.join_game_room_sync(&late, &room.room_id);
+    assert!(full.is_err(), "full room must reject a new player");
+
+    let updated = service
+        .update_game_room_sync(
+            &scope,
+            &room.room_id,
+            &im_cloud_service::UpdateGameRoomRequest {
+                name: Some("Lobby 1 ranked".to_owned()),
+                max_members: Some(3),
+                metadata: Some(json!({"region": "eu-west", "ranked": false})),
+            },
+            "api-key",
+        )
+        .expect("update game room");
+    assert_eq!(updated.name, "Lobby 1 ranked");
+    assert_eq!(updated.max_members, 3);
+    assert_eq!(updated.metadata["ranked"], false);
+
+    let joined = service
+        .join_game_room_sync(&late, &room.room_id)
+        .expect("join with capacity");
+    assert_eq!(joined.member_count, 3);
+    let repeated = service
+        .join_game_room_sync(&late, &room.room_id)
+        .expect("idempotent join");
+    assert_eq!(repeated.member_count, 3);
+    let left = service
+        .leave_game_room_sync(&player, &room.room_id)
+        .expect("leave game room");
+    assert_eq!(left.member_count, 1);
+
+    let other_app = create_app(&service, &admin, "other-game");
+    let other_credential = create_server_key(&service, &admin, &other_app.application_id, "development");
+    let other_scope = app_scope_from_credential(&other_credential);
+    let hidden = service.get_game_room_sync(&other_scope, &room.room_id);
+    assert!(hidden.is_err(), "game room is scoped to its application");
+
+    service
+        .dissolve_game_room_sync(&scope, &room.room_id, "api-key")
+        .expect("dissolve game room");
+    let dissolved = service
+        .get_game_room_sync(&scope, &room.room_id)
+        .expect("dissolved room is still addressable");
+    assert_eq!(dissolved.status, "dissolved");
+    assert_eq!(dissolved.member_count, 0);
+}

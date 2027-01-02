@@ -292,7 +292,7 @@ pub fn normalize_organization_id(value: &str) -> String {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DataChannel {
     pub channel_id: String,
     pub tenant_id: String,
@@ -312,7 +312,7 @@ pub struct DataChannel {
     pub metadata: BTreeMap<String, String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DataMember {
     pub channel_id: String,
     pub principal_id: String,
@@ -321,7 +321,7 @@ pub struct DataMember {
     pub joined_at_ms: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DataMessage {
     pub message_id: String,
     pub channel_id: String,

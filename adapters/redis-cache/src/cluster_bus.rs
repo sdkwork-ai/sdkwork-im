@@ -84,6 +84,85 @@ impl RedisClusterBus {
         Ok(())
     }
 
+    /// Broadcast topic channel shared by every node in the cluster.
+    pub fn broadcast_channel(topic: &str) -> String {
+        format!("cluster:broadcast:{topic}")
+    }
+
+    /// Publishes an event to a cluster-wide broadcast topic so every node can
+    /// converge shared state (for example game data-channel frames).
+    pub fn publish_broadcast_event(&self, topic: &str, event_json: &str) -> Result<(), String> {
+        let channel = Self::broadcast_channel(topic);
+        let event_json = event_json.to_owned();
+        run_bounded_redis_command(
+            &self.client,
+            self.timeouts,
+            "cluster_bus_publish_broadcast",
+            move |mut connection| async move {
+                redis::cmd("PUBLISH")
+                    .arg(channel)
+                    .arg(event_json)
+                    .query_async::<i32>(&mut connection)
+                    .await
+            },
+        )
+        .map(|_| ())
+        .map_err(|error| {
+            format!("redis cluster_bus broadcast publish to {topic} failed: {error:?}")
+        })
+    }
+
+    /// Subscribes to the local node's route channel and one cluster broadcast
+    /// topic in a single Redis Pub/Sub connection.
+    pub async fn subscribe_route_and_broadcast_async(
+        &self,
+        topic: &str,
+    ) -> Result<redis::aio::PubSub, ContractError> {
+        let mut pubsub = tokio::time::timeout(
+            self.timeouts.connect_timeout(),
+            self.client.get_async_pubsub(),
+        )
+        .await
+        .map_err(|_| {
+            ContractError::Unavailable("subscribe_events connect timed out".into())
+        })?
+        .map_err(|error| redis_unavailable("subscribe_events_connect", error))?;
+        let own_channel = self.own_channel();
+        let broadcast_channel = Self::broadcast_channel(topic);
+        tokio::time::timeout(self.timeouts.command_timeout(), async {
+            pubsub.subscribe(own_channel).await?;
+            pubsub.subscribe(broadcast_channel).await?;
+            Ok::<(), redis::RedisError>(())
+        })
+        .await
+        .map_err(|_| ContractError::Unavailable("subscribe_events timed out".into()))?
+        .map_err(|error| redis_unavailable("subscribe_events", error))?;
+        Ok(pubsub)
+    }
+
+    pub async fn subscribe_broadcast_async(
+        &self,
+        topic: &str,
+    ) -> Result<redis::aio::PubSub, ContractError> {
+        let mut pubsub = tokio::time::timeout(
+            self.timeouts.connect_timeout(),
+            self.client.get_async_pubsub(),
+        )
+        .await
+        .map_err(|_| {
+            ContractError::Unavailable("subscribe_broadcast_events connect timed out".into())
+        })?
+        .map_err(|error| redis_unavailable("subscribe_broadcast_events_connect", error))?;
+        tokio::time::timeout(
+            self.timeouts.command_timeout(),
+            pubsub.subscribe(Self::broadcast_channel(topic)),
+        )
+        .await
+        .map_err(|_| ContractError::Unavailable("subscribe_broadcast_events timed out".into()))?
+        .map_err(|error| redis_unavailable("subscribe_broadcast_events", error))?;
+        Ok(pubsub)
+    }
+
     /// Get the channel name for the local node's subscription.
     pub fn own_channel(&self) -> String {
         route_channel(&self.own_node_id)

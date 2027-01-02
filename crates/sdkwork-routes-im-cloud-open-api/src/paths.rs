@@ -11,6 +11,8 @@ pub const CONVERSATION: &str = "/im/v3/api/cloud/conversations/{conversationId}"
 pub const CONVERSATION_MESSAGES: &str =
     "/im/v3/api/cloud/conversations/{conversationId}/messages";
 pub const CONVERSATION_GROUPS: &str = "/im/v3/api/cloud/conversations/groups";
+pub const GAME_ROOMS: &str = "/im/v3/api/cloud/game-rooms";
+pub const GAME_ROOM: &str = "/im/v3/api/cloud/game-rooms/{roomId}";
 pub const USAGE: &str = "/im/v3/api/cloud/usage";
 
 // Client API (application user token).
@@ -44,3 +46,6 @@ pub const CLIENT_DEVICES: &str = "/im/v3/api/cloud/client/me/devices";
 pub const CLIENT_DEVICE: &str = "/im/v3/api/cloud/client/me/devices/{deviceId}";
 pub const CLIENT_SESSION_REVOKE: &str = "/im/v3/api/cloud/client/sessions/{sessionId}/revoke";
 pub const CLIENT_LOGOUT: &str = "/im/v3/api/cloud/client/logout";
+pub const CLIENT_GAME_ROOMS: &str = "/im/v3/api/cloud/client/game-rooms";
+pub const CLIENT_GAME_ROOM_JOIN: &str = "/im/v3/api/cloud/client/game-rooms/{roomId}/join";
+pub const CLIENT_GAME_ROOM_LEAVE: &str = "/im/v3/api/cloud/client/game-rooms/{roomId}/leave";

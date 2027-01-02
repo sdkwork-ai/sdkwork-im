@@ -337,6 +337,50 @@ pub struct UpdateConversationRequest {
     pub announcement: Option<String>,
 }
 
+/// Tenant/application scoped game room backed by an IM Cloud group
+/// conversation with a reserved `sdkwork.gameRoom` settings payload.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameRoomView {
+    pub room_id: String,
+    pub conversation_id: String,
+    pub game_id: String,
+    pub name: String,
+    pub owner_user_id: Option<String>,
+    pub status: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub member_count: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub max_members: i64,
+    pub metadata: Value,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub dissolved_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Clone, Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateGameRoomRequest {
+    pub game_id: String,
+    pub name: String,
+    pub owner_user_id: String,
+    pub member_user_ids: Vec<String>,
+    #[serde(default, with = "sdkwork_utils_rust::serde_int64::option")]
+    pub max_members: Option<i64>,
+    pub metadata: Option<Value>,
+}
+
+#[derive(Clone, Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateGameRoomRequest {
+    pub name: Option<String>,
+    #[serde(default, with = "sdkwork_utils_rust::serde_int64::option")]
+    pub max_members: Option<i64>,
+    pub metadata: Option<Value>,
+}
+
+pub type GameRoomPageView = CursorPage<GameRoomView>;
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ConversationMemberView {

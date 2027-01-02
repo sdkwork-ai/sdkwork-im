@@ -8,11 +8,12 @@ use axum::Router;
 use im_cloud_service::{
     AddMembersRequest, AppScope, AppUserView, CloudError, CloudErrorKind, CloudService,
     ConversationMemberView, ConversationPreferencesRequest, ConversationPreferencesView,
-    ConversationView, CreateDirectConversationRequest, CreateGroupConversationRequest,
-    CreateUserRequest, CursorPage, DeviceView, EditMessageRequest, IssueTokenRequest,
-    MarkReadRequest, MessagePageView, MessageView, PageInfo, SendMessageRequest,
-    SyncEventPageView, TokenView, TransferOwnerRequest, UpdateConversationRequest,
-    UpdateMemberRequest, UpdateUserRequest, UsageSummaryView, UserScope, spawn_cloud,
+    ConversationView, CreateDirectConversationRequest, CreateGameRoomRequest,
+    CreateGroupConversationRequest, CreateUserRequest, CursorPage, DeviceView,
+    EditMessageRequest, GameRoomView, IssueTokenRequest, MarkReadRequest, MessagePageView,
+    MessageView, PageInfo, SendMessageRequest, SyncEventPageView, TokenView,
+    TransferOwnerRequest, UpdateConversationRequest, UpdateGameRoomRequest, UpdateMemberRequest,
+    UpdateUserRequest, UsageSummaryView, UserScope, spawn_cloud,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -38,6 +39,16 @@ pub fn build_api_router(service: CloudService) -> Router {
             get(list_messages).post(send_message),
         )
         .route(paths::CONVERSATION_GROUPS, post(create_group))
+        .route(
+            paths::GAME_ROOMS,
+            get(list_game_rooms).post(create_game_room),
+        )
+        .route(
+            paths::GAME_ROOM,
+            get(get_game_room)
+                .patch(update_game_room)
+                .delete(dissolve_game_room),
+        )
         .route(paths::USAGE, get(get_usage))
         // Client API: application user token.
         .route(paths::CLIENT_ME, get(me))
@@ -84,6 +95,9 @@ pub fn build_api_router(service: CloudService) -> Router {
         .route(paths::CLIENT_DEVICE, axum::routing::delete(revoke_device))
         .route(paths::CLIENT_SESSION_REVOKE, post(revoke_session))
         .route(paths::CLIENT_LOGOUT, post(logout))
+        .route(paths::CLIENT_GAME_ROOMS, get(list_client_game_rooms))
+        .route(paths::CLIENT_GAME_ROOM_JOIN, post(join_game_room))
+        .route(paths::CLIENT_GAME_ROOM_LEAVE, post(leave_game_room))
         .with_state(service)
 }
 
@@ -497,6 +511,173 @@ async fn create_group(
     }
     .await;
     finish_created(&ctx, result)
+}
+
+async fn list_game_rooms(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    query: Result<Query<ListQuery>, QueryRejection>,
+) -> Response {
+    let result: Result<CursorPage<GameRoomView>, CloudError> = async {
+        let scope = server_scope(&ctx)?;
+        let Query(query) = query.map_err(|_| invalid_query())?;
+        let service = service.clone();
+        let limit = query.limit.unwrap_or(0);
+        let page = spawn_cloud(move || {
+            service.list_game_rooms_sync(
+                &scope,
+                limit,
+                query.cursor.as_deref(),
+                query.status.as_deref(),
+            )
+        })
+        .await?;
+        Ok(page)
+    }
+    .await;
+    finish_api_json(&ctx, result.map_err(problem))
+}
+
+async fn create_game_room(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    payload: Result<axum::Json<CreateGameRoomRequest>, JsonRejection>,
+) -> Response {
+    let result: Result<GameRoomView, CloudError> = async {
+        let scope = server_scope(&ctx)?;
+        let actor_id = principal(&ctx)?.user_id().to_owned();
+        let actor_id = if actor_id.trim().is_empty() {
+            "api-key".to_owned()
+        } else {
+            actor_id
+        };
+        let axum::Json(request) = payload.map_err(|_| invalid_body())?;
+        let service = service.clone();
+        let room = spawn_cloud(move || {
+            service.create_game_room_sync(&scope, &request, &actor_id)
+        })
+        .await?;
+        Ok(room)
+    }
+    .await;
+    finish_created(&ctx, result)
+}
+
+async fn get_game_room(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    path: Result<Path<String>, PathRejection>,
+) -> Response {
+    let result: Result<GameRoomView, CloudError> = async {
+        let scope = server_scope(&ctx)?;
+        let Path(room_id) = path.map_err(|_| invalid_path())?;
+        let service = service.clone();
+        let room = spawn_cloud(move || service.get_game_room_sync(&scope, &room_id)).await?;
+        Ok(room)
+    }
+    .await;
+    finish_item(&ctx, result)
+}
+
+async fn update_game_room(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    path: Result<Path<String>, PathRejection>,
+    payload: Result<axum::Json<UpdateGameRoomRequest>, JsonRejection>,
+) -> Response {
+    let result: Result<GameRoomView, CloudError> = async {
+        let scope = server_scope(&ctx)?;
+        let actor_id = principal(&ctx)?.user_id().to_owned();
+        let actor_id = if actor_id.trim().is_empty() {
+            "api-key".to_owned()
+        } else {
+            actor_id
+        };
+        let Path(room_id) = path.map_err(|_| invalid_path())?;
+        let axum::Json(request) = payload.map_err(|_| invalid_body())?;
+        let service = service.clone();
+        let room = spawn_cloud(move || {
+            service.update_game_room_sync(&scope, &room_id, &request, &actor_id)
+        })
+        .await?;
+        Ok(room)
+    }
+    .await;
+    finish_item(&ctx, result)
+}
+
+async fn dissolve_game_room(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    path: Result<Path<String>, PathRejection>,
+) -> Response {
+    let result: Result<(), CloudError> = async {
+        let scope = server_scope(&ctx)?;
+        let actor_id = principal(&ctx)?.user_id().to_owned();
+        let actor_id = if actor_id.trim().is_empty() {
+            "api-key".to_owned()
+        } else {
+            actor_id
+        };
+        let Path(room_id) = path.map_err(|_| invalid_path())?;
+        let service = service.clone();
+        spawn_cloud(move || service.dissolve_game_room_sync(&scope, &room_id, &actor_id)).await?;
+        Ok(())
+    }
+    .await;
+    finish_deleted(&ctx, result)
+}
+
+async fn list_client_game_rooms(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    query: Result<Query<ListQuery>, QueryRejection>,
+) -> Response {
+    let result: Result<CursorPage<GameRoomView>, CloudError> = async {
+        let user = client_user(&ctx)?;
+        let Query(query) = query.map_err(|_| invalid_query())?;
+        let service = service.clone();
+        let limit = query.limit.unwrap_or(0);
+        let page = spawn_cloud(move || {
+            service.list_game_rooms_sync(&user.app, limit, query.cursor.as_deref(), Some("active"))
+        })
+        .await?;
+        Ok(page)
+    }
+    .await;
+    finish_api_json(&ctx, result.map_err(problem))
+}
+
+async fn join_game_room(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    path: Result<Path<String>, PathRejection>,
+) -> Response {
+    let result: Result<GameRoomView, CloudError> = async {
+        let user = client_user(&ctx)?;
+        let Path(room_id) = path.map_err(|_| invalid_path())?;
+        let service = service.clone();
+        let room = spawn_cloud(move || service.join_game_room_sync(&user, &room_id)).await?;
+        Ok(room)
+    }
+    .await;
+    finish_item(&ctx, result)
+}
+
+async fn leave_game_room(
+    State(service): State<CloudService>,
+    Extension(ctx): Extension<WebRequestContext>,
+    path: Result<Path<String>, PathRejection>,
+) -> Response {
+    let result: Result<GameRoomView, CloudError> = async {
+        let user = client_user(&ctx)?;
+        let Path(room_id) = path.map_err(|_| invalid_path())?;
+        let service = service.clone();
+        let room = spawn_cloud(move || service.leave_game_room_sync(&user, &room_id)).await?;
+        Ok(room)
+    }
+    .await;
+    finish_item(&ctx, result)
 }
 
 async fn get_usage(

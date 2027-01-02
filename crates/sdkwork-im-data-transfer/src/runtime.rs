@@ -8,6 +8,7 @@ use dashmap::DashMap;
 use sdkwork_utils_rust::{base64url_decode, base64url_encode};
 use tokio::sync::Notify;
 
+use crate::cluster::{DataTransferClusterEvent, DataTransferClusterTransport};
 use crate::config::DataTransferConfig;
 use crate::error::{DataTransferError, DataTransferResult};
 use crate::fragment::payload_checksum;
@@ -15,8 +16,12 @@ use crate::fragment::DataFragment;
 use crate::model::{
     ChannelMemberView, ChannelSubscriptionView, CreateChannelOutcome, CreateChannelRequest,
     DataCaller, DataChannel, DataChannelMode, DataDelivery, DataDeliveryTier, DataMember,
-    DataMemberRole, DataMessage, DataTransferStats, ListChannelsOutcome, ListMembersOutcome,
-    PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
+    DataMemberRole, DataMessage, DataTransferStats, DataTransportProtocol, ListChannelsOutcome,
+    ListMembersOutcome, PublishOutcome, PublishRequest, PullOutcome, UpdateChannelRequest,
+};
+use crate::persistence::{
+    DATA_TRANSFER_SNAPSHOT_SCHEMA_VERSION, DataChannelSnapshot, DataTransferSnapshot,
+    DataTransferSnapshotStore, JsonFileSnapshotStore,
 };
 use crate::upload::PublishUploadAssembler;
 
@@ -374,6 +379,9 @@ type MetricsScopeKey = (String, String, String);
 
 struct DataTransferRuntimeInner {
     config: DataTransferConfig,
+    node_id: String,
+    snapshot_store: Option<Arc<dyn DataTransferSnapshotStore>>,
+    cluster_transport: Option<Arc<dyn DataTransferClusterTransport>>,
     channels: DashMap<String, Arc<ChannelCell>>,
     direct_channels: DashMap<String, String>,
     tenant_counts: DashMap<String, Arc<Mutex<usize>>>,
@@ -447,6 +455,9 @@ impl DataTransferRuntime {
         Self {
             inner: Arc::new(DataTransferRuntimeInner {
                 config,
+                node_id: "local".to_owned(),
+                snapshot_store: None,
+                cluster_transport: None,
                 channels: DashMap::new(),
                 direct_channels: DashMap::new(),
                 tenant_counts: DashMap::new(),
@@ -461,7 +472,224 @@ impl DataTransferRuntime {
     }
 
     pub fn from_env() -> Self {
-        Self::new(DataTransferConfig::from_env())
+        let mut runtime = Self::new(DataTransferConfig::from_env());
+        if let Ok(node_id) = std::env::var("SDKWORK_IM_DATA_TRANSFER_NODE_ID")
+            && !node_id.trim().is_empty()
+        {
+            runtime = runtime.with_node_id(node_id.trim().to_owned());
+        }
+        if let Ok(snapshot_path) = std::env::var("SDKWORK_IM_DATA_TRANSFER_SNAPSHOT_PATH")
+            && !snapshot_path.trim().is_empty()
+        {
+            runtime =
+                runtime.with_snapshot_store(Arc::new(JsonFileSnapshotStore::new(
+                    snapshot_path.trim().to_owned(),
+                )));
+            if let Err(error) = runtime.load_snapshot() {
+                tracing::warn!(
+                    target: "sdkwork.im",
+                    event = "im.data_transfer.snapshot_load_failed",
+                    error = %error,
+                );
+            }
+        }
+        runtime
+    }
+
+    pub fn with_node_id(mut self, node_id: impl Into<String>) -> Self {
+        let inner = Arc::get_mut(&mut self.inner)
+            .expect("data transfer runtime configuration requires a unique runtime");
+        inner.node_id = node_id.into();
+        self
+    }
+
+    pub fn with_snapshot_store(
+        mut self,
+        store: Arc<dyn DataTransferSnapshotStore>,
+    ) -> Self {
+        let inner = Arc::get_mut(&mut self.inner)
+            .expect("data transfer runtime configuration requires a unique runtime");
+        inner.snapshot_store = Some(store);
+        self
+    }
+
+    pub fn with_cluster_transport(
+        mut self,
+        transport: Arc<dyn DataTransferClusterTransport>,
+    ) -> Self {
+        let inner = Arc::get_mut(&mut self.inner)
+            .expect("data transfer runtime configuration requires a unique runtime");
+        inner.cluster_transport = Some(transport);
+        self
+    }
+
+    pub fn node_id(&self) -> &str {
+        self.inner.node_id.as_str()
+    }
+
+    /// Restores channels, memberships, retained messages, idempotency keys and
+    /// acknowledgement cursors from the configured snapshot store.
+    pub fn load_snapshot(&self) -> DataTransferResult<()> {
+        let Some(store) = self.inner.snapshot_store.as_ref() else {
+            return Ok(());
+        };
+        let Some(raw) = store
+            .load_snapshot()
+            .map_err(|error| DataTransferError::Internal(error))?
+        else {
+            return Ok(());
+        };
+        if raw.trim().is_empty() {
+            return Ok(());
+        }
+        let snapshot: DataTransferSnapshot = serde_json::from_str(&raw).map_err(|error| {
+            DataTransferError::Internal(format!(
+                "failed to parse data transfer snapshot: {error}"
+            ))
+        })?;
+        if snapshot.schema_version != DATA_TRANSFER_SNAPSHOT_SCHEMA_VERSION {
+            return Err(DataTransferError::Internal(format!(
+                "unsupported data transfer snapshot schema version {}",
+                snapshot.schema_version
+            )));
+        }
+        for channel_snapshot in snapshot.channels {
+            let channel = channel_snapshot.channel;
+            let channel_id = channel.channel_id.clone();
+            if self.inner.channels.contains_key(channel_id.as_str()) {
+                continue;
+            }
+            let tenant_counter = self
+                .inner
+                .tenant_counts
+                .entry(channel.tenant_id.clone())
+                .or_insert_with(|| Arc::new(Mutex::new(0)))
+                .clone();
+            if let Ok(mut count) = tenant_counter.lock() {
+                *count += 1;
+            }
+            self.inner.total_channels.fetch_add(1, Ordering::Relaxed);
+            let mut members = HashMap::with_capacity(channel_snapshot.members.len());
+            for member in channel_snapshot.members {
+                members.insert(member.principal_id.clone(), member);
+            }
+            let mut dedup = HashMap::new();
+            let mut dedup_order = VecDeque::new();
+            for (key, seq) in channel_snapshot.dedup {
+                dedup.insert(key, seq);
+            }
+            for key in channel_snapshot.dedup_order {
+                dedup_order.push_back(key);
+            }
+            let mut cursors = HashMap::new();
+            for (principal_id, seq) in channel_snapshot.cursors {
+                cursors.insert(principal_id, seq);
+            }
+            let mut log = VecDeque::new();
+            for message in channel_snapshot.log {
+                log.push_back(message);
+            }
+            let direct_key = channel.direct_key.clone();
+            let cell = Arc::new(ChannelCell {
+                state: Mutex::new(ChannelState {
+                    channel,
+                    members,
+                    subscribers: HashMap::new(),
+                    seq: channel_snapshot.seq,
+                    log,
+                    dedup,
+                    dedup_order,
+                    cursors,
+                    trimmed_through_seq: channel_snapshot.trimmed_through_seq,
+                }),
+            });
+            self.inner.channels.insert(channel_id.clone(), cell);
+            if let Some(key) = direct_key {
+                self.inner.direct_channels.insert(key, channel_id);
+            }
+        }
+        Ok(())
+    }
+
+    /// Persists a consistent snapshot of all channels to the configured store.
+    pub fn persist_snapshot(&self) -> DataTransferResult<()> {
+        let Some(store) = self.inner.snapshot_store.as_ref() else {
+            return Ok(());
+        };
+        let mut channels = Vec::new();
+        for entry in self.inner.channels.iter() {
+            let state = lock_channel(entry.value().as_ref())?;
+            channels.push(DataChannelSnapshot {
+                channel: state.channel.clone(),
+                members: state.members.values().cloned().collect(),
+                seq: state.seq,
+                log: state.log.iter().cloned().collect(),
+                cursors: state
+                    .cursors
+                    .iter()
+                    .map(|(principal_id, seq)| (principal_id.clone(), *seq))
+                    .collect(),
+                trimmed_through_seq: state.trimmed_through_seq,
+                dedup: state
+                    .dedup
+                    .iter()
+                    .map(|(key, seq)| (key.clone(), *seq))
+                    .collect(),
+                dedup_order: state.dedup_order.iter().cloned().collect(),
+            });
+        }
+        let snapshot = DataTransferSnapshot {
+            schema_version: DATA_TRANSFER_SNAPSHOT_SCHEMA_VERSION,
+            channels,
+        };
+        let raw = serde_json::to_string(&snapshot).map_err(|error| {
+            DataTransferError::Internal(format!(
+                "failed to serialize data transfer snapshot: {error}"
+            ))
+        })?;
+        store
+            .save_snapshot(&raw)
+            .map_err(DataTransferError::Internal)
+    }
+
+    fn persist_snapshot_best_effort(&self) {
+        if let Err(error) = self.persist_snapshot() {
+            tracing::warn!(
+                target: "sdkwork.im",
+                event = "im.data_transfer.snapshot_persist_failed",
+                node_id = %self.inner.node_id,
+                error = %error,
+            );
+        }
+    }
+
+    fn publish_cluster_event(&self, event: DataTransferClusterEvent) {
+        let Some(transport) = self.inner.cluster_transport.as_ref() else {
+            return;
+        };
+        if let Err(error) = transport.publish_event(event) {
+            tracing::warn!(
+                target: "sdkwork.im",
+                event = "im.data_transfer.cluster_publish_failed",
+                node_id = %self.inner.node_id,
+                error = %error,
+            );
+        }
+    }
+
+    fn publish_cluster_channel_upsert(&self, channel: &DataChannel) {
+        self.publish_cluster_event(DataTransferClusterEvent::ChannelUpsert {
+            origin_node_id: self.inner.node_id.clone(),
+            channel: channel.clone(),
+        });
+    }
+
+    fn publish_cluster_member_upsert(&self, channel_id: &str, member: &DataMember) {
+        self.publish_cluster_event(DataTransferClusterEvent::MemberUpsert {
+            origin_node_id: self.inner.node_id.clone(),
+            channel_id: channel_id.to_owned(),
+            member: member.clone(),
+        });
     }
 
     pub fn config(&self) -> &DataTransferConfig {
@@ -502,6 +730,7 @@ impl DataTransferRuntime {
         for protocol in &protocols {
             protocol.validate_for_tier(tier)?;
         }
+        validate_game_profile_metadata(&request.metadata, request.mode, tier, &protocols)?;
 
         let direct_key = if request.mode == DataChannelMode::Direct {
             let peer = request
@@ -722,6 +951,7 @@ impl DataTransferRuntime {
             direct_key: direct_key.clone(),
             metadata: request.metadata,
         };
+        let member_snapshots: Vec<DataMember> = members.values().cloned().collect();
         let cell = Arc::new(ChannelCell {
             state: Mutex::new(ChannelState {
                 channel: channel.clone(),
@@ -737,7 +967,7 @@ impl DataTransferRuntime {
         });
         self.inner.channels.insert(channel_id.clone(), cell);
         if let Some(key) = direct_key {
-            self.inner.direct_channels.insert(key, channel_id);
+            self.inner.direct_channels.insert(key, channel_id.clone());
         }
         self.inner
             .metrics_for(
@@ -747,6 +977,11 @@ impl DataTransferRuntime {
             )
             .total_channels_created
             .fetch_add(1, Ordering::Relaxed);
+        self.publish_cluster_channel_upsert(&channel);
+        for member in &member_snapshots {
+            self.publish_cluster_member_upsert(&channel_id, member);
+        }
+        self.persist_snapshot_best_effort();
         Ok(CreateChannelOutcome {
             channel,
             created: true,
@@ -821,6 +1056,17 @@ impl DataTransferRuntime {
                 }
             }
         };
+        let next_metadata = request
+            .metadata
+            .as_ref()
+            .cloned()
+            .unwrap_or_else(|| state.channel.metadata.clone());
+        validate_game_profile_metadata(
+            &next_metadata,
+            state.channel.mode,
+            next_tier,
+            &next_protocols,
+        )?;
         if let Some(ttl_ms) = request.ttl_ms {
             if ttl_ms == 0 {
                 return Err(DataTransferError::InvalidRequest(
@@ -858,7 +1104,11 @@ impl DataTransferRuntime {
             state.channel.metadata = metadata;
         }
         state.channel.updated_at_ms = now_ms();
-        Ok(state.channel.clone())
+        let updated = state.channel.clone();
+        drop(state);
+        self.publish_cluster_channel_upsert(&updated);
+        self.persist_snapshot_best_effort();
+        Ok(updated)
     }
 
     pub fn delete_channel(
@@ -910,6 +1160,11 @@ impl DataTransferRuntime {
         for mut entry in self.inner.links.iter_mut() {
             entry.value_mut().channels.remove(channel_id);
         }
+        self.publish_cluster_event(DataTransferClusterEvent::ChannelDelete {
+            origin_node_id: self.inner.node_id.clone(),
+            channel_id: channel_id.to_owned(),
+        });
+        self.persist_snapshot_best_effort();
         Ok(channel)
     }
 
@@ -1059,11 +1314,15 @@ impl DataTransferRuntime {
                 entry.role = requested_role;
             }
             state.channel.updated_at_ms = now_ms();
-            return Ok(state
+            let updated = state
                 .members
                 .get(principal_id)
                 .cloned()
-                .unwrap_or(previous));
+                .unwrap_or(previous);
+            drop(state);
+            self.publish_cluster_member_upsert(channel_id, &updated);
+            self.persist_snapshot_best_effort();
+            return Ok(updated);
         }
         let configured_limit = self.inner.config.max_members_for_mode(mode);
         let effective_limit = state.channel.max_members.min(configured_limit);
@@ -1082,6 +1341,9 @@ impl DataTransferRuntime {
         state.members.insert(principal_id.to_owned(), member.clone());
         state.cursors.entry(principal_id.to_owned()).or_insert(0);
         state.channel.updated_at_ms = now_ms();
+        drop(state);
+        self.publish_cluster_member_upsert(channel_id, &member);
+        self.persist_snapshot_best_effort();
         Ok(member)
     }
 
@@ -1127,6 +1389,13 @@ impl DataTransferRuntime {
         state.members.remove(principal_id);
         state.cursors.remove(principal_id);
         state.channel.updated_at_ms = now_ms();
+        drop(state);
+        self.publish_cluster_event(DataTransferClusterEvent::MemberDelete {
+            origin_node_id: self.inner.node_id.clone(),
+            channel_id: channel_id.to_owned(),
+            principal_id: principal_id.to_owned(),
+        });
+        self.persist_snapshot_best_effort();
         Ok(target)
     }
 
@@ -1438,13 +1707,20 @@ impl DataTransferRuntime {
         scope_metrics
             .total_message_bytes
             .fetch_add(message.payload.len() as u64, Ordering::Relaxed);
-        Ok(PublishOutcome {
-            message,
+        let outcome = PublishOutcome {
+            message: message.clone(),
             duplicate: false,
             delivered_links,
             dropped_links,
             trimmed_messages,
-        })
+        };
+        drop(state);
+        self.publish_cluster_event(DataTransferClusterEvent::Message {
+            origin_node_id: self.inner.node_id.clone(),
+            message,
+        });
+        self.persist_snapshot_best_effort();
+        Ok(outcome)
     }
 
     pub fn pull_messages(
@@ -1566,7 +1842,210 @@ impl DataTransferRuntime {
         if bounded > *entry {
             *entry = bounded;
         }
-        Ok((*entry, state.trimmed_through_seq))
+        let result = (*entry, state.trimmed_through_seq);
+        drop(state);
+        self.publish_cluster_event(DataTransferClusterEvent::Ack {
+            origin_node_id: self.inner.node_id.clone(),
+            channel_id: channel_id.to_owned(),
+            principal_id: caller.principal_id.clone(),
+            acked_seq: result.0,
+        });
+        self.persist_snapshot_best_effort();
+        Ok(result)
+    }
+
+    /// Applies a data-channel replication event received from another node.
+    ///
+    /// Events originating on this node are ignored so the local write path can
+    /// broadcast without echoing. Messages are appended once by sequence number
+    /// and immediately fanned out to local subscribers on the channel, so a
+    /// player connected to any gateway node receives frames published through a
+    /// different node.
+    pub fn apply_cluster_event(
+        &self,
+        event: DataTransferClusterEvent,
+    ) -> DataTransferResult<()> {
+        if event.origin_node_id() == self.inner.node_id {
+            return Ok(());
+        }
+        match event {
+            DataTransferClusterEvent::ChannelUpsert { channel, .. } => {
+                let channel_id = channel.channel_id.clone();
+                if let Some(cell) = self
+                    .inner
+                    .channels
+                    .get(channel_id.as_str())
+                    .map(|entry| Arc::clone(entry.value()))
+                {
+                    let mut state = lock_channel(cell.as_ref())?;
+                    if channel.updated_at_ms >= state.channel.updated_at_ms {
+                        state.channel = channel;
+                    }
+                    drop(state);
+                } else {
+                    let tenant_counter = self
+                        .inner
+                        .tenant_counts
+                        .entry(channel.tenant_id.clone())
+                        .or_insert_with(|| Arc::new(Mutex::new(0)))
+                        .clone();
+                    if let Ok(mut count) = tenant_counter.lock() {
+                        *count += 1;
+                    }
+                    self.inner.total_channels.fetch_add(1, Ordering::Relaxed);
+                    if let Some(key) = channel.direct_key.clone() {
+                        self.inner
+                            .direct_channels
+                            .insert(key, channel_id.clone());
+                    }
+                    let cell = Arc::new(ChannelCell {
+                        state: Mutex::new(ChannelState {
+                            channel,
+                            members: HashMap::new(),
+                            subscribers: HashMap::new(),
+                            seq: 0,
+                            log: VecDeque::new(),
+                            dedup: HashMap::new(),
+                            dedup_order: VecDeque::new(),
+                            cursors: HashMap::new(),
+                            trimmed_through_seq: 0,
+                        }),
+                    });
+                    self.inner.channels.insert(channel_id, cell);
+                }
+            }
+            DataTransferClusterEvent::ChannelDelete { channel_id, .. } => {
+                if let Some((_, cell)) = self.inner.channels.remove(channel_id.as_str()) {
+                    let removed = {
+                        let state = lock_channel(cell.as_ref())?;
+                        (
+                            state.channel.direct_key.clone(),
+                            state.channel.tenant_id.clone(),
+                        )
+                    };
+                    if let Some(key) = removed.0.as_deref() {
+                        self.inner.direct_channels.remove(key);
+                    }
+                    self.inner.total_channels.fetch_sub(1, Ordering::Relaxed);
+                    if let Some(counter) = self.inner.tenant_counts.get(removed.1.as_str())
+                        && let Ok(mut count) = counter.lock()
+                    {
+                        *count = count.saturating_sub(1);
+                    }
+                    for mut entry in self.inner.links.iter_mut() {
+                        entry.value_mut().channels.remove(channel_id.as_str());
+                    }
+                }
+            }
+            DataTransferClusterEvent::MemberUpsert {
+                channel_id, member, ..
+            } => {
+                if let Ok(cell) = self.channel_cell(channel_id.as_str()) {
+                    let mut state = lock_channel(cell.as_ref())?;
+                    if member.channel_id == channel_id {
+                        let principal_id = member.principal_id.clone();
+                        state.members.insert(principal_id.clone(), member);
+                        state.cursors.entry(principal_id).or_insert(0);
+                    }
+                }
+            }
+            DataTransferClusterEvent::MemberDelete {
+                channel_id,
+                principal_id,
+                ..
+            } => {
+                if let Ok(cell) = self.channel_cell(channel_id.as_str()) {
+                    let mut state = lock_channel(cell.as_ref())?;
+                    state.members.remove(principal_id.as_str());
+                    state.cursors.remove(principal_id.as_str());
+                }
+            }
+            DataTransferClusterEvent::Message { message, .. } => {
+                let Ok(cell) = self.channel_cell(message.channel_id.as_str()) else {
+                    return Ok(());
+                };
+                let mut state = lock_channel(cell.as_ref())?;
+                if message.seq > state.seq {
+                    state.seq = message.seq;
+                    let shared_message = Arc::new(message.clone());
+                    let channel_mode = state.channel.mode;
+                    let tier = message.delivery_class;
+                    let max_retained = state.channel.max_retained_messages;
+                    state.log.push_back(message.clone());
+                    let scope_metrics = self.inner.metrics_for(
+                        message.tenant_id.as_str(),
+                        message.organization_id.as_str(),
+                        message.sender_principal_id.as_str(),
+                    );
+                    trim_log(&mut state, scope_metrics.as_ref(), max_retained);
+                    self.prune_expired_front(&mut state, now_ms(), scope_metrics.as_ref());
+                    let mut dead_subscribers = Vec::new();
+                    for (link_key, weak_shared) in state.subscribers.iter() {
+                        if !state.members.contains_key(link_key.principal_id.as_str()) {
+                            continue;
+                        }
+                        let Some(link_shared) = weak_shared.upgrade() else {
+                            dead_subscribers.push(link_key.clone());
+                            continue;
+                        };
+                        let delivery = DataDelivery {
+                            message: Arc::clone(&shared_message),
+                            channel_mode,
+                        };
+                        match enqueue_shared(link_shared.as_ref(), tier, delivery) {
+                            LinkEnqueueOutcome::Accepted
+                            | LinkEnqueueOutcome::AcceptedWithDrop => {
+                                scope_metrics
+                                    .total_deliveries
+                                    .fetch_add(1, Ordering::Relaxed);
+                            }
+                            LinkEnqueueOutcome::Dropped => {
+                                if tier == DataDeliveryTier::Realtime {
+                                    scope_metrics
+                                        .total_realtime_dropped
+                                        .fetch_add(1, Ordering::Relaxed);
+                                } else {
+                                    scope_metrics
+                                        .total_backpressure_dropped
+                                        .fetch_add(1, Ordering::Relaxed);
+                                }
+                            }
+                            LinkEnqueueOutcome::Closed => {}
+                        }
+                    }
+                    for link_key in dead_subscribers {
+                        state.subscribers.remove(&link_key);
+                    }
+                }
+            }
+            DataTransferClusterEvent::Ack {
+                channel_id,
+                principal_id,
+                acked_seq,
+                ..
+            } => {
+                if let Ok(cell) = self.channel_cell(channel_id.as_str()) {
+                    let mut state = lock_channel(cell.as_ref())?;
+                    let bounded = acked_seq.min(state.seq);
+                    let entry = state.cursors.entry(principal_id).or_insert(0);
+                    if bounded > *entry {
+                        *entry = bounded;
+                    }
+                }
+            }
+        }
+        self.persist_snapshot_best_effort();
+        Ok(())
+    }
+
+    pub fn apply_cluster_event_json(&self, event_json: &str) -> DataTransferResult<()> {
+        let event: DataTransferClusterEvent =
+            serde_json::from_str(event_json).map_err(|error| {
+                DataTransferError::InvalidRequest(format!(
+                    "invalid data transfer cluster event: {error}"
+                ))
+            })?;
+        self.apply_cluster_event(event)
     }
 
     pub fn register_link(
@@ -1983,6 +2462,119 @@ fn validate_optional_string(field: &str, value: &str, max_bytes: usize) -> DataT
         return Err(DataTransferError::InvalidRequest(format!(
             "{field} must not contain control characters"
         )));
+    }
+    Ok(())
+}
+
+const METADATA_KEY_GAME_KEY: &str = "sdkwork.game.key";
+const METADATA_KEY_SCENARIO: &str = "sdkwork.data.scenario";
+const METADATA_KEY_SCHEMA: &str = "sdkwork.data.schema";
+const METADATA_KEY_SCHEMA_VERSION: &str = "sdkwork.data.schemaVersion";
+const MAX_GAME_KEY_BYTES: usize = 64;
+const MAX_DATA_SCHEMA_BYTES: usize = 128;
+
+fn validate_profile_token(field: &str, value: &str, max_bytes: usize) -> DataTransferResult<()> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed.len() > max_bytes {
+        return Err(DataTransferError::InvalidRequest(format!(
+            "{field} must contain 1 to {max_bytes} bytes"
+        )));
+    }
+    if !trimmed
+        .bytes()
+        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'_' | b'-'))
+    {
+        return Err(DataTransferError::InvalidRequest(format!(
+            "{field} must use lowercase letters, digits, '.', '_' or '-'"
+        )));
+    }
+    if !trimmed
+        .as_bytes()
+        .first()
+        .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    {
+        return Err(DataTransferError::InvalidRequest(format!(
+            "{field} must start with a lowercase letter or digit"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_game_profile_metadata(
+    metadata: &BTreeMap<String, String>,
+    mode: DataChannelMode,
+    tier: DataDeliveryTier,
+    protocols: &[DataTransportProtocol],
+) -> DataTransferResult<()> {
+    if let Some(game_key) = metadata.get(METADATA_KEY_GAME_KEY) {
+        validate_profile_token(METADATA_KEY_GAME_KEY, game_key, MAX_GAME_KEY_BYTES)?;
+    }
+    if let Some(schema) = metadata.get(METADATA_KEY_SCHEMA) {
+        validate_profile_token(METADATA_KEY_SCHEMA, schema, MAX_DATA_SCHEMA_BYTES)?;
+    }
+    if let Some(version) = metadata.get(METADATA_KEY_SCHEMA_VERSION) {
+        let parsed = version.trim().parse::<u32>().map_err(|_| {
+            DataTransferError::InvalidRequest(
+                "sdkwork.data.schemaVersion must be a positive integer".into(),
+            )
+        })?;
+        if parsed == 0 {
+            return Err(DataTransferError::InvalidRequest(
+                "sdkwork.data.schemaVersion must be a positive integer".into(),
+            ));
+        }
+    }
+    let Some(scenario) = metadata.get(METADATA_KEY_SCENARIO) else {
+        return Ok(());
+    };
+    let scenario = scenario.trim();
+    match scenario {
+        "realtime-state" => {
+            if tier != DataDeliveryTier::Realtime {
+                return Err(DataTransferError::InvalidRequest(
+                    "scenario realtime-state requires deliveryClass realtime".into(),
+                ));
+            }
+            if protocols
+                .iter()
+                .any(|protocol| *protocol == DataTransportProtocol::Http)
+            {
+                return Err(DataTransferError::InvalidRequest(
+                    "scenario realtime-state cannot allow the HTTP pull protocol".into(),
+                ));
+            }
+        }
+        "reliable-event" => {
+            if tier != DataDeliveryTier::Standard {
+                return Err(DataTransferError::InvalidRequest(
+                    "scenario reliable-event requires deliveryClass standard".into(),
+                ));
+            }
+        }
+        "bulk-snapshot" => {
+            if tier != DataDeliveryTier::Bulk {
+                return Err(DataTransferError::InvalidRequest(
+                    "scenario bulk-snapshot requires deliveryClass bulk".into(),
+                ));
+            }
+        }
+        "broadcast-announcement" => {
+            if mode != DataChannelMode::Broadcast {
+                return Err(DataTransferError::InvalidRequest(
+                    "scenario broadcast-announcement requires a broadcast channel".into(),
+                ));
+            }
+            if tier != DataDeliveryTier::Standard {
+                return Err(DataTransferError::InvalidRequest(
+                    "scenario broadcast-announcement requires deliveryClass standard".into(),
+                ));
+            }
+        }
+        other => {
+            return Err(DataTransferError::InvalidRequest(format!(
+                "unsupported sdkwork.data.scenario: {other}"
+            )));
+        }
     }
     Ok(())
 }

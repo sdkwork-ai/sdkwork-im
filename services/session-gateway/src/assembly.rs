@@ -113,6 +113,11 @@ impl RealtimePlaneAssembly {
         self.data_transfer_runtime.clone()
     }
 
+    pub fn with_data_transfer_runtime(mut self, runtime: Arc<DataTransferRuntime>) -> Self {
+        self.data_transfer_runtime = runtime;
+        self
+    }
+
     pub fn readiness(&self) -> ServiceReadiness {
         self.readiness.clone()
     }

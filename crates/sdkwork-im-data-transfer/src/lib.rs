@@ -6,15 +6,22 @@
 //! retention, acknowledgement cursors, idempotent publishing, per-principal
 //! rate limiting, and backpressure-aware fanout to connected transport links.
 
+pub mod cluster;
 pub mod config;
 pub mod error;
+pub mod persistence;
 pub mod fragment;
 pub mod model;
 pub mod runtime;
 pub mod upload;
 pub mod wire;
 
+pub use cluster::{DataTransferClusterEvent, DataTransferClusterTransport};
 pub use config::DataTransferConfig;
+pub use persistence::{
+    DATA_TRANSFER_SNAPSHOT_SCHEMA_VERSION, DataChannelSnapshot, DataTransferSnapshot,
+    DataTransferSnapshotStore, JsonFileSnapshotStore,
+};
 pub use error::{DataTransferError, DataTransferResult};
 pub use fragment::{
     DataFragment, FragmentReassembler, fragment_payload, payload_checksum,
