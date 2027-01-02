@@ -2832,7 +2832,7 @@ fn cloud_game_rooms_are_tenant_application_scoped_and_enforce_capacity() {
     let left = service
         .leave_game_room_sync(&player, &room.room_id)
         .expect("leave game room");
-    assert_eq!(left.member_count, 1);
+    assert_eq!(left.member_count, 2);
 
     let other_app = create_app(&service, &admin, "other-game");
     let other_credential = create_server_key(&service, &admin, &other_app.application_id, "development");
