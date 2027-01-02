@@ -662,7 +662,10 @@ impl DataTransferRuntime {
         let cell = self.channel_cell(channel_id)?;
         let mut state = lock_channel(cell.as_ref())?;
         self.verify_scope(&state.channel, caller)?;
-        let caller_role = member_role(&state.members, caller.principal_id.as_str())?;
+        let caller_role = state
+            .members
+            .get(caller.principal_id.as_str())
+            .map(|member| member.role);
         let is_self = caller.principal_id == principal_id;
         let mode = state.channel.mode;
         if mode == DataChannelMode::Direct {
@@ -688,7 +691,8 @@ impl DataTransferRuntime {
                 }
             }
         };
-        if !caller_role.can_manage_members() {
+        let caller_can_manage = caller_role.is_some_and(DataMemberRole::can_manage_members);
+        if !caller_can_manage {
             let allowed_self_join = is_self
                 && mode == DataChannelMode::Broadcast
                 && requested_role == DataMemberRole::Subscriber;
@@ -697,7 +701,7 @@ impl DataTransferRuntime {
             }
         }
         if let Some(existing) = state.members.get(principal_id) {
-            if caller_role.can_manage_members() && existing.role != requested_role {
+            if caller_can_manage && existing.role != requested_role {
                 let previous = existing.clone();
                 if let Some(entry) = state.members.get_mut(principal_id) {
                     entry.role = requested_role;

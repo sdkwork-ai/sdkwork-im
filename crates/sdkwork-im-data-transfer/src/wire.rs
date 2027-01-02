@@ -188,6 +188,10 @@ pub struct CreateChannelHttpRequest {
     pub direct_peer_principal_id: Option<String>,
     pub direct_peer_principal_kind: Option<String>,
     pub max_members: Option<u32>,
+    #[serde(
+        with = "sdkwork_utils_rust::serde_uint64::option",
+        default
+    )]
     pub max_payload_bytes: Option<u64>,
     #[serde(
         with = "sdkwork_utils_rust::serde_uint64::option",

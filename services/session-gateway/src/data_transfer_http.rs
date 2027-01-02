@@ -1,11 +1,11 @@
 use axum::Json;
 use axum::extract::{Extension, Path, Query, State};
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode};
 use im_app_context::AppContext;
 use sdkwork_im_data_transfer::model::{DataCaller, DataMemberRole};
 use sdkwork_im_data_transfer::wire::{
     AckDataHttpRequest, AddMemberHttpRequest, CreateChannelHttpRequest, DataAckView,
-    DataChannelDeleteView, DataChannelListData, DataChannelView, DataMemberListData,
+    DataChannelListData, DataChannelView, DataMemberListData,
     DataMemberView, DataMessageListData, DataPageInfoView, DataPublishResultView,
     DataTransferStatsView, PublishDataHttpRequest, UpdateChannelHttpRequest,
     decode_message_cursor,
@@ -21,7 +21,6 @@ use crate::{AppState, resolve_request_app_context};
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct DataListQuery {
     pub cursor: Option<String>,
-    #[serde(alias = "pageSize")]
     pub page_size: Option<u32>,
 }
 
@@ -64,15 +63,18 @@ pub(crate) async fn create_data_channel(
     headers: HeaderMap,
     State(state): State<AppState>,
     Json(request): Json<CreateChannelHttpRequest>,
-) -> Result<Json<SdkWorkApiResponse<serde_json::Value>>, ApiError> {
+) -> Result<(StatusCode, Json<SdkWorkApiResponse<serde_json::Value>>), ApiError> {
     let auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
     let caller = caller_from_auth(&auth);
     let outcome = state
         .data_transfer
         .create_channel(&caller, request.into_domain()?)?;
-    Ok(item_response(
-        DataChannelView::from_channel(&outcome.channel),
-        resolve_trace_id(&headers),
+    Ok((
+        StatusCode::CREATED,
+        item_response(
+            DataChannelView::from_channel(&outcome.channel),
+            resolve_trace_id(&headers),
+        ),
     ))
 }
 
@@ -157,19 +159,13 @@ pub(crate) async fn delete_data_channel(
     headers: HeaderMap,
     State(state): State<AppState>,
     Path(channel_id): Path<String>,
-) -> Result<Json<SdkWorkApiResponse<serde_json::Value>>, ApiError> {
+) -> Result<StatusCode, ApiError> {
     let auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
     let caller = caller_from_auth(&auth);
-    let channel = state
+    state
         .data_transfer
         .delete_channel(&caller, channel_id.as_str())?;
-    Ok(item_response(
-        DataChannelDeleteView {
-            channel_id: channel.channel_id,
-            deleted: true,
-        },
-        resolve_trace_id(&headers),
-    ))
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(crate) async fn add_data_member(
@@ -178,7 +174,7 @@ pub(crate) async fn add_data_member(
     State(state): State<AppState>,
     Path(channel_id): Path<String>,
     Json(request): Json<AddMemberHttpRequest>,
-) -> Result<Json<SdkWorkApiResponse<serde_json::Value>>, ApiError> {
+) -> Result<(StatusCode, Json<SdkWorkApiResponse<serde_json::Value>>), ApiError> {
     let auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
     let caller = caller_from_auth(&auth);
     let role = match request.role.as_deref() {
@@ -193,15 +189,18 @@ pub(crate) async fn add_data_member(
         principal_kind.as_str(),
         role,
     )?;
-    Ok(item_response(
-        DataMemberView {
-            channel_id: member.channel_id,
-            principal_id: member.principal_id,
-            principal_kind: member.principal_kind,
-            role: member.role,
-            joined_at_ms: member.joined_at_ms,
-        },
-        resolve_trace_id(&headers),
+    Ok((
+        StatusCode::CREATED,
+        item_response(
+            DataMemberView {
+                channel_id: member.channel_id,
+                principal_id: member.principal_id,
+                principal_kind: member.principal_kind,
+                role: member.role,
+                joined_at_ms: member.joined_at_ms,
+            },
+            resolve_trace_id(&headers),
+        ),
     ))
 }
 
@@ -240,24 +239,15 @@ pub(crate) async fn remove_data_member(
     headers: HeaderMap,
     State(state): State<AppState>,
     Path((channel_id, principal_id)): Path<(String, String)>,
-) -> Result<Json<SdkWorkApiResponse<serde_json::Value>>, ApiError> {
+) -> Result<StatusCode, ApiError> {
     let auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
     let caller = caller_from_auth(&auth);
-    let member = state.data_transfer.remove_member(
+    state.data_transfer.remove_member(
         &caller,
         channel_id.as_str(),
         principal_id.as_str(),
     )?;
-    Ok(item_response(
-        DataMemberView {
-            channel_id: member.channel_id,
-            principal_id: member.principal_id,
-            principal_kind: member.principal_kind,
-            role: member.role,
-            joined_at_ms: member.joined_at_ms,
-        },
-        resolve_trace_id(&headers),
-    ))
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(crate) async fn publish_data_message(
@@ -266,7 +256,7 @@ pub(crate) async fn publish_data_message(
     State(state): State<AppState>,
     Path(channel_id): Path<String>,
     Json(request): Json<PublishDataHttpRequest>,
-) -> Result<Json<SdkWorkApiResponse<serde_json::Value>>, ApiError> {
+) -> Result<(StatusCode, Json<SdkWorkApiResponse<serde_json::Value>>), ApiError> {
     let auth = resolve_request_app_context(auth, &headers, &state.auth_resolver).await?;
     let caller = caller_from_auth(&auth);
     let outcome = state.data_transfer.publish(
@@ -274,9 +264,12 @@ pub(crate) async fn publish_data_message(
         channel_id.as_str(),
         request.into_domain()?,
     )?;
-    Ok(item_response(
-        DataPublishResultView::new(&outcome),
-        resolve_trace_id(&headers),
+    Ok((
+        StatusCode::CREATED,
+        item_response(
+            DataPublishResultView::new(&outcome),
+            resolve_trace_id(&headers),
+        ),
     ))
 }
 
