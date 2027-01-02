@@ -27,8 +27,12 @@ fn database_url() -> String {
 }
 
 fn service() -> CloudService {
+    use std::sync::Once;
     let service = CloudService::from_database_url(&database_url()).expect("pool");
-    service.ensure_cloud_schema().expect("cloud schema");
+    static SCHEMA: Once = Once::new();
+    SCHEMA.call_once(|| {
+        service.ensure_cloud_schema().expect("cloud schema");
+    });
     service
 }
 
