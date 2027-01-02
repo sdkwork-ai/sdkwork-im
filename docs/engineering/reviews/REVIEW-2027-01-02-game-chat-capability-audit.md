@@ -66,6 +66,16 @@ Authority: product architecture `docs/architecture/tech/TECH_ARCHITECTURE.md`,
 7. **Documentation and regression gate for game solution absent (P2).**
    Added `docs/guides/game-chat-solution.md`, this audit, and
    `scripts/dev/sdkwork-im-game-chat-solution-standard.test.mjs`.
+8. **Room-scoped message APIs missing (P1 game integration gap).**
+   Game servers typically address a match/room by `roomId`, while messages were
+   only addressable by `conversationId`. Added
+   `GET/POST /im/v3/api/chat/rooms/{roomId}/messages` (`rooms.messages.list`,
+   `rooms.messages.create`) which resolve the canonical room conversation through
+   the room runtime and reuse the existing ordered history/post pipeline,
+   membership, idempotency, rate limiting, and cursor contracts. Updated the
+   authored OpenAPI, SDK mirrors, 9-language generated SDKs, route manifest,
+   operation inventory (276 -> 278 operations), docs site verification, and the
+   HTTP game-room regression test to post and page through the room-id endpoints.
 
 ## 3. Residual Gaps (Roadmap, Not Hidden)
 
@@ -130,6 +140,11 @@ Recorded results on the remote host (Ubuntu 26.04, Rust 1.99.1, Node 24.22.0):
   test auth pipeline (capacity rejection + quick-chat history summary), and
   `RoomService` exposes `postGameQuickChat` / `postGameEmote` /
   `postGameSystemNotice`.
+- Room-scoped message APIs verified through the HTTP regression using
+  `POST/GET /im/v3/api/chat/rooms/room_game_http/messages`; OpenAPI operation
+  patterns/envelope validators passed, all 9 SDK transports were regenerated,
+  and `docs:verify` reported 278 HTTP operations / 18 source pages / 111
+  operation pages all consistent.
 - Remote verification used local OpenSSL development headers extracted without
   sudo (`OPENSSL_DIR` under the build user's home) because the host had runtime
   `libssl3t64` but not `libssl-dev`; no repository change depends on that host
