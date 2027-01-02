@@ -14,8 +14,6 @@ import 'contacts/contacts_home.dart';
 import 'demo/demo_home.dart';
 import 'generated/env_config.dart';
 
-enum _AuthStage { login, register, forgotPassword, contextSelection }
-
 /// Root auth gate for the IM Flutter app.
 ///
 /// Signed-out users are authenticated directly against SDKWork IAM through the
@@ -52,7 +50,6 @@ class _AppAuthGateState extends State<AppAuthGate> {
   late final void Function() _unsubscribeAuth;
   late IamFlutterMobileAuthRuntimeConfig _runtimeConfig;
   ImAppSession? _session;
-  _AuthStage _stage = _AuthStage.login;
   bool _completingSignIn = false;
 
   @override
@@ -69,8 +66,8 @@ class _AppAuthGateState extends State<AppAuthGate> {
         );
     _unsubscribeAuth = _authController.addListener(_handleAuthStateChanged);
     if (widget.runtimeConfig == null) {
-      final loader =
-          widget.loadRuntimeConfig ?? ImIamRuntime.instance.fetchAuthRuntimeConfig;
+      final loader = widget.loadRuntimeConfig ??
+          ImIamRuntime.instance.fetchAuthRuntimeConfig;
       unawaited(
         loader().then((config) {
           if (!mounted) return;
@@ -88,16 +85,9 @@ class _AppAuthGateState extends State<AppAuthGate> {
 
   void _handleAuthStateChanged(IamFlutterMobileAuthState state) {
     if (!mounted) return;
-    if (state.status == IamFlutterMobileAuthStatus.selectingContext &&
-        state.challenge != null) {
-      setState(() => _stage = _AuthStage.contextSelection);
-      return;
-    }
     if (state.authenticated && state.session != null) {
       unawaited(_completeSignIn(state.session!));
-      return;
     }
-    setState(() {});
   }
 
   Future<void> _completeSignIn(IamFlutterMobileAuthSession iamSession) async {
@@ -116,7 +106,6 @@ class _AppAuthGateState extends State<AppAuthGate> {
       if (!mounted) return;
       setState(() {
         _session = imSession;
-        _stage = _AuthStage.login;
       });
     } finally {
       _completingSignIn = false;
@@ -133,24 +122,16 @@ class _AppAuthGateState extends State<AppAuthGate> {
     if (!mounted) return;
     setState(() {
       _session = null;
-      _stage = _AuthStage.login;
     });
-  }
-
-  void _showStage(_AuthStage stage) {
-    if (_authController.state.submitting) return;
-    setState(() => _stage = stage);
   }
 
   @override
   Widget build(BuildContext context) {
     final session = _session;
-    final copy = ImAuthCopy.of(context);
     if (session != null) {
       return Column(
         children: [
           ImSignedInStrip(
-            copy: copy,
             userId: session.userId,
             tenantId: session.tenantId,
             organizationId: session.organizationId,
@@ -166,56 +147,10 @@ class _AppAuthGateState extends State<AppAuthGate> {
       );
     }
 
-    return ImAuthFrame(
-      copy: copy,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        child: KeyedSubtree(
-          key: ValueKey<_AuthStage>(_stage),
-          child: _buildStage(context, copy),
-        ),
-      ),
+    return ImAuthFlow(
+      controller: _authController,
+      runtimeConfig: _runtimeConfig,
     );
-  }
-
-  Widget _buildStage(BuildContext context, ImAuthCopy copy) {
-    final state = _authController.state;
-    switch (_stage) {
-      case _AuthStage.register:
-        return ImRegisterScreen(
-          copy: copy,
-          controller: _authController,
-          authState: state,
-          config: _runtimeConfig,
-          onBackToLogin: () => _showStage(_AuthStage.login),
-        );
-      case _AuthStage.forgotPassword:
-        return ImForgotPasswordScreen(
-          copy: copy,
-          controller: _authController,
-          authState: state,
-          onReset: () => _showStage(_AuthStage.login),
-          onBackToLogin: () => _showStage(_AuthStage.login),
-        );
-      case _AuthStage.contextSelection:
-        return ImContextSelectionScreen(
-          copy: copy,
-          controller: _authController,
-          authState: state,
-          onBack: () => _showStage(_AuthStage.login),
-        );
-      case _AuthStage.login:
-        return ImLoginScreen(
-          copy: copy,
-          controller: _authController,
-          authState: state,
-          config: _runtimeConfig,
-          onOpenRegister: () => _showStage(_AuthStage.register),
-          onOpenForgotPassword: () => _showStage(_AuthStage.forgotPassword),
-        );
-    }
   }
 }
 

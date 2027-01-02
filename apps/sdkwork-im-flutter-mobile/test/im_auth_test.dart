@@ -176,13 +176,21 @@ void main() {
       expect(find.text('Sign in'), findsOneWidget);
       expect(find.text('Forgot password?'), findsOneWidget);
       expect(find.text('Create account'), findsOneWidget);
-      expect(find.byKey(const ValueKey('im-login-account')), findsOneWidget);
-      expect(find.byKey(const ValueKey('im-login-password')), findsOneWidget);
+      expect(
+        find.byKey(IamAuthMinimalKeys.loginAccount),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(IamAuthMinimalKeys.loginPassword),
+        findsOneWidget,
+      );
     });
 
     testWidgets('validates empty credentials locally', (tester) async {
       final fake = await pumpGate(tester);
-      await tester.tap(find.byKey(const ValueKey('im-login-submit')));
+      await tester.ensureVisible(find.byKey(IamAuthMinimalKeys.loginSubmit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginSubmit));
       await tester.pumpAndSettle();
       expect(find.text('Enter your account.'), findsOneWidget);
       expect(fake.calls, isEmpty);
@@ -191,27 +199,76 @@ void main() {
     testWidgets('switches between password and verification-code login',
         (tester) async {
       await pumpGate(tester);
-      await tester.tap(find.text('Verification code'));
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginMethodEmailCode));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('im-login-code')), findsOneWidget);
-      expect(find.text('Send code'), findsOneWidget);
+      expect(find.byKey(IamAuthMinimalKeys.loginCode), findsOneWidget);
+      expect(find.text('Get code'), findsOneWidget);
       await tester.enterText(
-        find.byKey(const ValueKey('im-login-account')),
+        find.byKey(IamAuthMinimalKeys.loginAccount),
         'alice@example.com',
       );
-      await tester.tap(find.text('Send code'));
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginSendCode));
       await tester.pumpAndSettle();
       expect(find.textContaining('Resend in'), findsOneWidget);
     });
 
+    testWidgets('supports enterprise scope and phone verification code login',
+        (tester) async {
+      final fake = await pumpGate(tester);
+      expect(find.byKey(IamAuthMinimalKeys.loginPersonal), findsOneWidget);
+      expect(find.byKey(IamAuthMinimalKeys.loginEnterprise), findsOneWidget);
+      expect(
+          find.byKey(IamAuthMinimalKeys.loginMethodPhoneCode), findsOneWidget);
+
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginEnterprise));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginMethodPhoneCode));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(IamAuthMinimalKeys.loginAccount),
+        '13800138000',
+      );
+      await tester.ensureVisible(
+        find.byKey(IamAuthMinimalKeys.loginSendCode),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginSendCode));
+      await tester.pumpAndSettle();
+      expect(fake.calls.last['action'], 'sendCode');
+
+      fake.nextCodeResult =
+          const IamFlutterMobileLoginContextSelectionRequiredResult(
+        IamLoginContextSelectionChallenge(
+          challengeType: 'LOGIN_CONTEXT_SELECTION',
+          continuationToken: 'token',
+          organizations: <IamLoginContextOrganizationChoice>[],
+        ),
+      );
+      await tester.enterText(
+        find.byKey(IamAuthMinimalKeys.loginCode),
+        '123456',
+      );
+      await tester.ensureVisible(find.byKey(IamAuthMinimalKeys.loginSubmit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginSubmit));
+      await tester.pumpAndSettle();
+      expect(fake.calls.last['action'], 'code');
+      expect(fake.calls.last['account'], '13800138000');
+      expect(fake.calls.last['accountType'], 'enterprise');
+      expect(find.text('Choose how to continue'), findsOneWidget);
+    });
+
     testWidgets('navigates to registration and password reset', (tester) async {
       await pumpGate(tester);
-      await tester.ensureVisible(find.text('Create account'));
+      await tester.ensureVisible(find.byKey(IamAuthMinimalKeys.openRegister));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Create account'));
+      await tester.tap(find.byKey(IamAuthMinimalKeys.openRegister));
       await tester.pumpAndSettle();
-      expect(find.text('Create your account'), findsOneWidget);
-      expect(find.byKey(const ValueKey('im-register-account')), findsOneWidget);
+      expect(find.text('Create account'), findsWidgets);
+      expect(
+        find.byKey(IamAuthMinimalKeys.registerAccount),
+        findsOneWidget,
+      );
 
       await tester.ensureVisible(find.text('Back to sign in'));
       await tester.pumpAndSettle();
@@ -219,18 +276,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Welcome back'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Forgot password?'));
+      await tester.ensureVisible(
+        find.byKey(IamAuthMinimalKeys.openForgotPassword),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Forgot password?'));
+      await tester.tap(find.byKey(IamAuthMinimalKeys.openForgotPassword));
       await tester.pumpAndSettle();
       expect(find.text('Reset password'), findsOneWidget);
-      expect(find.byKey(const ValueKey('im-forgot-account')), findsOneWidget);
+      expect(
+        find.byKey(IamAuthMinimalKeys.forgotAccount),
+        findsOneWidget,
+      );
     });
 
     testWidgets('shows explicit context selection when IAM requires a choice',
         (tester) async {
       final fake = FakeImIamAuthDataSource()
-        ..nextPasswordResult = const IamFlutterMobileLoginContextSelectionRequiredResult(
+        ..nextPasswordResult =
+            const IamFlutterMobileLoginContextSelectionRequiredResult(
           IamLoginContextSelectionChallenge(
             challengeType: 'LOGIN_CONTEXT_SELECTION',
             continuationToken: 'continuation-token',
@@ -247,19 +310,24 @@ void main() {
         );
       await pumpGate(tester, dataSource: fake);
       await tester.enterText(
-        find.byKey(const ValueKey('im-login-account')),
+        find.byKey(IamAuthMinimalKeys.loginAccount),
         'alice',
       );
       await tester.enterText(
-        find.byKey(const ValueKey('im-login-password')),
+        find.byKey(IamAuthMinimalKeys.loginPassword),
         'secret',
       );
-      await tester.tap(find.byKey(const ValueKey('im-login-submit')));
+      await tester.ensureVisible(find.byKey(IamAuthMinimalKeys.loginSubmit));
       await tester.pumpAndSettle();
-      expect(find.text('Choose an account context'), findsOneWidget);
-      expect(find.text('Alice Personal'), findsOneWidget);
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginSubmit));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose how to continue'), findsOneWidget);
+      expect(find.text('Alice Personal'), findsWidgets);
       expect(find.text('Acme Corp'), findsOneWidget);
-      expect(find.byKey(const ValueKey('context-42')), findsOneWidget);
+      expect(
+        find.byKey(IamAuthMinimalKeys.contextOrganization('42')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('submits password login with the selected account type',
@@ -279,24 +347,27 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('im-login-account')),
+        find.byKey(IamAuthMinimalKeys.loginAccount),
         'alice',
       );
       await tester.enterText(
-        find.byKey(const ValueKey('im-login-password')),
+        find.byKey(IamAuthMinimalKeys.loginPassword),
         'secret',
       );
       // Simulate a context-free login challenge path without constructing the
       // full chat surface in the test: verify the controller receives the
       // request and records the selected account type.
-      fake.nextPasswordResult = const IamFlutterMobileLoginContextSelectionRequiredResult(
+      fake.nextPasswordResult =
+          const IamFlutterMobileLoginContextSelectionRequiredResult(
         IamLoginContextSelectionChallenge(
           challengeType: 'LOGIN_CONTEXT_SELECTION',
           continuationToken: 'token',
           organizations: <IamLoginContextOrganizationChoice>[],
         ),
       );
-      await tester.tap(find.byKey(const ValueKey('im-login-submit')));
+      await tester.ensureVisible(find.byKey(IamAuthMinimalKeys.loginSubmit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(IamAuthMinimalKeys.loginSubmit));
       await tester.pumpAndSettle();
       expect(fake.calls, hasLength(1));
       expect(fake.calls.first['username'], 'alice');
