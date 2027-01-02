@@ -207,6 +207,19 @@ bool isCcpAuthOkEnvelope(String raw) {
   return envelope?['schema'] == 'cc.control.auth_ok.v1';
 }
 
+String? resolveCcpAuthOkUdpSessionToken(String raw) {
+  final envelope = decodeCcpEnvelope(raw);
+  if (envelope == null || envelope['schema'] != 'cc.control.auth_ok.v1') {
+    return null;
+  }
+  final payload = parseCcpEnvelopePayload(envelope);
+  final data = _ccpControlPayloadData(payload) ?? payload;
+  return _pickString([
+    data?['udp_session_token'],
+    data?['udpSessionToken'],
+  ]);
+}
+
 bool isCcpSessionResumedEnvelope(String raw) {
   final envelope = decodeCcpEnvelope(raw);
   return envelope?['schema'] == 'cc.control.session_resumed.v1';

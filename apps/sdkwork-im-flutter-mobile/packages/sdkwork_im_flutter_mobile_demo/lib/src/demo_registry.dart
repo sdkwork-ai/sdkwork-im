@@ -24,7 +24,7 @@ class ImFlutterDemoFeature {
 
 const String imFlutterDemoRouteNamespace = 'app.demo.im-flutter';
 const String _entry = 'lib/sdkwork_im_flutter_mobile_demo.dart';
-const String _verification = 'flutter test && node scripts/dev/sdkwork-im-app-demos.test.mjs';
+const String _verification = '(cd apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_demo && flutter test) && node scripts/dev/sdkwork-im-app-demos.test.mjs';
 
 const List<ImFlutterDemoFeature> imFlutterDemoFeatures = <ImFlutterDemoFeature>[
   ImFlutterDemoFeature(id: 'channel-direct', title: 'Direct channel (1:1)', description: 'Create or reuse a direct channel scoped to both principals.', routeId: '$imFlutterDemoRouteNamespace.channel-direct', capability: 'data-transfer', sdkOperations: <String>['data.channels.create', 'data.channels.retrieve'], entry: _entry, steps: <String>['Enter peer principal', 'Create direct channel', 'Publish realtime state', 'Verify response'], verification: _verification),

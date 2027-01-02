@@ -85,6 +85,7 @@ describe('IM application demo packages', () => {
       ['apps/sdkwork-im-h5/packages/sdkwork-im-h5-demo/src/index.tsx', /feature\.id === "([^"]+)"/g],
       ['apps/sdkwork-im-mini-program/packages/sdkwork-im-mp-demo/src/index.ts', /case "([^"]+)":/g],
       ['apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_demo/lib/src/demo_registry.dart', /id: '([^']+)'/g],
+      ['apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_demo/lib/src/data_transfer_demo_service.dart', /case '([^']+)':/g],
       ['apps/sdkwork-im-harmony-mobile/packages/sdkwork-im-harmony-mobile-demo/src/main/ets/Index.ets', /id: '([^']+)'/g],
     ];
     for (const [relativePath, pattern] of implementations) {
@@ -103,5 +104,22 @@ describe('IM application demo packages', () => {
     for (const feature of miniManifest.features) {
       assert.match(miniSource, new RegExp(`case "${feature.id}":`, 'u'), `mini-program demo must implement ${feature.id}`);
     }
+    const flutterManifest = JSON.parse(fs.readFileSync(
+      path.join(REPO_ROOT, 'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_demo/demo.manifest.json'),
+      'utf8',
+    ));
+    const flutterService = fs.readFileSync(
+      path.join(REPO_ROOT, 'apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_demo/lib/src/data_transfer_demo_service.dart'),
+      'utf8',
+    );
+    for (const feature of flutterManifest.features) {
+      assert.match(flutterService, new RegExp(`case '${feature.id}':`, 'u'), `Flutter demo service must implement ${feature.id}`);
+    }
+    const flutterAppGate = fs.readFileSync(
+      path.join(REPO_ROOT, 'apps/sdkwork-im-flutter-mobile/lib/app_auth_gate.dart'),
+      'utf8',
+    );
+    assert.match(flutterAppGate, /AppEnvConfig\.environment != 'production'/u);
+    assert.match(flutterAppGate, /if \(showDemo\) const ImFlutterDemoHome\(\)/u);
   });
 });

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:web_socket_channel/io.dart';
 
 import 'ccp_wire.dart';
+import 'data_stream.dart';
 import 'transport.dart';
 
 typedef ImSubscription = void Function();
@@ -69,6 +70,7 @@ class ImLiveConnection {
     required this.messages,
     required this.subscriptions,
     required this.lifecycle,
+    required this.data,
   });
 
   final void Function([int code, String reason]) disconnect;
@@ -76,6 +78,7 @@ class ImLiveConnection {
   final ImLiveConnectionMessages messages;
   final ImLiveConnectionSubscriptions subscriptions;
   final ImLiveConnectionLifecycle lifecycle;
+  final ImDataStream data;
 }
 
 class ImLiveConnectionEvents {
@@ -168,6 +171,7 @@ ImLiveConnection createImLiveConnection(ImCreateLiveConnectionParams params) {
   final frameAuthRequired =
       isNonWebSocketTransport ? false : !_hasUpgradeAuthHeaders(headers);
   var connectionPhase = frameAuthRequired ? 'gateway_auth' : 'ccp_hello_ack';
+  String? udpDataSessionToken;
   ImCcpAuthBindContext? pendingBindContext;
   var resumeNegotiated = false;
   Timer? authTimeout;
@@ -263,6 +267,18 @@ ImLiveConnection createImLiveConnection(ImCreateLiveConnectionParams params) {
       );
     };
   }
+
+  final dataStream = createImDataStream(ImDataStreamRuntimeOptions(
+    send: (schema, kind, payload) {
+      if (connectionPhase != 'ready' || closeRequested || closeNotified) {
+        return;
+      }
+      socketSend(encodeCcpBusinessFrame(schema, kind, payload, binding: ccpBinding));
+    },
+    isReady: () => connectionPhase == 'ready' && !closeRequested && !closeNotified,
+    getUdpSessionToken: () => udpDataSessionToken,
+    isUdpTransport: () => transport?.kind == ImTransportKind.udp,
+  ));
 
   void emitState(ImLiveConnectionState state) {
     currentState = state;
@@ -410,6 +426,7 @@ ImLiveConnection createImLiveConnection(ImCreateLiveConnectionParams params) {
     emitState(const ImLiveConnectionState(status: 'open'));
     startHeartbeat();
     flushSubscriptionSync();
+    dataStream.markReady();
   }
 
   void beginSessionResumeIfNeeded() {
@@ -490,6 +507,7 @@ ImLiveConnection createImLiveConnection(ImCreateLiveConnectionParams params) {
     }
     if (connectionPhase == 'ccp_auth_ok') {
       if (isCcpAuthOkEnvelope(raw)) {
+        udpDataSessionToken = resolveCcpAuthOkUdpSessionToken(raw);
         beginSessionResumeIfNeeded();
         return;
       }
@@ -513,6 +531,10 @@ ImLiveConnection createImLiveConnection(ImCreateLiveConnectionParams params) {
     }
 
     final inboundFrame = unwrapInboundRealtimeFrame(raw);
+    final inboundRecord = _parseControlFrame(inboundFrame);
+    if (inboundRecord != null && dataStream.handleInboundFrame(inboundRecord)) {
+      return;
+    }
     final controlError = _parseControlError(inboundFrame);
     if (controlError != null && _isFatalControlError(controlError['code'] as String)) {
       clearTimers();
@@ -616,6 +638,7 @@ ImLiveConnection createImLiveConnection(ImCreateLiveConnectionParams params) {
     disconnect: ([int code = 1000, String reason = 'client disconnect']) {
       closeSocket(code, reason);
     },
+    data: dataStream,
     events: ImLiveConnectionEvents(
       onScope: (scopeType, scopeId, handler) {
         final key = realtimeScopeKey(scopeType, scopeId);

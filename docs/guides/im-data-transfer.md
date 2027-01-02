@@ -140,6 +140,19 @@ so the same call works across WebSocket, TCP, QUIC, and UDP datagrams. Payloads 
 8 MiB must use the HTTP `publishBytes` path (the HTTP publish route accepts up to the
 configured bulk payload cap).
 
+## Flutter SDK
+
+Flutter's generated `SdkworkImClient` exposes the HTTP `data` API
+(`client.data.channelsCreate`, `channelsMembersCreate`, `channelsMessagesCreate`,
+`channelsMessagesList`, `channelsAck`, `statsRetrieve`, ...). The composed
+`ImSdkComposedClient.connect()` connection exposes the live stream as
+`ImLiveConnection.data` with `subscribe`, `publish` (auto-chunked above 32 KiB),
+`publishJson`, `pull`, `ack`, and `onFrame` / `onPublished` / `onWindow` / `onAcked` /
+`onSubscribed` / `onError` callbacks, including UDP `dataSessionToken` propagation and
+`data.fragment` reassembly with checksum validation. The Flutter IM mobile application
+demo tab (`ImFlutterDataTransferDemoService`) exercises all eight capabilities end to
+end against the injected core SDK bundle in non-production environments.
+
 ## Error Codes
 
 | Code | HTTP | Meaning |

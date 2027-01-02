@@ -10,6 +10,7 @@ export 'package:im_sdk_generated/im_sdk_generated.dart';
 export 'package:sdkwork_common_flutter/sdkwork_common_flutter.dart' show SdkConfig;
 
 export 'src/ccp_wire.dart';
+export 'src/data_stream.dart';
 export 'src/im_realtime.dart';
 export 'src/im_sdk_client.dart';
 export 'src/transport.dart';

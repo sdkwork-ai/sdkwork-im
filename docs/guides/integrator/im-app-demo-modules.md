@@ -39,9 +39,11 @@ subscribe/frames, chunked large publish, and caller-scoped stats/pagination.
 - **Mini program:** import `createImMpDataTransferDemoService` and `imMpDemoFeatures` from
   `@sdkwork/im-mp-demo` in a development/demo build page; inject the resolver backed by
   `@sdkwork/im-mp-core/sdk`. The default release route composition is unchanged.
-- **Flutter:** use `ImFlutterDataTransferDemoPage(runDemo: ...)` from
-  `sdkwork_im_flutter_mobile_demo` in a development/demo route and inject the app's SDK service
-  runner; `imFlutterDemoFeatures` provides the catalog metadata.
+- **Flutter:** non-production builds (`AppEnvConfig.environment != 'production'`) show a
+  `Demo` tab in `apps/sdkwork-im-flutter-mobile/lib/app_auth_gate.dart`. `lib/demo/demo_home.dart`
+  binds `ImFlutterDataTransferDemoService` to the injected `getSdkClients().im` bundle, so all
+  eight features run through the core SDK and the composed live data stream; `imFlutterDemoFeatures`
+  provides the catalog metadata.
 - **HarmonyOS:** use `ImHarmonyDataTransferDemoPage` and `IM_HARMONY_DEMO_FEATURES` from
   `sdkwork-im-harmony-mobile-demo` in a development/demo entry and inject `onRunFeature` backed by
   the app's core SDK ports.
@@ -77,6 +79,8 @@ From the repository root:
 ```bash
 node --test scripts/dev/sdkwork-im-app-demos.test.mjs
 node --test apps/sdkwork-im-mini-program/tests/mini-program-demo-service.test.mjs
+(cd apps/sdkwork-im-flutter-mobile/packages/sdkwork_im_flutter_mobile_demo && flutter test)
+(cd sdks/sdkwork-im-sdk/sdkwork-im-sdk-flutter/composed/im_sdk_composed && flutter test)
 node ../sdkwork-specs/tools/check-app-demo-standard.mjs --root .
 node ../sdkwork-specs/tools/check-app-demo-standard.mjs --root . --feature channel-direct
 node scripts/dev/sdkwork-im-component-spec-consistency.test.mjs

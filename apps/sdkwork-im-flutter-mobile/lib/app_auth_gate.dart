@@ -11,6 +11,8 @@ import 'bootstrap/environment.dart';
 import 'bootstrap/sdk_clients.dart';
 import 'chat/chat_home.dart';
 import 'contacts/contacts_home.dart';
+import 'demo/demo_home.dart';
+import 'generated/env_config.dart';
 
 class AppAuthGate extends StatefulWidget {
   const AppAuthGate({super.key});
@@ -248,12 +250,14 @@ class _HomeTabsState extends State<_HomeTabs> {
   @override
   Widget build(BuildContext context) {
     final l10n = ContactsLocalizations.of(context);
+    final showDemo = AppEnvConfig.environment != 'production';
     return Scaffold(
       body: IndexedStack(
         index: _selectedIndex,
         children: [
           ChatHome(session: widget.session, onSignOut: widget.onSignOut),
           ContactsHome(session: widget.session),
+          if (showDemo) const ImFlutterDemoHome(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -271,6 +275,12 @@ class _HomeTabsState extends State<_HomeTabs> {
             selectedIcon: const Icon(Icons.contacts),
             label: l10n.contactsTabLabel,
           ),
+          if (showDemo)
+            const NavigationDestination(
+              icon: Icon(Icons.science_outlined),
+              selectedIcon: Icon(Icons.science),
+              label: 'Demo',
+            ),
         ],
       ),
     );

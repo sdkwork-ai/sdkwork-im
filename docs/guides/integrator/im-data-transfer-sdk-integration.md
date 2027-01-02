@@ -54,7 +54,7 @@ Integration rules that apply to every language:
 | Kotlin | `com.sdkwork:sdkwork-im-sdk` | `com.sdkwork.im.sdk.generated` | `SdkworkImClient` | `client.data_` | CCP contract (host transport) |
 | C# | `Sdkwork.Im.Sdk.Generated` | `Sdkwork.Im.Sdk.Generated` | `SdkworkImClient` | `client.Data` | CCP contract (host transport) |
 | Swift | `ImSdkGenerated` | `ImSDK` | `SdkworkImClient` | `client.data` | CCP contract (host transport) |
-| Flutter / Dart | `sdkwork_im_sdk` | `im_sdk_generated` | `SdkworkImClient` | `client.data` | CCP contract (host transport) |
+| Flutter / Dart | `sdkwork_im_sdk` | `im_sdk_generated` | `SdkworkImClient` | `client.data` | `ImSdkComposedClient.connect().data` (WebSocket/TCP/UDP) |
 | Go | `github.com/sdkwork/sdkwork-im-sdk` | `github.com/sdkwork/im-sdk-generated` | `SdkworkImClient` | `client.Data` | CCP contract (host transport) |
 | Python | `sdkwork-im-sdk` | `sdkwork_im_sdk_generated` | `SdkworkImClient` | `client.data.channels` | CCP contract (host transport) |
 
@@ -63,8 +63,8 @@ language workspace README; the generated import column matches the generated
 workspace code used in the quickstarts below.
 
 All nine language transports expose the 12 HTTP data operations through their
-generated data API family. The TypeScript composed package additionally ships the
-reference live CCP data stream client with automatic reconnect handshake, fragment
+generated data API family. The TypeScript and Flutter composed packages additionally
+ship the live CCP data stream client with handshake/reconnect support, fragment
 reassembly, checksum validation, UDP session token propagation, and chunked large
 publish support. Other languages can use the generated HTTP data API for management,
 publish, pull/ACK, and stats, and follow the CCP frame contract in
@@ -554,6 +554,11 @@ Future<void> main() async {
   );
   await client.data.channelsMessagesList(channelId, 20);
   await client.data.channelsAck(channelId, AckDataMessagesRequest(ackedSeq: '1'));
+
+  // Live stream lives on the composed facade: `ImSdkComposedClient.connect().data`.
+  // `subscribe`, `publish` (auto-chunked above 32 KiB), `publishJson`, `pull`, `ack`,
+  // and `onFrame`/`onPublished`/`onWindow`/`onAcked`/`onSubscribed`/`onError` callbacks
+  // mirror the TypeScript live data client and reassemble UDP fragments with checksum checks.
 }
 ```
 
@@ -720,10 +725,10 @@ Rules:
   [`specs/IM_DATA_TRANSFER_SPEC.md`](../../../specs/IM_DATA_TRANSFER_SPEC.md) section 8,
   including rate-limit buckets and metric scope caps.
 
-## 8. Live CCP Wire Reference For Non-TypeScript SDKs
+## 8. Live CCP Wire Reference For Remaining SDKs
 
-When an application needs the low-latency stream path outside TypeScript, use the
-CCP protocol definition in
+When an application needs the low-latency stream path outside the TypeScript and
+Flutter composed clients, use the CCP protocol definition in
 [`specs/IM_DATA_TRANSFER_SPEC.md`](../../../specs/IM_DATA_TRANSFER_SPEC.md) section 5:
 
 - Commands: `data.subscribe`, `data.publish`, `data.publish.chunk`, `data.pull`,
