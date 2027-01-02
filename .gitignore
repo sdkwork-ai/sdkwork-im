@@ -115,6 +115,8 @@ scripts/dev/_tmp-*
 
 # Runtime-generated env config (modified by local dev server)
 **/public/runtime-env.json
+# Temporary generated env config variants
+**/lib/generated/*.tmp.dart
 
 # Workspace-level build artifacts.
 # NOTE: `/bin/` MUST NOT be listed here. The repository-root bin/ directory holds
