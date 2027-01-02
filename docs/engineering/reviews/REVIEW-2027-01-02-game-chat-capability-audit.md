@@ -262,11 +262,14 @@ commits (`git pull --ff-only origin main` on
   documentation check passed** after syncing generated capability index and
   language READMEs (`sync-sdk-docs.mjs --apply`).
 - `node ../sdkwork-specs/tools/check-sdk-standard.mjs --workspace
-  /opt/source/sdkwork-space/sdkwork-im`: **SDK package naming and layout checks
-  passed** (`4 TypeScript SDK families`; app SDK consumer import checks passed).
-  The generated Prompts transport workspace entry was removed from
-  `pnpm-workspace.yaml` per SDK standard (`forbidden-workspace-transport`), and
-  the monorepo frozen-install standard was updated and re-verified:
+  /opt/source/sdkwork-space/sdkwork-im`: SDK package naming and layout checks
+  passed for the IM-owned families (`4 TypeScript SDK families`, app SDK
+  consumer import checks passed). One specs-side registry conflict remains:
+  `sdkwork-specs/workspace/consumers/sdkwork-im.json` and `verify-repo` require
+  the Prompts generated transport entry in `pnpm-workspace.yaml`, while
+  `check-sdk-standard.mjs` flags that same entry as
+  `forbidden-workspace-transport`; the workspace registry materialization is
+  kept because it is enforced by the repository full verification gate and
   `pnpm run test:monorepo-frozen-install-standard` **passed**.
 - `node --test ../sdkwork-specs/tools/sdk-manifest-standard.test.mjs`:
   **3 passed, 0 failed**.
