@@ -148,6 +148,9 @@ Business schemas:
   binary payload encoding, UDP token propagation, fragment reassembly, and event
   subscriptions (`onFrame`, `onPublished`, `onWindow`, `onAcked`, `onSubscribed`,
   `onError`).
+- Live stream `publish()` is bounded by transport-safe raw payload limits (128 KiB
+  for WebSocket/TCP/QUIC, 32 KiB for UDP); larger payloads must use the HTTP data
+  module `publishBytes` path.
 
 ## 8. Configuration
 

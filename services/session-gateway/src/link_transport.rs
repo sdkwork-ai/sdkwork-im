@@ -2108,6 +2108,61 @@ mod tests {
         assert_eq!(payload["type"], "data.frame");
         assert_eq!(payload["frame"]["messageId"], outcome.message.message_id);
 
+        let large_payload = (0..300 * 1024)
+            .map(|index| (index % 251) as u8)
+            .collect::<Vec<u8>>();
+        let large_outcome = data_runtime
+            .publish(
+                &owner,
+                channel.channel_id.as_str(),
+                sdkwork_im_data_transfer::model::PublishRequest {
+                    client_message_id: Some("tcp-large-1".into()),
+                    delivery_class: None,
+                    protocol: Some(sdkwork_im_data_transfer::model::DataTransportProtocol::Tcp),
+                    priority: None,
+                    content_type: Some("application/octet-stream".into()),
+                    payload: large_payload.clone(),
+                    ttl_ms: None,
+                    exclude_device_id: None,
+                },
+            )
+            .expect("publish large");
+        let expected_checksum =
+            sdkwork_im_data_transfer::fragment::payload_checksum(large_payload.as_slice())
+                .to_string();
+        let mut assembled = Vec::with_capacity(large_payload.len());
+        let mut expected_index = 0usize;
+        let mut fragment_count = 0usize;
+        loop {
+            let fragment = read_tcp_envelope(&mut client).await.expect("fragment frame");
+            assert_eq!(fragment.schema, "cc.data.fragment.v1");
+            let body: Value =
+                serde_json::from_str(fragment.payload.as_str()).expect("fragment json");
+            assert_eq!(body["type"], "data.fragment");
+            assert_eq!(body["messageId"], large_outcome.message.message_id);
+            assert_eq!(body["clientMessageId"], "tcp-large-1");
+            assert_eq!(body["totalBytes"], (large_payload.len() as u64).to_string());
+            assert_eq!(body["checksum"], expected_checksum);
+            let count = body["fragmentCount"].as_u64().expect("fragment count") as usize;
+            let index = body["fragmentIndex"].as_u64().expect("fragment index") as usize;
+            if fragment_count == 0 {
+                fragment_count = count;
+                assert_eq!(fragment_count, 3);
+            }
+            assert_eq!(count, fragment_count);
+            assert_eq!(index, expected_index);
+            expected_index += 1;
+            let chunk = sdkwork_utils_rust::base64_decode(
+                body["payload"].as_str().expect("fragment payload"),
+            )
+            .expect("fragment payload base64");
+            assembled.extend_from_slice(chunk.as_slice());
+            if expected_index == fragment_count {
+                break;
+            }
+        }
+        assert_eq!(assembled, large_payload);
+
         client.shutdown().await.expect("shutdown");
         server.abort();
     }

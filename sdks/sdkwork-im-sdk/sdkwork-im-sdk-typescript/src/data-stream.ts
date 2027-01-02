@@ -110,6 +110,10 @@ const DATA_PULL_SCHEMA = 'cc.data.pull.v1';
 const DATA_ACK_SCHEMA = 'cc.data.ack.v1';
 const MAX_PENDING_FRAGMENT_MESSAGES = 64;
 const MAX_PENDING_FRAGMENT_BYTES = 16 * 1024 * 1024;
+/** Maximum raw payload for a live stream publish on WebSocket/TCP/QUIC. */
+export const IM_DATA_STREAM_MAX_PUBLISH_BYTES = 128 * 1024;
+/** Maximum raw payload for a live stream publish over UDP datagrams. */
+export const IM_DATA_STREAM_UDP_MAX_PUBLISH_BYTES = 32 * 1024;
 
 interface PendingFragments {
   fragmentCount: number;
@@ -253,6 +257,15 @@ class ImDataStreamImpl implements ImDataStream {
     if (!normalizedChannel) {
       throw new Error('channelId must not be empty.');
     }
+    const bytes = typeof payload === 'string' ? new TextEncoder().encode(payload) : payload;
+    const maxPublishBytes = this.runtime.isUdpTransport()
+      ? IM_DATA_STREAM_UDP_MAX_PUBLISH_BYTES
+      : IM_DATA_STREAM_MAX_PUBLISH_BYTES;
+    if (bytes.length > maxPublishBytes) {
+      throw new Error(
+        `data stream publish payload exceeds ${maxPublishBytes} bytes; use the HTTP data module publishBytes for larger payloads.`,
+      );
+    }
     this.clientMessageCounter += 1;
     const clientMessageId = options.clientMessageId
       ?? `im-data-${Date.now()}-${this.clientMessageCounter}`;
@@ -260,7 +273,7 @@ class ImDataStreamImpl implements ImDataStream {
       type: 'data.publish',
       channelId: normalizedChannel,
       clientMessageId,
-      payload: encodeDataPayload(payload),
+      payload: encodeDataPayload(bytes),
       ...(options.deliveryClass ? { deliveryClass: options.deliveryClass } : {}),
       ...(options.protocol ? { protocol: options.protocol } : {}),
       ...(options.priority !== undefined ? { priority: options.priority } : {}),

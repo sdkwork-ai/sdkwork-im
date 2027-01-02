@@ -168,6 +168,37 @@ describe('data stream client', () => {
     assert.equal(sent.at(-1).payload.ackedSeq, '13');
   });
 
+  it('rejects oversized live stream publishes with guidance to use HTTP publishBytes', () => {
+    const sent = [];
+    const stream = createImDataStream({
+      send: (schema, kind, payload) => sent.push({ schema, kind, payload }),
+      isReady: () => true,
+      getUdpSessionToken: () => undefined,
+      isUdpTransport: () => false,
+    });
+    assert.throws(
+      () => stream.publish('dch_1', new Uint8Array(128 * 1024 + 1)),
+      /publishBytes/,
+    );
+    assert.equal(sent.length, 0);
+
+    const udpSent = [];
+    const udpStream = createImDataStream({
+      send: (schema, kind, payload) => udpSent.push({ schema, kind, payload }),
+      isReady: () => true,
+      getUdpSessionToken: () => 'udp_token_1',
+      isUdpTransport: () => true,
+    });
+    assert.throws(
+      () => udpStream.publish('dch_1', new Uint8Array(32 * 1024 + 1)),
+      /32768 bytes/,
+    );
+    assert.equal(udpSent.length, 0);
+    udpStream.publish('dch_1', new Uint8Array(32 * 1024));
+    assert.equal(udpSent.length, 1);
+    assert.equal(udpSent[0].payload.dataSessionToken, 'udp_token_1');
+  });
+
   it('dispatches data frames, windows, ack, published and error payloads', () => {
     const stream = createImDataStream({
       send: () => {},
@@ -246,7 +277,7 @@ describe('data stream client', () => {
       priority: 0,
       contentType: 'application/octet-stream',
       createdAtMs: '1000',
-      totalBytes: bytes.length,
+      totalBytes: String(bytes.length),
       checksum,
       fragmentCount: chunks.length,
     };
@@ -269,7 +300,7 @@ describe('data stream client', () => {
       messageId: 'dmsg_bad',
       fragmentCount: 1,
       fragmentIndex: 0,
-      totalBytes: 3,
+      totalBytes: '3',
       checksum: '1',
       payload: encodeDataPayload(Uint8Array.from([1, 2, 3])),
     });
