@@ -481,6 +481,26 @@ where
         )
     }
 
+    pub fn resolve_room_conversation_id_from_auth_context(
+        &self,
+        auth: &AppContext,
+        room_id: &str,
+    ) -> Result<String, RuntimeError> {
+        validate_payload_size("roomId", room_id, CONVERSATION_MAX_ID_BYTES)?;
+        let organization_id = organization_id_from_auth_context(auth);
+        let conversation_id = self.resolve_room_conversation_id(
+            auth.tenant_id.as_str(),
+            organization_id.as_str(),
+            room_id,
+        )?;
+        self.ensure_conversation_loaded(
+            auth.tenant_id.as_str(),
+            organization_id.as_str(),
+            conversation_id.as_str(),
+        )?;
+        Ok(conversation_id)
+    }
+
     pub fn room_view_from_auth_context(
         &self,
         auth: &AppContext,

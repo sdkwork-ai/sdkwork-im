@@ -57,9 +57,13 @@ server-owned identifier.
 3. **Subscribe to realtime scope** `{ scopeType: "conversation", scopeId:
    conversationId }` on the authenticated WebSocket session to receive
    `message.posted` and membership events.
-4. **Send chat** through the conversation message endpoint. Use a stable
-   `clientMsgId` (for example `${matchId}:${playerId}:${round}:${counter}`) so
-   retries after network loss are idempotent and never create duplicates.
+4. **Send chat** through the room message endpoint
+   (`POST /im/v3/api/chat/rooms/{roomId}/messages`) or the equivalent
+   conversation message endpoint when only `conversationId` is available.
+   `GET /im/v3/api/chat/rooms/{roomId}/messages` pages room history with the same
+   opaque cursor contract. Use a stable `clientMsgId` (for example
+   `${matchId}:${playerId}:${round}:${counter}`) so retries after network loss
+   are idempotent and never create duplicates.
 5. **Send structured game messages** as `DataPart` content:
    - Moves/actions: `urn:sdkwork:sdkwork-im:message:custom:game.{gameKey}`
      (for example `...game.chess.move`). The game service validates gameplay

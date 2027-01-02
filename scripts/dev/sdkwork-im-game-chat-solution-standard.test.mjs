@@ -15,6 +15,8 @@ const policy = read('services/sdkwork-comms-conversation-service/src/runtime/pol
 const dataTransferRuntime = read('crates/sdkwork-im-data-transfer/src/runtime.rs');
 const authorityOpenapi = read('apis/open-api/im/sdkwork-im-im.openapi.yaml');
 const sdkMirrorOpenapi = read('sdks/sdkwork-im-sdk/openapi/sdkwork-im-im.openapi.yaml');
+const roomPaths = read('crates/sdkwork-routes-im-chat-open-api/src/paths.rs');
+const roomManifest = read('crates/sdkwork-routes-im-chat-open-api/src/manifest.rs');
 const roomFlowTest = read('services/sdkwork-comms-conversation-service/tests/room_flow_test.rs');
 const dataTransferTest = read('crates/sdkwork-im-data-transfer/tests/data_transfer_runtime_test.rs');
 const gameGuide = read('docs/guides/game-chat-solution.md');
@@ -47,7 +49,15 @@ for (const [label, source] of [
   assert.match(schema, /maxMembers:/u, `${label} must declare room maxMembers`);
   assert.match(schema, /minimum:\s*2/u, `${label} room maxMembers minimum`);
   assert.match(schema, /maximum:\s*10000/u, `${label} room maxMembers maximum`);
+  assert.match(source, /\/im\/v3\/api\/chat\/rooms\/\{roomId\}\/messages:/u);
+  assert.match(source, /operationId: rooms\.messages\.list/u);
+  assert.match(source, /operationId: rooms\.messages\.create/u);
 }
+
+assert.match(roomPaths, /pub const ROOM_MESSAGES/);
+assert.match(roomManifest, /rooms\.messages\.list/);
+assert.match(roomManifest, /rooms\.messages\.create/);
+assert.match(roomRuntime, /resolve_room_conversation_id_from_auth_context/);
 
 assert.match(roomRuntime, /max_members:\s*Option<i32>/);
 assert.match(roomRuntime, /room maxMembers must be between 2 and/);

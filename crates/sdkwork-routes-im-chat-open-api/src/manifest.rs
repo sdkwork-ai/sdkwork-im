@@ -62,6 +62,18 @@ pub const ROUTES: &[HttpRoute] = &[
     HttpRoute::api_key_or_dual_token(HttpMethod::Post, paths::ROOM_LEAVE, "chat", "rooms.leave"),
     HttpRoute::api_key_or_dual_token(
         HttpMethod::Get,
+        paths::ROOM_MESSAGES,
+        "chat",
+        "rooms.messages.list",
+    ),
+    HttpRoute::api_key_or_dual_token(
+        HttpMethod::Post,
+        paths::ROOM_MESSAGES,
+        "chat",
+        "rooms.messages.create",
+    ),
+    HttpRoute::api_key_or_dual_token(
+        HttpMethod::Get,
         paths::CONVERSATION_AGENT_HANDOFF,
         "chat",
         "conversations.agentHandoff.retrieve",

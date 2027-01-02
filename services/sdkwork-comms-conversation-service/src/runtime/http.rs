@@ -1458,6 +1458,10 @@ pub fn build_domain_api_router(state: AppState) -> Router {
         .route("/im/v3/api/chat/rooms/{room_id}", get(get_room))
         .route("/im/v3/api/chat/rooms/{room_id}/enter", post(enter_room))
         .route("/im/v3/api/chat/rooms/{room_id}/leave", post(leave_room))
+        .route(
+            "/im/v3/api/chat/rooms/{room_id}/messages",
+            get(list_room_messages).post(post_room_message),
+        )
         .route("/im/v3/api/chat/conversations", post(create_conversation))
         .route(
             "/im/v3/api/chat/conversations/threads",
@@ -3152,6 +3156,41 @@ async fn list_messages(
     uri: Uri,
     query: Result<Query<MessageHistoryQuery>, QueryRejection>,
 ) -> Response {
+    list_messages_for_conversation(ctx, state, auth, conversation_id, uri, query).await
+}
+
+async fn list_room_messages(
+    Extension(ctx): Extension<WebRequestContext>,
+    Extension(auth): Extension<AppContext>,
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    uri: Uri,
+    query: Result<Query<MessageHistoryQuery>, QueryRejection>,
+) -> Response {
+    let resolved = run_blocking_conversation(state.clone(), auth.clone(), move |state, auth| {
+        ensure_active_http_auth_principal(&state, &auth)?;
+        Ok(state
+            .runtime
+            .resolve_room_conversation_id_from_auth_context(&auth, room_id.as_str())?)
+    })
+    .await;
+    let conversation_id = match resolved {
+        Ok(conversation_id) => conversation_id,
+        Err(problem) => {
+            return finish_api_json::<ConversationMessageListResponse>(&ctx, Err(problem));
+        }
+    };
+    list_messages_for_conversation(ctx, state, auth, conversation_id, uri, query).await
+}
+
+async fn list_messages_for_conversation(
+    ctx: WebRequestContext,
+    state: AppState,
+    auth: AppContext,
+    conversation_id: String,
+    uri: Uri,
+    query: Result<Query<MessageHistoryQuery>, QueryRejection>,
+) -> Response {
     if let Some(detail) = invalid_message_history_query(&uri) {
         return invalid_parameter_response(&ctx, detail);
     }
@@ -3256,6 +3295,39 @@ async fn post_message(
     State(state): State<AppState>,
     Path(conversation_id): Path<String>,
     AppJson(request): AppJson<PostMessageRequest>,
+) -> Response {
+    post_message_for_conversation(ctx, state, auth, conversation_id, request).await
+}
+
+async fn post_room_message(
+    Extension(ctx): Extension<WebRequestContext>,
+    Extension(auth): Extension<AppContext>,
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    AppJson(request): AppJson<PostMessageRequest>,
+) -> Response {
+    let resolved = run_blocking_conversation(state.clone(), auth.clone(), move |state, auth| {
+        ensure_active_http_auth_principal(&state, &auth)?;
+        Ok(state
+            .runtime
+            .resolve_room_conversation_id_from_auth_context(&auth, room_id.as_str())?)
+    })
+    .await;
+    let conversation_id = match resolved {
+        Ok(conversation_id) => conversation_id,
+        Err(problem) => {
+            return finish_api_json::<SdkWorkResourceData<PostMessageResult>>(&ctx, Err(problem));
+        }
+    };
+    post_message_for_conversation(ctx, state, auth, conversation_id, request).await
+}
+
+async fn post_message_for_conversation(
+    ctx: WebRequestContext,
+    state: AppState,
+    auth: AppContext,
+    conversation_id: String,
+    request: PostMessageRequest,
 ) -> Response {
     let body = match build_message_body(
         request.summary,

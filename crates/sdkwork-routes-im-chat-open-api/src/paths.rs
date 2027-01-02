@@ -14,6 +14,7 @@ pub const ROOMS: &str = "/im/v3/api/chat/rooms";
 pub const ROOM: &str = "/im/v3/api/chat/rooms/{roomId}";
 pub const ROOM_ENTER: &str = "/im/v3/api/chat/rooms/{roomId}/enter";
 pub const ROOM_LEAVE: &str = "/im/v3/api/chat/rooms/{roomId}/leave";
+pub const ROOM_MESSAGES: &str = "/im/v3/api/chat/rooms/{roomId}/messages";
 pub const CONVERSATION_AGENT_HANDOFF: &str =
     "/im/v3/api/chat/conversations/{conversationId}/agent_handoff";
 pub const CONVERSATION_AGENT_HANDOFF_ACCEPT: &str =

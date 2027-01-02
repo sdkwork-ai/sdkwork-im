@@ -2951,6 +2951,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
         .as_str()
         .expect("room create should return a conversation id")
         .to_owned();
+    assert!(conversation_id.starts_with("r_"));
 
     let view_response = app
         .clone()
@@ -3019,9 +3020,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!(
-                    "/im/v3/api/chat/conversations/{conversation_id}/messages"
-                ))
+                .uri("/im/v3/api/chat/rooms/room_game_http/messages")
                 .with_dual_token_context("100001", "2", "user", None, ["*"])
                 .header("content-type", "application/json")
                 .body(Body::from(quick_chat_body.to_string()))
@@ -3035,9 +3034,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!(
-                    "/im/v3/api/chat/conversations/{conversation_id}/messages?page_size=10"
-                ))
+                .uri("/im/v3/api/chat/rooms/room_game_http/messages?page_size=10")
                 .with_dual_token_context("100001", "2", "user", None, ["*"])
                 .body(Body::empty())
                 .unwrap(),
