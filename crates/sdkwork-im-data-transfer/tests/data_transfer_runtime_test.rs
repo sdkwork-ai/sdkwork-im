@@ -2049,7 +2049,7 @@ fn snapshot_store_restores_channels_messages_and_cursors_after_restart() {
     assert_eq!(fetched.channel_id, channel_id);
     assert_eq!(restored.channel_latest_seq(&owner, channel_id.as_str()).expect("seq"), published_seq);
     let pulled = restored
-        .pull_messages(&owner, channel_id.as_str(), None, Some(10))
+        .pull_messages(&owner, channel_id.as_str(), Some(0), Some(10))
         .expect("pull restored");
     assert_eq!(pulled.items.len(), 1);
     assert_eq!(pulled.items[0].payload, b"{\"move\":1}");
