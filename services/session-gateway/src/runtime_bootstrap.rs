@@ -401,9 +401,7 @@ pub fn spawn_cluster_route_event_subscriber(
                 if payload.is_empty() {
                     continue;
                 }
-                let channel_name = message
-                    .get_channel_name::<String>()
-                    .unwrap_or_default();
+                let channel_name = message.get_channel_name();
                 if channel_name
                     == RedisClusterBus::broadcast_channel(DATA_TRANSFER_CLUSTER_TOPIC)
                 {
