@@ -2818,9 +2818,7 @@ async fn test_chat_room_create_enter_leave_over_http() {
             Request::builder()
                 .method("POST")
                 .uri("/im/v3/api/chat/rooms")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("1")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "1", "user", None, ["*"])
                 .header("content-type", "application/json")
                 .body(Body::from(
                     r#"{
@@ -2853,9 +2851,7 @@ async fn test_chat_room_create_enter_leave_over_http() {
             Request::builder()
                 .method("GET")
                 .uri("/im/v3/api/chat/rooms/room_chat_http")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("1")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "1", "user", None, ["*"])
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2881,9 +2877,7 @@ async fn test_chat_room_create_enter_leave_over_http() {
             Request::builder()
                 .method("POST")
                 .uri("/im/v3/api/chat/rooms/room_chat_http/enter")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("2")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "2", "user", None, ["*"])
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2896,9 +2890,7 @@ async fn test_chat_room_create_enter_leave_over_http() {
             Request::builder()
                 .method("POST")
                 .uri("/im/v3/api/chat/rooms/room_chat_http/leave")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("2")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "2", "user", None, ["*"])
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2917,9 +2909,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
             Request::builder()
                 .method("POST")
                 .uri("/im/v3/api/chat/rooms")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("1")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "1", "user", None, ["*"])
                 .header("content-type", "application/json")
                 .body(Body::from(
                     r#"{
@@ -2952,9 +2942,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
             Request::builder()
                 .method("GET")
                 .uri("/im/v3/api/chat/rooms/room_game_http")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("1")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "1", "user", None, ["*"])
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2979,9 +2967,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
             Request::builder()
                 .method("POST")
                 .uri("/im/v3/api/chat/rooms/room_game_http/enter")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("2")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "2", "user", None, ["*"])
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2995,9 +2981,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
             Request::builder()
                 .method("POST")
                 .uri("/im/v3/api/chat/rooms/room_game_http/enter")
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("3")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "3", "user", None, ["*"])
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -3022,9 +3006,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
                 .uri(format!(
                     "/im/v3/api/chat/conversations/{conversation_id}/messages"
                 ))
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("2")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "2", "user", None, ["*"])
                 .header("content-type", "application/json")
                 .body(Body::from(quick_chat_body.to_string()))
                 .unwrap(),
@@ -3040,9 +3022,7 @@ async fn test_game_room_capacity_and_quick_chat_over_http() {
                 .uri(format!(
                     "/im/v3/api/chat/conversations/{conversation_id}/messages?page_size=10"
                 ))
-                .with_dual_token_tenant("100001")
-                .with_dual_token_user("2")
-                .with_dual_token_actor_kind("user")
+                .with_dual_token_context("100001", "2", "user", None, ["*"])
                 .body(Body::empty())
                 .unwrap(),
         )
